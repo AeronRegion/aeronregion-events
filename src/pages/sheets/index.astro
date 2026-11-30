@@ -29,7 +29,7 @@ if (Astro.request.method === 'POST') {
       <h2>Swap sheets with an opponent</h2>
       <p class="soft" style="margin:0;font-size:.9rem">Make a room and send the link to your opponent. Each of you posts your team; neither sees the other's until both are in. No account needed.</p>
       <input type="hidden" name="action" value="room" />
-      <label>Room name <small>optional</small><input class="field" name="title" maxlength="80" placeholder="Top 8: Sparklotix vs …" /></label>
+      <label>Match name <small>optional: shown at the top of the room so both players know they're in the right one</small><input class="field" name="title" maxlength="80" placeholder="e.g. Alphabet Draw, Round 2: Sparklotix vs Noibby" /></label>
       <label>Sheet type <select class="field" name="mode"><option value="closed">Closed: Pokémon only (bring 6, pick 4)</option><option value="open">Open: full sets</option></select></label>
       <div><button class="btn primary">Make room</button></div>
     </form>

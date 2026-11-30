@@ -8,3 +8,4 @@
 - 30 NOV 2026: Font switched to Segoe UI (like ARdex); logo text stays Rubik.
 - 30 NOV 2026: Phones: the Aeron Region button reads "Main site" ("AR" looked like ARdex); ARdex and Main site sit on the tab row so the name fits.
 - 30 NOV 2026: Team boxes accept a PokéPaste link (pokepast.es/…): the site loads the team from it (event entries, live check, sheet rooms, quick sheets).
+- 30 NOV 2026: Team sheets: "Room name" is now "Match name" with a clearer example and a short explanation.
