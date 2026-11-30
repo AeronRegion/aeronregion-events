@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import '../styles/events.css';
 import { canHost, isAdmin } from '../lib/server';
-const { title, description = 'Aeron Region events: sign-ups, draws, team submissions, brackets and team sheets.' } = Astro.props;
+const { title, description = 'Aeron Region community events and tournaments.' } = Astro.props;
 const fullTitle = title ? `${title} | AR Events` : 'AR Events | Aeron Region tournaments';
 const path = Astro.url.pathname;
 const user = Astro.locals.user;
@@ -67,7 +67,7 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
     <main class="wrap">{ok && <p class="notice ok" role="status">{ok}</p>}{bad && <p class="notice bad" role="alert">{bad}</p>}<slot /></main>
     <footer class="band site-footer">
       <div class="wrap cols">
-        <div><div class="name">AR Events</div><p class="soft" style="margin:.4rem 0 0">Tournaments for the Aeron Region community.</p></div>
+        <div><div class="name">AR Events</div><p class="soft" style="margin:.4rem 0 0">Aeron Region community events.</p></div>
         <nav aria-label="Footer"><a href="/">Events</a><a href="/sheets/">Team sheets</a><a href="https://aeronregion.net/tournaments">Past tournaments</a></nav>
         <nav aria-label="Aeron Region"><a href="https://aeronregion.net">aeronregion.net</a><a href="https://dex.aeronregion.net">ARdex</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
       </div>

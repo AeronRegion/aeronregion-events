@@ -22,7 +22,7 @@ const format = (e: Row) => { try { const r = JSON.parse(e.rules_json); return [r
   <section class="head">
     <p class="kicker">Aeron Region</p>
     <h1>{mine ? 'Events I run' : 'Events'}</h1>
-    <p style="max-width:58ch;font-size:1.12rem">Sign up, draw your letters or types, submit your team and follow the bracket. Need a quick team sheet swap before a battle? Use <a href="/sheets/">Team sheets</a>.</p>
+    <p style="max-width:58ch;font-size:1.12rem">Community events and tournaments.</p>
     {canHost(user) && <a class="btn primary" href="/new">+ New event</a>}
   </section>
   {groups.filter(([, l]) => l.length).map(([title, list]) => (
