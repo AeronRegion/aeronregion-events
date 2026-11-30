@@ -7,13 +7,14 @@
   "assets": { "binding": "ASSETS", "directory": "./dist" },
   "observability": { "enabled": true },
   "routes": [{ "pattern": "events.aeronregion.net", "custom_domain": true }],
-  // Fill database_id after `npx wrangler d1 create aeronregion-events` (see README)
   "d1_databases": [{ "binding": "DB", "database_name": "aeronregion-events", "database_id": "50d7a0e0-4545-44fd-8178-e5170a2efb70", "migrations_dir": "migrations" }],
   "vars": {
     "SITE_URL": "https://events.aeronregion.net",
+    // OAuth app ids are public; the matching *_CLIENT_SECRET values are Worker secrets
+    "DISCORD_CLIENT_ID": "1577059540787273738",
     // Accounts that are always admin (Discord user ids / Google emails), comma separated
     "ADMIN_DISCORD_IDS": "",
     "ADMIN_EMAILS": ""
   }
-  // Secrets (wrangler secret put / dashboard): DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+  // Secrets (dashboard: Worker > Settings > Variables and Secrets): DISCORD_CLIENT_SECRET, GOOGLE_CLIENT_SECRET
 }
