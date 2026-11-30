@@ -2,3 +2,4 @@
 - 30 NOV 2026: First version. Accounts (Discord/Google, roles), events with presets (Alphabet Draw, Draft Monotype, VGC), letter/type wheel with server-side draws and U+Q redraw, team submission with live legality checks, closed/open/hidden sheets, brackets (single, double with reset, Swiss + top cut, round robin) with player score reports and host fixes, co-hosts, event log, team sheet exchange rooms (/sheets/, replaces teamsheets.app).
 - 30 NOV 2026: Restyled to match aeronregion.net (palette, buttons, header, footer) instead of ARdex. Wheel replaced by a CS:GO-style case strip with tick sound. Brackets drawn Challonge-style (SVG, connectors, seeds, hover highlight, byes hidden, Winner/Loser of N); Swiss standings show W/L history.
 - 30 NOV 2026: Privacy and Terms pages (needed for Google sign-in), linked in the footer.
+- 30 NOV 2026: Header links to both ARdex and aeronregion.net.

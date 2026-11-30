@@ -50,7 +50,8 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
             </div>
           )}
           <button type="button" class="mode" id="mode" aria-label="Switch to dark mode" title="Dark mode"><span class="moon" aria-hidden="true">☾</span><span class="sun" aria-hidden="true">☀</span></button>
-          <a class="outl" href="https://aeronregion.net"><span class="lbl">Aeron Region</span><span class="sm" aria-hidden="true"> ↗</span></a>
+          <a class="outl" href="https://dex.aeronregion.net">ARdex<span aria-hidden="true"> ↗</span></a>
+          <a class="outl" href="https://aeronregion.net"><span class="lbl">Aeron Region</span><span class="ar-s" aria-hidden="true">AR</span><span aria-hidden="true"> ↗</span></a>
           {user ? (
             <div class="dd acct">
               <button type="button" aria-haspopup="true" class:list={{ active: on('/account') }}>{user.avatar && <img class="av-h" src={user.avatar} alt="" width="24" height="24" />}<span class="un">{user.ign || user.name}</span><span class="car">▾</span></button>

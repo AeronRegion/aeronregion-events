@@ -47,8 +47,8 @@ html[data-theme='dark'] .mode .moon { display: none; }
   .acct .menu { left: auto; right: 0; }
 }
 @media (max-width: 480px) {
-  .brand { font-size: 1.05rem; gap: .4rem; } .brand img { width: 30px; height: 30px; }
-  .outl { padding: .3rem .5rem; font-size: .85rem; } .outl .lbl, .acct .un { display: none; }
+  .brand { font-size: .98rem; gap: .35rem; } .brand img { width: 28px; height: 28px; } .mode { width: 1.9rem; height: 1.9rem; } .bar { column-gap: .4rem; }
+  .outl { padding: .3rem .45rem; font-size: .82rem; } .outl .lbl, .acct .un { display: none; }
   .nav > .link, .nav > .dd:not(.acct) { margin-right: .4rem; } .link, .dd > button { font-size: .86rem; }
   .site-header .block { padding: .3rem .55rem; font-size: .88rem; }
 }
@@ -285,3 +285,6 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
 .chip.small[data-type] { width: 64px !important; height: 13px !important; }
 .panel.band .kv2[style] dd { margin-bottom: .55rem; }
 .prose ul { padding-left: 1.2rem; } .prose li { margin-bottom: .4rem; }
+
+.outl .ar-s { display: none; }
+@media (max-width: 480px) { .outl .ar-s { display: inline; } }
