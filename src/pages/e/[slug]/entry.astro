@@ -65,11 +65,11 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       {hasDraw && (
         <section class="panel" id="draw">
           <h2>Your draw</h2>
-          {!st && open && <p>Spin to draw {d.count} {d.kind === 'letters' ? 'letters' : 'types'}{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You get one spin; it's saved straight away.</p>}
-          <div class="wheelbox" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(TYPE_COLORS)} data-open={open ? '1' : '0'}>
-            {(!st || st.stage !== 'done') && <div class="wheel"><div class="needle"></div><svg id="wheel" viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>}
-            <div class="drawn" id="drawn" aria-live="polite"></div>
-            <div class="row" id="drawctl" style="justify-content:center"></div>
+          {!st && open && <p>Open the case to draw {d.count} {d.kind === 'letters' ? 'letters' : 'types'}{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You get one open; the result is saved straight away.</p>}
+          <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(TYPE_COLORS)} data-open={open ? '1' : '0'}>
+            <div id="reels" class="case"></div>
+            <div class="results" id="drawn" aria-live="polite"></div>
+            <div class="ctl" id="drawctl"></div>
             <p class="soft center" id="drawmsg" style="margin:0"></p>
           </div>
           {st?.stage === 'done' && (
@@ -114,54 +114,70 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
 </Base>
 
 <script>
-  // Wheel: the server picks; the wheel just spins to show it.
+  // Case opening (CS:GO style): the server picks and saves; the strip just scrolls to show it.
   const box = document.getElementById('wheelbox');
   if (box) {
-    const slug = box.dataset.slug!, kind = box.dataset.kind!, keep = Number(box.dataset.keep);
+    const slug = box.dataset.slug!, kind = box.dataset.kind!, keep = Number(box.dataset.keep), count = Number(box.dataset.count);
     const pool: string[] = JSON.parse(box.dataset.pool!);
     const colors: Record<string, string> = JSON.parse(box.dataset.colors!);
     const redrawSets: string[][] = JSON.parse(box.dataset.redraw!);
     let draw = JSON.parse(box.dataset.draw!);
-    const svg = document.getElementById('wheel') as SVGSVGElement | null;
-    const drawnEl = document.getElementById('drawn')!, ctl = document.getElementById('drawctl')!, msgEl = document.getElementById('drawmsg')!;
-    const N = pool.length, step = 360 / N;
-    const PALETTE = ['#2369a8', '#3e8ed0', '#1d4f80', '#5aa3e0'];
-    let turn = 0;
-    if (svg) {
-      const ns = 'http://www.w3.org/2000/svg';
-      pool.forEach((x, i) => {
-        const a0 = (i * step - 90) * Math.PI / 180, a1 = ((i + 1) * step - 90) * Math.PI / 180;
-        const p = document.createElementNS(ns, 'path');
-        p.setAttribute('d', `M0 0 L${96 * Math.cos(a0)} ${96 * Math.sin(a0)} A96 96 0 0 1 ${96 * Math.cos(a1)} ${96 * Math.sin(a1)} Z`);
-        p.setAttribute('fill', kind === 'types' ? colors[x] ?? '#888' : PALETTE[i % PALETTE.length]);
-        p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '.8');
-        svg.appendChild(p);
-        const am = ((i + .5) * step - 90) * Math.PI / 180, r = kind === 'types' ? 62 : 78;
-        const t = document.createElementNS(ns, 'text');
-        t.setAttribute('x', String(r * Math.cos(am))); t.setAttribute('y', String(r * Math.sin(am)));
-        t.setAttribute('fill', '#fff'); t.setAttribute('font-size', kind === 'types' ? '8' : '13'); t.setAttribute('font-weight', '800');
-        t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'central');
-        t.setAttribute('font-family', 'Rubik Variable, Rubik, system-ui, sans-serif');
-        t.setAttribute('transform', `rotate(${(i + .5) * step} ${r * Math.cos(am)} ${r * Math.sin(am)})`);
-        t.textContent = kind === 'types' ? x.toUpperCase() : x;
-        svg.appendChild(t);
-      });
-      const c = document.createElementNS(ns, 'circle'); c.setAttribute('r', '14'); c.setAttribute('fill', '#fff'); c.setAttribute('stroke', '#1c2733'); c.setAttribute('stroke-width', '2'); svg.appendChild(c);
-    }
-    const spinTo = (x: string, quick = false) => new Promise<void>((res) => {
-      if (!svg) return res();
-      const i = pool.indexOf(x);
-      const jitter = (Math.random() - .5) * step * .6;
-      turn += (quick ? 3 : 5) * 360;
-      const target = turn - ((i + .5) * step) + jitter;
-      turn = target - (target % 360) + 360; // keep counting upward for the next spin
-      svg.style.transitionDuration = quick ? '2.6s' : '4.2s';
-      svg.style.transform = `rotate(${target}deg)`;
-      setTimeout(res, quick ? 2700 : 4300);
+    const reelsEl = document.getElementById('reels')!, drawnEl = document.getElementById('drawn')!, ctl = document.getElementById('drawctl')!, msgEl = document.getElementById('drawmsg')!;
+    const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const fmt = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`; };
+    // rarity colors like CS:GO cases (blue, purple, pink, red, gold); letters get a fixed one each
+    const RAR = ['#4b69ff', '#8847ff', '#d32ce6', '#eb4b4b', '#e4ae39'];
+    const rarity = (x: string) => (kind === 'types' ? colors[x] ?? '#888' : RAR[(x.charCodeAt(0) * 7) % RAR.length]);
+
+    // ── sound (WebAudio; remembered per browser) ──
+    let sound = (() => { try { return localStorage.getItem('ev-sound') !== 'off'; } catch { return true; } })();
+    let ac: AudioContext | null = null;
+    const beep = (freq: number, ms: number, vol: number, type: OscillatorType = 'square') => {
+      if (!sound) return;
+      ac ??= new AudioContext();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + ms / 1000);
+      o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000);
+    };
+    const tick = () => beep(2200, 22, 0.05);
+    const win = () => { beep(660, 140, 0.08, 'triangle'); setTimeout(() => beep(990, 260, 0.08, 'triangle'), 120); };
+
+    const tileHTML = (x: string) => kind === 'types'
+      ? `<div class="tile type" style="--rar:${rarity(x)}"><span class="chip" data-type="${x}">${x}</span><span class="tn">${x}</span></div>`
+      : `<div class="tile" style="--rar:${rarity(x)}">${x}</div>`;
+    const rnd = () => pool[Math.floor(Math.random() * pool.length)];
+    const makeReel = () => {
+      const r = document.createElement('div'); r.className = 'reel';
+      r.innerHTML = `<div class="strip">${Array.from({ length: 70 }, rnd).map(tileHTML).join('')}</div><div class="marker"></div>`;
+      reelsEl.appendChild(r);
+      return r;
+    };
+    /** Scroll a reel so `x` stops under the marker, ticking as tiles pass. */
+    const spin = (reel: HTMLElement, x: string, ms = 6500) => new Promise<void>((res) => {
+      const TARGET = 58;
+      const items = Array.from({ length: 70 }, (_, i) => (i === TARGET ? x : rnd()));
+      const strip = reel.querySelector<HTMLElement>('.strip')!;
+      strip.innerHTML = items.map(tileHTML).join('');
+      strip.getAnimations().forEach((a) => a.cancel());
+      const tile = strip.children[0] as HTMLElement;
+      const step = tile.offsetWidth + 6, center = reel.clientWidth / 2;
+      const jitter = (Math.random() - .5) * tile.offsetWidth * .7;
+      const end = center - (TARGET * step + tile.offsetWidth / 2) + jitter;
+      const anim = strip.animate([{ transform: 'translateX(0px)' }, { transform: `translateX(${end}px)` }], { duration: ms, easing: 'cubic-bezier(.06,.62,.14,1)', fill: 'forwards' });
+      let last = -1;
+      const loop = () => {
+        const m = new DOMMatrixReadOnly(getComputedStyle(strip).transform);
+        const idx = Math.floor((center - m.m41) / step);
+        if (idx !== last) { if (last >= 0) tick(); last = idx; }
+        if (anim.playState === 'running') requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+      anim.finished.then(() => { strip.children[TARGET].classList.add('won'); win(); setTimeout(res, 450); });
     });
+
     const card = (x: string, opts: { pickable?: boolean; off?: boolean } = {}) => {
       const el = document.createElement(opts.pickable ? 'button' : 'span');
-      if (opts.pickable) { el.className = 'wheel-pick'; el.setAttribute('aria-pressed', 'false'); (el as HTMLButtonElement).type = 'button'; }
+      if (opts.pickable) { el.className = 'pickable'; el.setAttribute('aria-pressed', 'false'); (el as HTMLButtonElement).type = 'button'; }
       el.dataset.v = x;
       el.innerHTML = kind === 'types' ? `<span class="typecard"><span class="chip" data-type="${x}">${x}</span>${x}</span>` : `<span class="lt big${opts.off ? ' off' : ''}">${x}</span>`;
       return el;
@@ -173,42 +189,45 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       return j.draw;
     };
     const btn = (label: string, primary: boolean, fn: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; b.onclick = fn; ctl.appendChild(b); return b; };
-    const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-    const fmt = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`; };
-    const fail = (e: any) => { msgEl.textContent = e.message; msgEl.style.color = '#b3261e'; };
+    const soundBtn = () => { const b = btn(sound ? 'Sound: on' : 'Sound: off', false, () => { sound = !sound; try { localStorage.setItem('ev-sound', sound ? 'on' : 'off'); } catch {} b.textContent = sound ? 'Sound: on' : 'Sound: off'; }); b.classList.add('sm2', 'mute'); };
+    const fail = (e: any) => { msgEl.textContent = e.message; msgEl.style.color = '#c9605a'; ctl.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = false)); };
+    const lock = () => ctl.querySelectorAll<HTMLButtonElement>('button:not(.mute)').forEach((b) => (b.disabled = true));
+    let spun = false;
 
     function render() {
       drawnEl.innerHTML = ''; ctl.innerHTML = ''; msgEl.textContent = ''; msgEl.style.color = '';
       if (!draw) {
-        if (box.dataset.open !== '1') { msgEl.textContent = 'Registration is closed.'; return; }
-        btn('Spin', true, async function (this: any) {
-          ctl.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
+        if (box!.dataset.open !== '1') { msgEl.textContent = 'Registration is closed.'; return; }
+        const reels = Array.from({ length: count }, makeReel);
+        btn(count > 1 ? `Open (draw ${count})` : 'Open', true, async () => {
+          lock();
           try {
             const d = await api({ action: 'roll' });
-            for (let k = 0; k < d.drawn.length; k++) { await spinTo(d.drawn[k], k > 0); drawnEl.appendChild(card(d.drawn[k])); }
-            draw = d; render();
-          } catch (e) { fail(e); ctl.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = false)); }
+            for (let k = 0; k < d.drawn.length; k++) { await spin(reels[k], d.drawn[k], k ? 4200 : 6500); drawnEl.appendChild(card(d.drawn[k])); }
+            draw = d; spun = true; render();
+          } catch (e) { fail(e); }
         });
+        soundBtn();
         return;
       }
       if (draw.stage === 'done') {
         draw.kept.forEach((x: string) => drawnEl.appendChild(card(x)));
-        if (draw.drawn.length > draw.kept.length) draw.drawn.filter((x: string) => !draw.kept.includes(x)).forEach((x: string) => drawnEl.appendChild(card(x, { off: true })));
+        draw.drawn.filter((x: string) => !draw.kept.includes(x)).forEach((x: string) => drawnEl.appendChild(card(x, { off: true })));
         msgEl.textContent = (draw.redrawn ? `Redrew ${draw.redrawn.from} into ${draw.redrawn.to}. ` : '') + `Drawn ${fmt(draw.at)}.`;
-        if (svg) setTimeout(() => location.reload(), 1800); // show the team box and the legal list
+        if (spun) setTimeout(() => location.reload(), 1800); // show the team box and the legal list
         return;
       }
       if (draw.stage === 'redraw') {
         draw.drawn.forEach((x: string) => drawnEl.appendChild(card(x)));
         msgEl.textContent = `You drew ${draw.drawn.join(' and ')} together, so you may redraw one of them.`;
-        const can = draw.drawn.filter((x: string) => redrawSets.some((s) => s.includes(x)));
-        for (const x of can) btn(`Redraw ${x}`, false, async () => {
-          try { ctl.innerHTML = ''; const d = await api({ action: 'redraw', which: x }); const to = d.redrawn?.to; if (to) await spinTo(to, true); draw = d; render(); } catch (e) { fail(e); }
+        for (const x of draw.drawn.filter((v: string) => redrawSets.some((s) => s.includes(v)))) btn(`Redraw ${x}`, false, async () => {
+          lock();
+          try { const d = await api({ action: 'redraw', which: x }); reelsEl.innerHTML = ''; if (d.redrawn?.to) await spin(makeReel(), d.redrawn.to, 5000); draw = d; spun = true; render(); } catch (e) { fail(e); }
         });
-        btn('Keep both', true, async () => { try { draw = await api({ action: 'redraw', which: null }); render(); } catch (e) { fail(e); } });
+        btn('Keep both', true, async () => { lock(); try { draw = await api({ action: 'redraw', which: null }); spun = true; render(); } catch (e) { fail(e); } });
         return;
       }
-      // pick stage: keep `keep` of the drawn
+      // pick stage: keep `keep` of what was drawn
       msgEl.textContent = `Pick ${keep} to keep.`;
       const chosen = new Set<string>();
       let go: HTMLButtonElement;
@@ -221,7 +240,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         });
         drawnEl.appendChild(el);
       });
-      go = btn('Keep', true, async () => { try { draw = await api({ action: 'pick', chosen: [...chosen] }); render(); } catch (e) { fail(e); } });
+      go = btn('Keep', true, async () => { lock(); try { draw = await api({ action: 'pick', chosen: [...chosen] }); spun = true; render(); } catch (e) { fail(e); } });
       go.disabled = true;
     }
     render();

@@ -8,31 +8,18 @@
    ───────────────────────────────────────────────────────────── */
 :root {
   /* Color */
-  --petal:        #dfe6ee;  /* page background */
-  --petal-deep:   #cddcef;  /* hover rows, subtle fills */
+  --petal:        #f4dcd8;  /* page background */
+  --petal-deep:   #eac3c0;  /* hover rows, subtle fills */
   --blossom:      #e895b0;  /* primary buttons */
-  --ink:          #1c2733;  /* text, outlines */
-  --ink-soft:     #3e4c5d;  /* secondary text on petal */
-  --brick:        #3e5f86;  /* dark bands, nav, footer */
-  --brick-deep:   #2b4566;
-  --on-brick:     #f2f6fb;
-  --on-brick-soft:#b8c8db;
+  --ink:          #2e1a20;  /* text, outlines */
+  --ink-soft:     #6b4a50;  /* secondary text on petal */
+  --brick:        #5a2731;  /* dark bands, nav, footer */
+  --brick-deep:   #351820;
+  --on-brick:     #f6e7e2;
+  --on-brick-soft:#cfa9a6;
   --teal:         #56c6bb;  /* online / live */
   --teal-ink:     #1f6f67;  /* teal text on petal */
   --leaf:         #b4c07c;
-  --card:         #f4f7fb;  /* inputs, cards, table cells */
-  --line:         #b8c6d6;  /* hairlines, empty cells */
-  --line-2:       #6f87a1;
-  --stripe:       #e6edf5;
-  --zebra:        rgb(255 255 255 / .55);
-  --shadow:       var(--ink);
-  --hover:        #1f7fb8;
-  --link:         #2369a8;
-  --worst:        #f8d7d4;
-  --weak-bg:      #fbe3e0;
-  --res-bg:       #e4f2d9;
-  --cov-bg:       #e3f4fd;
-  --track:        #cfd9e4;
 
   /* Nametag plate (the floating label above players) */
   --tag-bg:       rgb(0 0 0 / .32);
@@ -48,25 +35,13 @@
   --max-w:        1080px;
 }
 
-/* Dark mode: set on <html data-theme="dark"> (chosen with the header toggle, or the system setting) */
+/* Dark mode: <html data-theme="dark">, set by the header toggle or the system setting */
 html[data-theme='dark'] {
   color-scheme: dark;
-  --petal:        #16181b;
-  --petal-deep:   #2e3238;
-  --ink:          #eceef1;
-  --ink-soft:     #b9c0c9;
-  --card:         #202328;
-  --line:         #363a41;
-  --line-2:       #474c55;
-  --stripe:       #2a2d33;
-  --zebra:        rgb(255 255 255 / .035);
-  --shadow:       #000;
-  --hover:        #7fd0ff;
-  --link:         #7fc4ff;
-  --worst:        #5a2326;
-  --weak-bg:      #3d1f22;
-  --res-bg:       #1f3319;
-  --cov-bg:       #16303d;
-  --track:        #30343a;
+  --petal:        #1c1417;
+  --petal-deep:   #3a2a31;
+  --ink:          #f1e3e1;
+  --ink-soft:     #b7a0a4;
   --teal-ink:     #7fd8ce;
+  --row:          #261b20;
 }

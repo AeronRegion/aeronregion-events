@@ -6,8 +6,8 @@ Replaces teamsheets.app (/sheets/). Kept separate from ARdex (ARdex = non-sponso
 ## Stack
 - Astro server output on Cloudflare Workers (@astrojs/cloudflare), D1 database `DB` (migrations/), Discord + Google OAuth.
 - Pure logic with unit tests: src/lib/bracket.ts, draw.ts, team.ts, rules.ts (`npm test`). Pages call them; keep logic out of pages.
-- Styles: src/styles/global.css + tokens.css are copied from ARdex (same look); our own components are in events.css.
-  ARdex's global CSS repaints links with !important, so anchors styled as buttons/cards need `html body main a.x` overrides (bottom of events.css).
+- Styles: src/styles/global.css + tokens.css are copied from aeronregion-site (the main site, NOT ARdex); our components are in events.css.
+  Before building UI modeled on another site, read aeron-server-notes/design-references.md and study the reference in a browser first.
 
 ## Working rules (READ FIRST)
 - git pull before any change. Edit files; never rewrite a whole file from scratch.
@@ -15,9 +15,9 @@ Replaces teamsheets.app (/sheets/). Kept separate from ARdex (ARdex = non-sponso
 - After a change: `npm test`, `npm run build`, run it locally (`npm run preview` + `npm run seed`) and look at screenshots
   (`node scripts/shots.mjs`, desktop + phone, light + dark). Phone pages must not scroll sideways (the script fails if they do).
 - Add a line to docs/changelog.md; design decisions go in docs/decisions.md.
-- Every clickable box shows hover, press and keyboard focus (.btn). Dark mode hovers are a faint lift, never a light color.
+- Every clickable box shows hover, press and keyboard focus (.btn = the main site's bevelled block button).
 - Dates: "07 NOV 2026"; times show in the viewer's own time zone (<When>). Percentages two decimals.
-- Never trust the browser: draws happen in /api/draw on the server and are saved before the wheel spins.
+- Never trust the browser: draws happen in /api/draw on the server and are saved before the case strip scrolls.
 - DEV_LOGIN must never be set in production.
 
 ## Locked decisions
@@ -28,4 +28,7 @@ Replaces teamsheets.app (/sheets/). Kept separate from ARdex (ARdex = non-sponso
 - Ban list syntax: "Kyogre" bans every form; "=Landorus" bans only that exact form.
 - Score reports: both players report; matching reports apply, mismatches wait for a host. Hosts can set/fix/clear results while later matches are unplayed.
 - Sheets: closed (Pokémon only) / open (full sets) / hidden, shown once registration closes. Owners and hosts always see full teams.
+- Look follows aeronregion.net (Grant, 30 NOV 2026): petal/maroon palette, Rubik 800 headings, bevelled block buttons, square panels, 2px ink rules, maroon side panels, the main site's header and footer. Not ARdex's blue utility look.
+- Draw animation: CS:GO-style case strip (tiles scroll under a center marker, tick sound, rarity bar, winning tile glows), one strip per drawn item, opened one after another. Not a wheel. Sound toggle remembered per browser.
+- Bracket: Challonge-style SVG (design-references.md): rounds header bar, 200x45 matches with seed | name | score, pink winner score, elbow connectors, byes not drawn, hover highlights a player everywhere, match numbers in play order, "Winner of N" / "Loser of N" placeholders. Double elimination: winners bracket (+ grand final, reset) above the losers bracket. Swiss: standings with W/L history chips and shared ranks, round tables, top cut as a bracket.
 - Sprites: PokéAPI HOME artwork, box icons, SV type icons (same as ARdex). Pokémon names link to ARdex.

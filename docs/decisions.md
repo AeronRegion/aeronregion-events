@@ -5,3 +5,5 @@
 - **Both players report** (like Challonge's "both confirm") because hosts can't watch every match; a host settles disagreements.
 - **Bracket engine as pure functions with tests** (every size 2-33 played out with random upsets) because bracket bugs mid-tournament are the worst kind.
 - **teamsheets.app folded in** as /sheets/ (exchange room: neither side sees the other's team until both are posted) per Grant, 30 NOV 2026.
+- **Main site look, not ARdex** (Grant, 30 NOV 2026): events is part of the community site, so it shares aeronregion.net's styles; ARdex keeps its own data-tool look.
+- **Challonge-style bracket** because the community already reads Challonge brackets (ARsmp); measured from their SVG (see aeron-server-notes/design-references.md).

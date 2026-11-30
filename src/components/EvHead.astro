@@ -13,5 +13,5 @@ const tabs = [
   ...(runsEvent(user, ev) ? [['manage', `${base}/manage`, 'Manage']] : []),
 ];
 ---
-<div class="evhead"><h1>{ev.name}</h1><span class:list={['pill', ev.status]}>{STATUS[ev.status]}</span></div>
+<div class="evhead"><p class="kicker">{ev.rules.format}</p><h1>{ev.name}</h1><span class:list={['pill', ev.status]}>{STATUS[ev.status]}</span></div>
 <nav class="tabs2" aria-label="Event">{tabs.map(([k, href, label]) => <a href={href} class:list={{ on: tab === k }} aria-current={tab === k ? 'page' : undefined}>{label}</a>)}</nav>

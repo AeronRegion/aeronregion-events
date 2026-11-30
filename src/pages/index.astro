@@ -1,8 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
-import When from '../components/When.astro';
 import { db, canHost, type EventRow } from '../lib/server';
-import { STATUS } from '../lib/fmt';
+import { STATUS, fmtDate } from '../lib/fmt';
+const dm = (iso: string | null) => (iso ? fmtDate(iso).slice(0, 6) : '–');
 const user = Astro.locals.user;
 const mine = Astro.url.searchParams.get('mine') && user;
 type Row = EventRow & { players: number };
@@ -19,21 +19,23 @@ const groups: [string, Row[]][] = [
 const format = (e: Row) => { try { const r = JSON.parse(e.rules_json); return [r.format, r.draw?.kind === 'letters' ? 'Letter draw' : r.draw?.kind === 'types' ? 'Type draw' : ''].filter(Boolean).join(' · '); } catch { return ''; } };
 ---
 <Base>
-  <div class="row" style="justify-content:space-between;margin-bottom:.6rem">
-    <h1 style="margin:0">{mine ? 'Events I run' : 'Events'}</h1>
+  <section class="head">
+    <p class="kicker">Aeron Region</p>
+    <h1>{mine ? 'Events I run' : 'Events'}</h1>
+    <p style="max-width:58ch;font-size:1.12rem">Sign up, draw your letters or types, submit your team and follow the bracket. Need a quick team sheet swap before a battle? Use <a href="/sheets/">Team sheets</a>.</p>
     {canHost(user) && <a class="btn primary" href="/new">+ New event</a>}
-  </div>
-  <p class="soft">Aeron Region tournaments: sign up, draw your letters or types, submit your team, and follow the bracket. Need a quick team sheet swap for a battle? Use <a href="/sheets/">Team sheets</a>.</p>
+  </section>
   {groups.filter(([, l]) => l.length).map(([title, list]) => (
-    <section style="margin-top:1.4rem">
-      <h2 style="font-size:1.2rem">{title}</h2>
-      <div class="evlist">{list.map((e) => (
-        <a class="evc" href={`/e/${e.slug}`}>
-          <b>{e.name} <span class:list={['pill', e.status]} style="margin-left:.3rem">{STATUS[e.status]}</span></b>
-          <span class="meta">{format(e)}</span>
-          <span class="side"><When iso={e.starts_at} /><br />{e.players} {e.players === 1 ? 'player' : 'players'}</span>
-        </a>
-      ))}</div>
+    <section style="margin-top:2.5rem">
+      <h2>{title}</h2>
+      <ul class="evlist">{list.map((e) => (
+        <li><a class="evc" href={`/e/${e.slug}`}>
+          <time datetime={e.starts_at ?? ''}><span class="d">{dm(e.starts_at)}</span><span class="y">{e.starts_at ? e.starts_at.slice(0, 4) : 'TBA'}</span></time>
+          <span><span class="nm">{e.name}</span> <span class:list={['pill', e.status]}>{STATUS[e.status]}</span><span class="meta">{format(e)}</span></span>
+          <span class="side">{e.players} {e.players === 1 ? 'player' : 'players'}</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </a></li>
+      ))}</ul>
     </section>
   ))}
   {!all.length && <p class="empty" style="margin-top:2rem">No events yet.</p>}

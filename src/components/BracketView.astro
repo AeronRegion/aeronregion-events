@@ -1,79 +1,194 @@
 ---
-// Draws any bracket: elimination trees as columns, Swiss/round robin as round lists + standings.
+// Challonge-style bracket (see aeron-server-notes/design-references.md): one SVG per bracket side,
+// 244px columns, 200x45 match boxes with seed | name | score rows, elbow connectors, byes not drawn,
+// hovering a player highlights them everywhere. Swiss / round robin: standings + round tables.
 import { BYE, standings, type Bracket, type Match } from '../lib/bracket';
-const { br, names, base, me } = Astro.props as { br: Bracket; names: Record<string, string>; base: string; me?: string | null };
-const label = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[s] ?? '?');
-const cls = (m: Match, side: 'a' | 'b') => { const s = m[side]; return ['pl', { w: m.win === side, tbd: s == null, bye: s === BYE }]; };
-const playable = (m: Match) => m.a && m.b && m.a !== BYE && m.b !== BYE;
-const elimSides: [Match['side'], string][] = [['W', br.type === 'double' ? 'Winners' : ''], ['L', 'Losers'], ['F', 'Grand final'], ['3', 'Third place'], ['C', 'Top cut']];
-const cols = (side: Match['side']) => {
-  const ms = br.matches.filter((m) => m.side === side && !(m.id === 'F2' && m.b === BYE));
+type Props = { br: Bracket; names: Record<string, string>; base: string; me?: string | null; avatars?: Record<string, string | null> };
+const { br, names, base, me, avatars = {} } = Astro.props as Props;
+
+const COL = 244, PITCH = 54, MH = 49, TOP = 14;
+const seedOf = (id: string) => br.players.indexOf(id) + 1;
+const isBye = (m: Match) => m.a === BYE || m.b === BYE;
+const real = (s: string | null) => !!s && s !== BYE;
+
+// Number the matches people actually play, in the order they're played (round by round)
+const order: Match['side'][] = ['S', 'R', 'W', 'C', 'L', '3', 'F'];
+const playable = br.matches.filter((m) => !isBye(m) && !(m.id === 'F2' && m.b === BYE));
+const phase = (m: Match) => (m.side === 'C' ? 1 : m.side === 'F' ? 2 : 0); // Swiss before the cut; grand finals last
+const numbered = [...playable].sort((x, y) => phase(x) - phase(y) || x.r - y.r || order.indexOf(x.side) - order.indexOf(y.side) || x.n - y.n);
+const num = new Map(numbered.map((m, i) => [m.id, i + 1]));
+
+// "Winner of 5" / "Loser of 3" for slots still waiting
+const feederText = (id: string, slot: 'a' | 'b') => {
+  const w = br.matches.find((m) => m.next?.[0] === id && m.next[1] === slot && !isBye(m));
+  if (w && num.get(w.id)) return `Winner of ${num.get(w.id)}`;
+  const l = br.matches.find((m) => m.lose?.[0] === id && m.lose[1] === slot && !isBye(m));
+  if (l && num.get(l.id)) return `Loser of ${num.get(l.id)}`;
+  if (id === 'F2') return slot === 'a' ? 'Winner of grand final' : 'If needed';
+  return 'TBD';
+};
+
+type Pos = { m: Match; x: number; y: number };
+/** Lay out one elimination side: round 1 is 54px apart; every later match sits halfway between its feeders. */
+function layout(ms: Match[]): { pos: Pos[]; cols: number; height: number; rounds: number[] } {
   const rounds = [...new Set(ms.map((m) => m.r))].sort((a, b) => a - b);
-  return rounds.map((r) => ({ r, ms: ms.filter((m) => m.r === r).sort((a, b) => a.n - b.n) }));
-};
-const roundName = (side: Match['side'], r: number, total: number) => {
-  if (side === 'F') return r === 1 ? 'Grand final' : 'Reset';
-  if (side === '3') return 'Third place';
-  if (side === 'L') return r === total ? 'Losers final' : `Losers ${r}`;
+  const y = new Map<string, number>();
+  for (const r of rounds) for (const m of ms.filter((x) => x.r === r).sort((a, b) => a.n - b.n)) {
+    const feeders = ms.filter((f) => f.next?.[0] === m.id);
+    y.set(m.id, feeders.length ? feeders.reduce((s, f) => s + y.get(f.id)!, 0) / feeders.length : m.n * PITCH);
+  }
+  const shown = ms.filter((m) => !isBye(m));
+  // rounds made only of byes get no column (Challonge doesn't draw byes)
+  const cols = rounds.filter((r) => shown.some((m) => m.r === r));
+  const minY = Math.min(...shown.map((m) => y.get(m.id)!));
+  const pos = shown.map((m) => ({ m, x: cols.indexOf(m.r) * COL, y: y.get(m.id)! - minY + TOP }));
+  return { pos, cols: cols.length, height: Math.max(...pos.map((p) => p.y)) + MH + TOP, rounds: cols };
+}
+
+const roundLabel = (side: Match['side'], r: number, total: number, idx: number) => {
+  if (side === 'L') return r === total ? 'Losers Final' : `Losers Round ${idx + 1}`;
   const left = total - r;
-  return left === 0 ? 'Final' : left === 1 ? 'Semifinals' : left === 2 ? 'Quarterfinals' : `Round ${r}`;
+  return left === 0 ? 'Finals' : left === 1 ? 'Semifinals' : `Round ${idx + 1}`;
 };
+
+// Build the sections to draw
+type Section = { title: string; pos: Pos[]; width: number; height: number; labels: string[] };
+const sections: Section[] = [];
+const elimSide = (side: 'W' | 'C', title: string) => {
+  const ms = br.matches.filter((m) => m.side === side);
+  if (!ms.length) return;
+  const L = layout(ms);
+  const labels = L.rounds.map((r, i) => roundLabel(side, r, L.rounds[L.rounds.length - 1], i));
+  const pos = [...L.pos];
+  let cols = L.cols, height = L.height;
+  const final = pos.find((p) => p.m.r === L.rounds[L.rounds.length - 1]);
+  // Double elimination: grand final (and reset) to the right of the winners final
+  const f1 = br.matches.find((m) => m.id === 'F1'), f2 = br.matches.find((m) => m.id === 'F2');
+  if (side === 'W' && f1 && final) {
+    labels[labels.length - 1] = 'Winners Final';
+    pos.push({ m: f1, x: cols * COL, y: final.y }); labels.push('Grand Final'); cols++;
+    if (f2 && f2.b !== BYE) { pos.push({ m: f2, x: cols * COL, y: final.y }); labels.push('Reset'); cols++; }
+  }
+  // Third-place match under the final
+  const third = br.matches.find((m) => m.side === '3');
+  if (third && side === 'W' && final) { const y3 = height + 26; pos.push({ m: third, x: final.x, y: y3 }); height = y3 + MH + TOP; }
+  sections.push({ title, pos, width: cols * COL + 8, height, labels });
+};
+if (br.type === 'single' || br.type === 'double') elimSide('W', br.type === 'double' ? 'Winners bracket' : '');
+if (br.type === 'double') {
+  const ms = br.matches.filter((m) => m.side === 'L');
+  if (ms.length) { const L = layout(ms); sections.push({ title: 'Losers bracket', pos: L.pos, width: L.cols * COL + 8, height: L.height, labels: L.rounds.map((r, i) => roundLabel('L', r, L.rounds[L.rounds.length - 1], i)) }); }
+}
+if (br.type === 'swiss') elimSide('C', 'Top cut');
+
+// Connectors between matches drawn in the same section
+const lines = (s: Section) => {
+  const at = new Map(s.pos.map((p) => [p.m.id, p]));
+  const out: string[] = [];
+  for (const p of s.pos) {
+    const to = p.m.next && at.get(p.m.next[0]);
+    if (!to || p.m.reset) continue;
+    const sy = p.y + MH / 2 + 1, ty = to.y + (p.m.next![1] === 'a' ? 13 : 36), mx = p.x + 236;
+    out.push(`M ${p.x + 228} ${sy} H ${mx} V ${ty} H ${to.x + 24}`);
+  }
+  const f1 = at.get('F1'), f2 = at.get('F2');
+  if (f1 && f2) out.push(`M ${f1.x + 228} ${f1.y + MH / 2 + 1} H ${f2.x + 24}`);
+  return out;
+};
+
+const pct = (x: number) => (x * 100).toFixed(2) + '%';
+const table = br.type === 'swiss' || br.type === 'roundrobin' ? standings(br) : [];
+// Challonge-style ranks: ties share a rank (1, 2, 3, 3, 5 …)
+const ranks = table.map((s, i) => { let k = i; while (k > 0 && table[k - 1].w === s.w && Math.abs(table[k - 1].omw - s.omw) < 1e-9 && Math.abs(table[k - 1].gwp - s.gwp) < 1e-9) k--; return k + 1; });
+const history = (id: string) => br.matches.filter((m) => (m.side === 'S' || m.side === 'R') && m.win && (m.a === id || m.b === id)).sort((a, b) => a.r - b.r).map((m) => (m.b === BYE ? 'W' : (m.win === 'a') === (m.a === id) ? 'W' : 'L'));
 const rr = br.matches.filter((m) => m.side === 'S' || m.side === 'R');
 const rrRounds = [...new Set(rr.map((m) => m.r))].sort((a, b) => b - a);
-const table = br.type === 'swiss' || br.type === 'roundrobin' ? standings(br) : [];
-const pct = (x: number) => (x * 100).toFixed(2) + '%';
+const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[s] ?? '?');
 ---
 {(br.type === 'swiss' || br.type === 'roundrobin') && (
   <>
     <h3 class="bsec">Standings</h3>
     <div style="overflow-x:auto"><table class="data">
-      <thead><tr><th class="n">#</th><th>Player</th><th class="n">W</th><th class="n">L</th><th class="n">Opp. win %</th><th class="n">Game win %</th></tr></thead>
+      <thead><tr><th class="n" style="width:3rem">Rank</th><th>Player</th><th class="n">W–L</th><th>History</th><th class="n">Opp. win %</th><th class="n">Game win %</th></tr></thead>
       <tbody>{table.map((s, i) => (
-        <tr><td class="n">{i + 1}</td><td>{names[s.id]}{s.dropped && <span class="soft"> (dropped)</span>}</td><td class="n">{s.w}</td><td class="n">{s.l}</td><td class="n">{pct(s.omw)}</td><td class="n">{pct(s.gwp)}</td></tr>
+        <tr><td class="n"><b>{ranks[i]}</b></td><td>{names[s.id]}{s.dropped && <span class="soft"> (dropped)</span>}</td><td class="n">{s.w}–{s.l}</td>
+          <td><span class="hist">{history(s.id).map((h) => <b class:list={{ l: h === 'L' }}>{h}</b>)}</span></td><td class="n">{pct(s.omw)}</td><td class="n">{pct(s.gwp)}</td></tr>
       ))}</tbody>
     </table></div>
-    {rrRounds.map((r) => (
-      <>
-        <h3 class="bsec">Round {r}</h3>
-        <div style="overflow-x:auto"><table class="data">
-          <thead><tr><th style="width:4rem">Match</th><th>Player</th><th class="n" style="width:3rem">Score</th><th>Player</th><th style="width:5rem"></th></tr></thead>
-          <tbody>{rr.filter((m) => m.r === r).map((m) => (
-            <tr class:list={{ mine: me && (m.a === me || m.b === me) }}>
-              <td class="soft">{m.id}</td>
-              <td style={m.win === 'a' ? 'font-weight:700' : ''}>{label(m.a)}</td>
-              <td class="n">{m.b === BYE ? '' : m.win ? `${m.sa}–${m.sb}` : '–'}</td>
-              <td style={m.win === 'b' ? 'font-weight:700' : ''}>{label(m.b)}</td>
-              <td>{playable(m) && <a class="btn sm2" href={`${base}/m/${m.id}`}>{m.win ? 'View' : 'Open'}</a>}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      </>
-    ))}
   </>
 )}
-{elimSides.map(([side, title]) => {
-  const c = cols(side);
-  if (!c.length) return null;
-  const total = c.length ? c[c.length - 1].r : 0;
-  return (
-    <>
-      {title && <h3 class="bsec">{title}</h3>}
-      <div class="bracket">
-        {c.map(({ r, ms }) => (
-          <div class="bcol">
-            <h4>{roundName(side, r, total)}</h4>
-            {ms.map((m) => {
-              const inner = (<>
-                <span class="mid">{m.id}</span>
-                <div class:list={cls(m, 'a')}><span>{label(m.a)}</span><b>{m.win && m.b !== BYE && m.a !== BYE ? m.sa : ''}</b></div>
-                <div class:list={cls(m, 'b')}><span>{label(m.b)}</span><b>{m.win && m.b !== BYE && m.a !== BYE ? m.sb : ''}</b></div>
-              </>);
-              const mine = !!me && (m.a === me || m.b === me);
-              return playable(m) ? <a href={`${base}/m/${m.id}`} class:list={['bm', { mine, ready: !m.win }]}>{inner}</a> : <div class:list={['bm', { mine }]}>{inner}</div>;
-            })}
-          </div>
-        ))}
-      </div>
-    </>
-  );
-})}
+
+{sections.map((s) => (
+  <>
+    {s.title && <h3 class="bsec">{s.title}</h3>}
+    <div class="bwrap">
+      <div class="rounds" style={`width:${s.width}px`}>{s.labels.map((l) => <span style={`width:${COL}px`}>{l}</span>)}</div>
+      <svg class="br" width={s.width} height={s.height} viewBox={`0 0 ${s.width} ${s.height}`} role="img" aria-label={`${s.title || 'Bracket'}`}>
+        {lines(s).map((d) => <path class="ln" d={d} />)}
+        {s.pos.map(({ m, x, y }) => {
+          const play = real(m.a) && real(m.b);
+          const ready = play && !m.win;
+          const rowFor = (slot: 'a' | 'b', ry: number) => {
+            const who = m[slot];
+            const won = m.win === slot;
+            const score = m.win ? (slot === 'a' ? m.sa : m.sb) : '';
+            const clip = `c-${m.id}-${slot}`;
+            const av = real(who) ? avatars[who!] : null;
+            return (
+              <g class:list={['p', { me: !!me && who === me }]} data-p={real(who) ? who : undefined} transform={`translate(0 ${ry})`}>
+                <title>{real(who) ? names[who!] : feederText(m.id, slot)}</title>
+                <clipPath id={clip}><rect x={av ? 76 : 52} y="0" width={av ? 117 : 141} height="22" /></clipPath>
+                <rect class="prow" x="26" y="0" width="200" height="22" />
+                <rect class="seedbg" x="26" y="0" width="24" height="22" />
+                <text class="seed" x="38" y="15" text-anchor="middle">{real(who) ? seedOf(who!) : ''}</text>
+                {av && <image href={av} x="54" y="2" width="18" height="18" />}
+                <text class:list={['pname', { w: won, tbd: !real(who) }]} x={av ? 77 : 56} y="15" clip-path={`url(#${clip})`}>{real(who) ? names[who!] : feederText(m.id, slot)}</text>
+                <rect class:list={['scbg', { w: won }]} x="197" y="0" width="29" height="22" />
+                <text class="sc" x="211.5" y="15.5" text-anchor="middle">{score}</text>
+              </g>
+            );
+          };
+          const body = (
+            <>
+              <text class="mnum" x="11" y="30" text-anchor="middle">{num.get(m.id) ?? ''}</text>
+              <rect class="frame" x="24" y="0" width="204" height={MH} />
+              {rowFor('a', 2)}
+              {rowFor('b', 25)}
+            </>
+          );
+          return play
+            ? <a class:list={['m', { ready }]} href={`${base}/m/${m.id}`} transform={`translate(${x} ${y})`} aria-label={`Match ${num.get(m.id)}: ${nm(m.a)} vs ${nm(m.b)}`}>{body}</a>
+            : <g class="m" transform={`translate(${x} ${y})`}>{body}</g>;
+        })}
+      </svg>
+    </div>
+  </>
+))}
+
+{rrRounds.map((r) => (
+  <>
+    <h3 class="bsec">Round {r}</h3>
+    <div style="overflow-x:auto"><table class="data">
+      <thead><tr><th style="width:3rem">#</th><th>Player</th><th class="n" style="width:4rem">Score</th><th>Player</th><th style="width:5rem"></th></tr></thead>
+      <tbody>{rr.filter((m) => m.r === r).map((m) => (
+        <tr>
+          <td class="soft">{num.get(m.id) ?? ''}</td>
+          <td style={m.win === 'a' ? 'font-weight:800' : ''}>{nm(m.a)}{me && m.a === me && ' (you)'}</td>
+          <td class="n">{m.b === BYE ? '' : m.win ? `${m.sa}–${m.sb}` : '–'}</td>
+          <td style={m.win === 'b' ? 'font-weight:800' : ''}>{nm(m.b)}{me && m.b === me && ' (you)'}</td>
+          <td>{real(m.a) && real(m.b) && <a class="btn sm2" href={`${base}/m/${m.id}`}>{m.win ? 'View' : 'Open'}</a>}</td>
+        </tr>
+      ))}</tbody>
+    </table></div>
+  </>
+))}
+
+<script>
+  // Hover a player: highlight them in every match (Challonge does this)
+  document.querySelectorAll<SVGGElement>('svg.br g.p[data-p]').forEach((g) => {
+    const id = g.dataset.p!;
+    const all = () => document.querySelectorAll(`svg.br g.p[data-p="${id}"]`);
+    g.addEventListener('mouseenter', () => all().forEach((x) => x.classList.add('hl')));
+    g.addEventListener('mouseleave', () => all().forEach((x) => x.classList.remove('hl')));
+  });
+</script>
