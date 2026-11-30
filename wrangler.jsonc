@@ -12,6 +12,7 @@
     "SITE_URL": "https://events.aeronregion.net",
     // OAuth app ids are public; the matching *_CLIENT_SECRET values are Worker secrets
     "DISCORD_CLIENT_ID": "1577059540787273738",
+    "GOOGLE_CLIENT_ID": "868540046184-slgft4s4f9rmqe99c2cgkpi02qug16r9.apps.googleusercontent.com",
     // Accounts that are always admin (Discord user ids / Google emails), comma separated
     "ADMIN_DISCORD_IDS": "",
     "ADMIN_EMAILS": ""
