@@ -6,7 +6,8 @@ import { db, shortId } from '../../lib/server';
 import { parseTeam } from '../../lib/team';
 import { findMon } from '../../lib/dex';
 import { str } from '../../lib/page';
-let preview: ReturnType<typeof parseTeam> | null = null, previewName = '', previewNames = false, unknown: string[] = [];
+import { resolveTeamText } from '../../lib/pokepaste';
+let preview: ReturnType<typeof parseTeam> | null = null, previewName = '', previewNames = false, unknown: string[] = [], pasteError = '';
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   if (str(f, 'action') === 'room') {
@@ -14,7 +15,9 @@ if (Astro.request.method === 'POST') {
     await db().prepare('INSERT INTO exchanges (code, title, mode) VALUES (?, ?, ?)').bind(code, str(f, 'title').slice(0, 80), str(f, 'mode') === 'open' ? 'open' : 'closed').run();
     return Astro.redirect(`/sheets/${code}`);
   }
-  preview = parseTeam(str(f, 'team').slice(0, 8000)).map((s) => ({ ...s, species: findMon(s.species)?.n ?? s.species }));
+  let raw = str(f, 'team').slice(0, 8000);
+  try { raw = (await resolveTeamText(raw)).text; } catch (e: any) { pasteError = e.message; raw = ''; }
+  preview = parseTeam(raw).map((s) => ({ ...s, species: findMon(s.species)?.n ?? s.species }));
   unknown = preview.filter((s) => !findMon(s.species)).map((s) => s.species);
   previewName = str(f, 'name'); previewNames = str(f, 'mode') === 'closed';
 }
@@ -34,13 +37,14 @@ if (Astro.request.method === 'POST') {
       <h2>Make a sheet</h2>
       <input type="hidden" name="action" value="preview" />
       <label>Name <input class="field" name="name" value={previewName} maxlength="40" /></label>
-      <label>Team <small>Showdown text, or just names</small><textarea class="field" name="team" rows="8" required></textarea></label>
+      <label>Team <small>Showdown text, a PokéPaste link, or just names</small><textarea class="field" name="team" rows="8" required></textarea></label>
       <label>Show <select class="field" name="mode"><option value="open">Full sets</option><option value="closed" selected={previewNames}>Pokémon only</option></select></label>
       <div><button class="btn">Show sheet</button></div>
     </form>
   </div>
   {preview && (
     <div style="margin-top:1.2rem" class="stack">
+      {pasteError && <p class="notice bad">{pasteError}</p>}
       {unknown.length > 0 && <p class="notice bad">Not recognized: {unknown.join(', ')}</p>}
       <Sheet sets={preview} title={previewName || 'Team sheet'} names={previewNames} />
       <p class="soft" style="font-size:.85rem">Use your browser's Print (Ctrl+P) to save it as a PDF.</p>

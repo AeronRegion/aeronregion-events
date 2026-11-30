@@ -6,6 +6,7 @@ import { db, shortId } from '../../lib/server';
 import { parseTeam } from '../../lib/team';
 import { findMon } from '../../lib/dex';
 import { str, msg } from '../../lib/page';
+import { resolveTeamText } from '../../lib/pokepaste';
 type Room = { code: string; title: string; mode: 'closed' | 'open'; a_name: string | null; a_team: string | null; a_key: string | null; b_name: string | null; b_team: string | null; b_key: string | null };
 const code = Astro.params.code!;
 const room = await db().prepare('SELECT * FROM exchanges WHERE code = ?').bind(code).first<Room>();
@@ -16,7 +17,9 @@ const mySide: 'a' | 'b' | null = mineKey && mineKey === room.a_key ? 'a' : mineK
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   const name = str(f, 'name').slice(0, 40) || 'Player';
-  const sets = parseTeam(str(f, 'team').slice(0, 8000));
+  let raw: string;
+  try { raw = (await resolveTeamText(str(f, 'team').slice(0, 8000))).text; } catch (e: any) { return Astro.redirect(msg(Astro.url, e.message, 'bad')); }
+  const sets = parseTeam(raw);
   const bad = sets.filter((s) => !findMon(s.species)).map((s) => s.species);
   if (!sets.length || bad.length) return Astro.redirect(msg(Astro.url, bad.length ? `Not recognized: ${bad.join(', ')}` : 'Paste your team.', 'bad'));
   const clean = sets.map((s) => ({ ...s, species: findMon(s.species)!.n }));
@@ -49,7 +52,7 @@ const full = !mySide && room.a_key && room.b_key;
     <form method="post" class="panel form" style="margin-bottom:1rem">
       <h2>{mine ? 'Your team (you can still change it)' : 'Post your team'}</h2>
       <label>Your name <input class="field" name="name" value={mine?.name ?? ''} maxlength="40" required /></label>
-      <label>Team <small>{names ? 'names are enough' : 'Showdown text'}</small><textarea class="field" name="team" rows="8" required>{mine?.sets ? mine.sets.map((s: any) => s.species).join('\n') : ''}</textarea></label>
+      <label>Team <small>{names ? 'names, Showdown text or a PokéPaste link' : 'Showdown text or a PokéPaste link'}</small><textarea class="field" name="team" rows="8" required>{mine?.sets ? mine.sets.map((s: any) => s.species).join('\n') : ''}</textarea></label>
       <div><button class="btn primary">{mine ? 'Update' : 'Post team'}</button></div>
     </form>
   )}

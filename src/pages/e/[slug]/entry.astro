@@ -6,6 +6,7 @@ import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent } from '../../../lib/server';
 import { checkTeam, isBanned } from '../../../lib/team';
+import { resolveTeamText } from '../../../lib/pokepaste';
 import { mons, letterOf, boxIcon, isRestricted } from '../../../lib/dex';
 import { str, msg } from '../../../lib/page';
 
@@ -30,7 +31,8 @@ if (Astro.request.method === 'POST') {
   }
   if (action === 'team' && entry) {
     if (hasDraw && entry.draw?.stage !== 'done') return Astro.redirect(msg(Astro.url, 'Finish your draw first.', 'bad'));
-    const text = str(f, 'team').slice(0, 8000);
+    let text: string;
+    try { text = (await resolveTeamText(str(f, 'team').slice(0, 8000))).text; } catch (e: any) { return Astro.redirect(msg(Astro.url, e.message, 'bad')); }
     const r = checkTeam(text, ev.rules, entry.draw?.kept ?? []);
     await db().prepare("UPDATE entries SET team_text = ?, team_json = ?, team_errors = ?, submitted_at = datetime('now') WHERE id = ?")
       .bind(text, JSON.stringify(r.sets), JSON.stringify(r.errors), entry.id).run();
@@ -93,7 +95,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
           {open ? (
             <form method="post" class="form" id="teamform">
               <input type="hidden" name="action" value="team" />
-              <label>Paste your team from Showdown (Teambuilder → Import/Export){ev.rules.team.fullSets ? ', with moves, abilities and items' : ' (names are enough)'}
+              <label>Paste your team from Showdown (Teambuilder → Import/Export), or a PokéPaste link{ev.rules.team.fullSets ? '. Include moves, abilities and items' : ' (names are enough)'}
                 <textarea class="field" name="team" id="teamtext" rows="16" spellcheck="false" placeholder={'Iron Hands @ Assault Vest\nAbility: Quark Drive\nLevel: 50\nTera Type: Grass\n- Fake Out\n- Drain Punch\n- Wild Charge\n- Heavy Slam'}>{entry.team_text ?? ''}</textarea>
               </label>
               <div id="live" class="soft" style="font-size:.88rem" aria-live="polite"></div>
@@ -256,7 +258,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       if (!ta.value.trim()) { live.textContent = ''; return; }
       const r = await fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, text: ta.value }) }).then((x) => x.json()).catch(() => null);
       if (!r) return;
-      live.innerHTML = r.errors.length ? `<div class="notice bad" style="margin:0"><b>Check:</b><ul>${r.errors.map((e: string) => `<li>${e.replace(/</g, '&lt;')}</li>`).join('')}</ul></div>` : `<div class="notice ok" style="margin:0">Looks legal: ${r.species.join(', ')}</div>`;
+      live.innerHTML = r.errors.length ? `<div class="notice bad" style="margin:0"><b>Check:</b><ul>${r.errors.map((e: string) => `<li>${e.replace(/</g, '&lt;')}</li>`).join('')}</ul></div>` : `<div class="notice ok" style="margin:0">${r.source ? 'Loaded from PokéPaste. ' : ''}Looks legal: ${r.species.join(', ')}</div>`;
     };
     ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(check, 500); });
     if (ta.value.trim()) check();
