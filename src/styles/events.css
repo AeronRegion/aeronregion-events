@@ -7,7 +7,7 @@ main { padding: 2rem 0 1rem; }
 /* ── Header (same as aeronregion.net's Header.astro) ── */
 .site-header { position: sticky; top: 0; z-index: 50; background: var(--brick-deep); border-bottom: 3px solid #000; }
 .bar { display: flex; align-items: center; justify-content: space-between; height: 56px; width: min(100% - 2.5rem, 1280px); margin-inline: auto; }
-.brand { display: flex; align-items: center; gap: .55rem; font-family: var(--font-pixel); font-size: 1.45rem; font-weight: 800; text-decoration: none; color: var(--on-brick); white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: .55rem; font-family: 'Rubik Variable', 'Rubik', system-ui, sans-serif; /* logo stays Rubik, like ARdex */ font-size: 1.45rem; font-weight: 800; text-decoration: none; color: var(--on-brick); white-space: nowrap; }
 .brand img { width: 40px; height: 40px; image-rendering: pixelated; }
 .brand:hover { color: #fff; }
 .nav { display: flex; align-items: center; gap: 1.25rem; }
@@ -59,7 +59,7 @@ html[data-theme='dark'] .mode .moon { display: none; }
 .site-footer nav { display: flex; flex-direction: column; gap: .3rem; }
 .site-footer nav a { text-decoration: none; color: var(--on-brick-soft); }
 .site-footer nav a:hover { color: var(--on-brick); text-decoration: underline; }
-.site-footer .name { font-family: var(--font-pixel); font-size: 1.4rem; font-weight: 800; }
+.site-footer .name { font-family: 'Rubik Variable', 'Rubik', system-ui, sans-serif; font-size: 1.4rem; font-weight: 800; }
 .site-footer .legal { font-size: .85rem; padding: 2rem 0 1.5rem; margin: 0 auto; }
 @media (max-width: 700px) { .site-footer .cols { grid-template-columns: 1fr; } }
 

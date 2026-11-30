@@ -13,6 +13,8 @@ let id = 0; const pending = new Map();
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 await send('Page.enable'); await send('Network.enable');
+// no scroll-in animations in screenshots (aeronregion.net fades blocks in)
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 const host = new URL(base).hostname;
 if (cookie) await send('Network.setCookie', { name: 'ev_session', value: cookie, domain: host, path: '/' });
 await mkdir('.cache/shots', { recursive: true });

@@ -26,9 +26,9 @@
   --tag-fg:       #ffffff;
 
   /* Type */
-  --font-pixel:   'Rubik Variable', 'Rubik', system-ui, sans-serif;   /* headings, weight 800 */
-  --font-ui:      'Rubik Variable', 'Rubik', system-ui, sans-serif;   /* nav, buttons, labels */
-  --font-body:    'Rubik Variable', 'Rubik', system-ui, sans-serif;
+  --font-pixel:   'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;   /* headings (Segoe UI like ARdex; Grant 30 NOV 2026) */
+  --font-ui:      'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;   /* nav, buttons, labels */
+  --font-body:    'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   /* Shape — blocks are square; only plates get stepped "pixel" corners */
   --px:           4px;      /* one "pixel" at site scale */
