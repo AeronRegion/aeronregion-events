@@ -20,10 +20,10 @@ a { color: var(--brick); text-decoration-thickness: 2px; text-underline-offset: 
 a:hover { color: var(--ink); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
-h1, h2 { font-family: var(--font-pixel); font-weight: 800; line-height: 1.05; margin: 0 0 .55em; letter-spacing: 0; }
+h1, h2 { font-family: var(--font-pixel); font-weight: 700; line-height: 1.05; margin: 0 0 .55em; letter-spacing: 0; }
 h1 { font-size: clamp(2.2rem, 5.5vw, 3.8rem); }
 h2 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); }
-h3 { font-family: var(--font-ui); font-weight: 700; font-size: 1.3rem; line-height: 1.25; margin: 0 0 .5em; }
+h3 { font-family: var(--font-ui); font-weight: 600; font-size: 1.3rem; line-height: 1.25; margin: 0 0 .5em; }
 p { margin: 0 0 1em; }
 
 .wrap { width: min(100% - 2.5rem, var(--max-w)); margin-inline: auto; }

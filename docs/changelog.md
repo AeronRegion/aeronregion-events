@@ -10,3 +10,4 @@
 - 30 NOV 2026: Team boxes accept a PokéPaste link (pokepast.es/…): the site loads the team from it (event entries, live check, sheet rooms, quick sheets).
 - 30 NOV 2026: Team sheets: "Room name" is now "Match name" with a clearer example and a short explanation.
 - 30 NOV 2026: Sheet rooms rebuilt to work like teamsheets.app: password rooms (and a room per event), lobby with Challenge, 10 s countdown, timed reveal (pick four), Ready, End battle, chat, admins (code, kick, ban, mute, view team).
+- 30 NOV 2026: Fonts match ARdex: headings Rubik 700 (was Segoe UI 800), buttons/nav/labels Segoe UI semibold instead of heavy bold.
