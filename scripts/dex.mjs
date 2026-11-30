@@ -16,6 +16,6 @@ for (const s of Dex.species.all()) {
   mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: art.get(s.name) ?? String(s.num), ab: Object.values(s.abilities) });
 }
 const items = Dex.items.all().filter((i) => i.isNonstandard !== 'CAP').map((i) => i.name);
-const moves = Dex.moves.all().filter((m) => !m.isZ && !m.isMax && m.isNonstandard !== 'CAP').map((m) => m.name);
+const moves = Dex.moves.all().filter((m) => !m.isZ && !m.isMax && m.isNonstandard !== 'CAP').map((m) => [m.name, m.type]);
 writeFileSync('src/data/dex.json', JSON.stringify({ mons, items, moves }));
 console.log(`${mons.length} Pokémon, ${items.length} items, ${moves.length} moves`);

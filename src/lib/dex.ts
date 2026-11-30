@@ -4,7 +4,10 @@ import data from '../data/dex.json' with { type: 'json' };
 export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[] };
 export const mons = data.mons as Mon[];
 export const items: string[] = data.items;
-export const moves: string[] = data.moves;
+export const moves: string[] = (data.moves as [string, string][]).map((m) => m[0]);
+const moveTypes = new Map((data.moves as [string, string][]).map(([n, t]) => [n.toLowerCase().replace(/[^a-z0-9]/g, ''), t]));
+/** A move's type (for the type badge on team sheets). */
+export const moveType = (name: string) => moveTypes.get(name.toLowerCase().replace(/[^a-z0-9]/g, '')) ?? null;
 
 export const toId = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const byId = new Map(mons.map((m) => [toId(m.n), m]));

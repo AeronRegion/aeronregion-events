@@ -1,23 +1,46 @@
 ---
-// Team sheet: full sets (open sheet) or just the six Pokémon (closed sheet), with sprites.
-import { findMon, artUrl, boxIcon, itemIcon } from '../lib/dex';
+// Team sheet in the VGC broadcast style (Worlds stream): a pink card per Pokémon with a yellow name bar
+// (types + Tera on the right), ability (white) and item (dark pink + icon) pills, four move tabs with
+// type badges, artwork on the right. Closed sheets show only the name bar and the artwork.
+import { findMon, artUrl, boxIcon, itemIcon, moveType } from '../lib/dex';
 import { dexPoke } from '../lib/fmt';
 import type { PokeSet } from '../lib/team';
 const { sets, title, names = false, extra } = Astro.props as { sets: PokeSet[]; title: string; names?: boolean; extra?: string };
 const rows = sets.map((s) => ({ s, m: findMon(s.species) }));
+// Showdown names forms with a dash; the broadcast writes them out ("Ogerpon (Wellspring Mask)")
+const label = (name: string, base?: string) => (base && name !== base && name.startsWith(base + '-') ? `${base} (${name.slice(base.length + 1).replace(/-/g, ' ')})` : name);
 ---
-<section class="sheet">
-  <header><span>{title}</span>{extra && <span class="soft" style="font-weight:400;font-size:.85rem">{extra}</span>}</header>
-  <div class:list={['mons', { names }]}>
+<section class:list={['sheet', { closed: names }]}>
+  <header><span>{title}</span>{extra && <span class="soft">{extra}</span>}</header>
+  <div class="vgrid">
     {rows.map(({ s, m }) => (
-      <div class="mon2">
-        <img class="art" src={artUrl(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${boxIcon(m)}'`} />
-        <div class="nm"><a href={dexPoke(m?.b ?? s.species)} target="_blank" rel="noopener">{s.species}</a></div>
-        <div class="tt">{m?.t.map((t) => <span class="chip small" data-type={t}>{t}</span>)}</div>
-        {!names && s.item && <div class="item"><img src={itemIcon(s.item)} alt="" loading="lazy" onerror="this.style.display='none'" />{s.item}</div>}
-        {!names && s.ability && <div class="soft">{s.ability}{s.tera && <> · Tera {s.tera}</>}</div>}
-        {!names && s.moves.length > 0 && <div class="mv">{s.moves.join(' · ')}</div>}
-      </div>
+      <article class="vcard">
+        <div class="vname">
+          <a class="n" href={dexPoke(m?.b ?? s.species)} target="_blank" rel="noopener">{label(s.species, m?.b)}</a>
+          <span class="vt">
+            {m?.t.map((t) => <i class="tsym" data-type={t} title={t}></i>)}
+            {!names && s.tera && <><b class="vsep"></b><i class="tsym tera" data-type={s.tera} title={`Tera ${s.tera}`}></i></>}
+          </span>
+        </div>
+        {!names && (
+          <div class="vrow">
+            <span class="vab">{s.ability ?? '—'}</span>
+            <span class="vit">{s.item ?? 'No item'}{s.item && <span class="vic"><img src={itemIcon(s.item)} alt="" loading="lazy" onerror="this.style.display='none'" /></span>}</span>
+          </div>
+        )}
+        <div class="vbody">
+          {!names && (
+            <ul class="vmoves">
+              {[0, 1, 2, 3].map((i) => {
+                const mv = s.moves[i];
+                const ty = mv ? moveType(mv) : null;
+                return <li class:list={{ empty: !mv }}>{ty ? <i class="tsym" data-type={ty} title={ty}></i> : <i class="tsym none"></i>}<span>{mv ?? ''}</span></li>;
+              })}
+            </ul>
+          )}
+          <img class="vart" src={artUrl(m)} alt={s.species} loading="lazy" onerror={`this.onerror=null;this.src='${boxIcon(m)}'`} />
+        </div>
+      </article>
     ))}
   </div>
 </section>
