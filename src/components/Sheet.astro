@@ -1,0 +1,23 @@
+---
+// Team sheet: full sets (open sheet) or just the six Pokémon (closed sheet), with sprites.
+import { findMon, artUrl, boxIcon, itemIcon } from '../lib/dex';
+import { dexPoke } from '../lib/fmt';
+import type { PokeSet } from '../lib/team';
+const { sets, title, names = false, extra } = Astro.props as { sets: PokeSet[]; title: string; names?: boolean; extra?: string };
+const rows = sets.map((s) => ({ s, m: findMon(s.species) }));
+---
+<section class="sheet">
+  <header><span>{title}</span>{extra && <span class="soft" style="font-weight:400;font-size:.85rem">{extra}</span>}</header>
+  <div class:list={['mons', { names }]}>
+    {rows.map(({ s, m }) => (
+      <div class="mon2">
+        <img class="art" src={artUrl(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${boxIcon(m)}'`} />
+        <div class="nm"><a href={dexPoke(m?.b ?? s.species)} target="_blank" rel="noopener">{s.species}</a></div>
+        <div class="tt">{m?.t.map((t) => <span class="chip small" data-type={t}>{t}</span>)}</div>
+        {!names && s.item && <div class="item"><img src={itemIcon(s.item)} alt="" loading="lazy" onerror="this.style.display='none'" />{s.item}</div>}
+        {!names && s.ability && <div class="soft">{s.ability}{s.tera && <> · Tera {s.tera}</>}</div>}
+        {!names && s.moves.length > 0 && <div class="mv">{s.moves.join(' · ')}</div>}
+      </div>
+    ))}
+  </div>
+</section>

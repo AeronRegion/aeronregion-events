@@ -1,0 +1,46 @@
+---
+import Base from '../../../layouts/Base.astro';
+import EvHead from '../../../components/EvHead.astro';
+import When from '../../../components/When.astro';
+import { getEvent, getEntry, db, regOpen, runsEvent, type User } from '../../../lib/server';
+import { describe } from '../../../lib/rules';
+const ev = await getEvent(Astro.params.slug!);
+const user = Astro.locals.user;
+if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
+const entry = user ? await getEntry(ev.id, user.id) : null;
+const count = (await db().prepare('SELECT COUNT(*) AS n FROM entries WHERE event_id = ?').bind(ev.id).first<{ n: number }>())!.n;
+const hostIds = [ev.created_by, ...ev.hosts].filter(Boolean) as string[];
+const hosts = hostIds.length ? (await db().prepare(`SELECT name, ign FROM users WHERE id IN (${hostIds.map(() => '?').join(',')})`).bind(...hostIds).all<User>()).results : [];
+const base = `/e/${ev.slug}`;
+---
+<Base title={ev.name} description={ev.description.slice(0, 160) || `${ev.name}: Aeron Region event`}>
+  <EvHead ev={ev} tab="overview" />
+  <div class="grid2">
+    <div class="stack">
+      <div class="panel">
+        <dl class="kv2">
+          <dt>Starts</dt><dd><When iso={ev.starts_at} /></dd>
+          <dt>Registration closes</dt><dd><When iso={ev.reg_closes_at} /></dd>
+          <dt>Players</dt><dd>{count}</dd>
+          {hosts.length > 0 && <><dt>Hosts</dt><dd>{hosts.map((h) => h.ign || h.name).join(', ')}</dd></>}
+          {ev.rules_url && <><dt>Full rules</dt><dd><a href={ev.rules_url} target="_blank" rel="noopener">Rules document ↗</a></dd></>}
+        </dl>
+      </div>
+      {ev.description && <div class="panel"><h2>About</h2><p class="desc">{ev.description}</p></div>}
+      {ev.rewards && <div class="panel"><h2>Rewards</h2><p class="desc">{ev.rewards}</p></div>}
+    </div>
+    <div class="stack">
+      <div class="panel big-cta">
+        {!user && regOpen(ev) && <><p style="margin:0">Registration is open.</p><a class="btn primary" href={`/login?next=${base}/entry`}>Sign in to sign up</a></>}
+        {user && !entry && regOpen(ev) && <><p style="margin:0">Registration is open.</p><a class="btn primary" href={`${base}/entry`}>Sign up</a></>}
+        {user && entry && <><p style="margin:0">You're signed up{entry.draw?.kept.length ? <> with <b>{entry.draw.kept.join(' + ')}</b></> : ''}.{entry.submitted_at ? (entry.errors?.length ? ' Your team has problems to fix.' : ' Team submitted.') : ' No team yet.'}</p><a class="btn primary" href={`${base}/entry`}>My entry</a></>}
+        {!regOpen(ev) && !entry && <p style="margin:0" class="soft">{ev.status === 'draft' ? 'Draft: only hosts can see this event.' : 'Registration is closed.'}</p>}
+        {ev.bracket && <a class="btn" href={`${base}/bracket`}>View bracket</a>}
+      </div>
+      <div class="panel">
+        <h2>Rules</h2>
+        <dl class="kv2">{describe(ev.rules).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+      </div>
+    </div>
+  </div>
+</Base>

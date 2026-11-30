@@ -1,0 +1,583 @@
+@import '@fontsource-variable/rubik';
+@import './tokens.css';
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  overflow-x: clip;
+  margin: 0;
+  background: var(--petal);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+main { flex: 1; }
+img { max-width: 100%; display: block; }
+a { color: var(--ink); font-weight: 700; text-decoration: none; }
+a:hover { color: var(--hover); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+h1, h2 { font-family: var(--font-pixel); font-weight: 800; line-height: 1.05; margin: 0 0 .55em; letter-spacing: 0; }
+h1 { font-size: clamp(2.2rem, 5.5vw, 3.8rem); }
+h2 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); }
+h3 { font-family: var(--font-ui); font-weight: 700; font-size: 1.3rem; line-height: 1.25; margin: 0 0 .5em; }
+p { margin: 0 0 1em; }
+
+.wrap { width: min(100% - 2.5rem, var(--max-w)); margin-inline: auto; }
+.soft { color: var(--ink-soft); }
+
+/* Stepped pixel corners, used on plates and panels */
+.pixel-corners {
+  clip-path: polygon(
+    0 var(--px), var(--px) var(--px), var(--px) 0,
+    calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
+    100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%,
+    var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px)));
+}
+
+/* Nametag plate */
+.nametag {
+  display: inline-block;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  padding: .1em .45em .15em;
+}
+
+/* Block button — bevelled like the Minecraft menu */
+.block {
+  display: inline-flex; align-items: center; gap: .55rem;
+  font-family: var(--font-ui); font-size: 1.05rem; font-weight: 700;
+  padding: .6rem 1.15rem;
+  color: var(--ink); background: var(--blossom);
+  border: 2px solid var(--ink);
+  box-shadow: inset 3px 3px 0 rgb(255 255 255 / .45), inset -3px -3px 0 rgb(0 0 0 / .22);
+  text-decoration: none; cursor: pointer;
+}
+.block:hover { color: var(--ink); background: #f2acc3; outline: 2px solid #fff; outline-offset: -4px; }
+.block:active { box-shadow: inset -3px -3px 0 var(--zebra), inset 3px 3px 0 rgb(0 0 0 / .25); }
+.block.stone { background: #b9aaa6; }
+.block.stone:hover { background: #cbbdb9; }
+.block[aria-disabled='true'] { background: #6f6361; color: #e2d8d6; pointer-events: none; box-shadow: none; }
+
+.band { background: var(--brick); color: var(--on-brick); }
+.band a:not(.block) { color: var(--on-brick); }
+.band a.block, .panel a.block { color: var(--ink); }
+.band .soft { color: var(--on-brick-soft); }
+
+.prose { max-width: 66ch; }
+.prose img { margin: 1.5rem 0; border: 2px solid var(--ink); }
+.prose h2 { margin-top: 2rem; }
+
+
+/* ── Dex ─────────────────────────────────────────────── */
+.wrap { width: min(100% - 2.5rem, 1180px); }
+h1 { font-size: clamp(2rem, 4.5vw, 2.9rem); }
+.sec { font-family: var(--font-ui); font-weight: 800; font-size: 1.25rem; margin: 2rem 0 .6rem; }
+table { border-collapse: collapse; width: 100%; }
+.kv th { text-align: right; font-weight: 500; color: var(--ink-soft); padding: .35rem 1rem .35rem 0; width: 1%; white-space: nowrap; vertical-align: top; font-size: .95rem; }
+.kv td { padding: .35rem 0; }
+.kv th, .kv td { padding-top: .28rem; padding-bottom: .28rem; }
+.data { font-size: .95rem; }
+.data th { text-align: left; font-weight: 600; font-size: .82rem; color: var(--ink-soft); padding: .45rem .55rem; border-bottom: 2px solid var(--ink); white-space: nowrap; user-select: none; }
+.data th[data-sort] { cursor: pointer; }
+.data th[data-sort]:hover, .data th.sorted { color: var(--ink); }
+.data th.sorted::after { content: ' ▾'; }
+.data th.sorted.asc::after { content: ' ▴'; }
+.data td { padding: .38rem .55rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.data tbody tr:hover td { background: #fbeae6; }
+.data .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.data a { font-weight: 600; text-decoration: none; color: var(--ink); }
+.data a:hover { color: var(--hover); }
+.cat { display: inline-block; font-weight: 700; font-size: .7rem; color: #fff; padding: .05rem .4rem; letter-spacing: .02em; }
+.cat.Physical { background: #c9482c; } .cat.Special { background: #4f6fc7; } .cat.Status { background: #8a8a8a; }
+.pri { text-align: center !important; } .pri.pos { color: #1f7a3a; } .pri.neg { color: #b0302b; } .pri.zero { color: var(--ink-soft); font-weight: 500; }
+.tgt { color: var(--ink-soft); font-size: .88rem; }
+.field { font: inherit; font-size: 1rem; padding: .5rem .75rem; border: 2px solid var(--ink); background: var(--card); color: var(--ink); min-width: 0; }
+.field:focus { outline: 3px solid var(--blossom); outline-offset: 0; }
+.seg { display: inline-flex; flex-wrap: wrap; }
+.seg button { font: inherit; font-weight: 600; font-size: .85rem; padding: .3rem .75rem; border: 2px solid var(--ink); margin: 0 -2px -2px 0; background: var(--card); color: var(--ink); cursor: pointer; }
+.seg button[aria-pressed='true'] { background: var(--ink); color: var(--petal); }
+.controls { display: flex; gap: .8rem 1.2rem; flex-wrap: wrap; align-items: center; margin: 1rem 0 .6rem; }
+.controls .lab { font-weight: 600; font-size: .85rem; color: var(--ink-soft); }
+.note { font-size: .88rem; color: var(--ink-soft); }
+.sprite { width: 40px; height: 40px; object-fit: contain; image-rendering: auto; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; }
+.card { display: grid; grid-template-columns: 40px 1fr; gap: .6rem; align-items: center; padding: .35rem .5rem; text-decoration: none; color: var(--ink); }
+.card:hover { background: #fbe8e4; color: var(--ink); }
+.card img { width: 40px; height: 30px; object-fit: contain; image-rendering: pixelated; } .card img.fb { width: 40px; height: 40px; margin: -5px 0; image-rendering: auto; }
+.card b { display: block; font-weight: 700; line-height: 1.2; }
+.card small { display: block; color: var(--ink-soft); font-size: .78rem; margin-bottom: .15rem; }
+.chips { display: flex; gap: .25rem; flex-wrap: wrap; }
+[hidden] { display: none !important; }
+
+/* Autocomplete list (src/lib/ac.ts) */
+.ac { position: absolute; z-index: 60; background: var(--card); border: 2px solid var(--ink); border-top: 0; max-height: 420px; overflow-y: auto; box-shadow: 4px 4px 0 rgb(0 0 0 / .18); text-align: left; }
+.ac-row { display: flex; align-items: center; gap: .5rem; padding: .4rem .7rem; cursor: pointer; color: var(--ink); font-size: .95rem; border-bottom: 1px solid var(--line); }
+.ac-row.on, .ac-row:hover { background: var(--petal-deep); }
+a.ac-row, a.ac-row:hover { text-decoration: none !important; color: var(--ink) !important; }
+.ac-l { font-weight: 600; flex: 1; }
+.ac-s { color: var(--ink-soft); font-size: .8rem; }
+.ac-t { font-weight: 700; font-size: .7rem; padding: 0 .4rem; border: 1px solid rgb(0 0 0 / .3); }
+.ac-c { line-height: 0; display: inline-flex; justify-content: center; }
+.ac.ac-rich .ac-row { display: grid; grid-template-columns: 9.5rem 4.2rem 2.6rem 2.6rem 2.6rem 2.2rem 1fr; gap: .45rem; font-size: .85rem; padding: .3rem .6rem; }
+.ac.ac-rich .ac-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac.ac-rich .ac-t { text-align: center; }
+.ac.ac-rich .ac-c { text-align: center; align-self: center; }
+.ac-n { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ac-n small { display: block; font-size: .58rem; font-weight: 600; color: var(--ink-soft); }
+.ac-d { font-size: .75rem; color: var(--ink-soft); line-height: 1.25; }
+@media (max-width: 640px) { .ac.ac-rich .ac-row { grid-template-columns: 1fr 4rem 2.4rem 2.4rem; } .ac.ac-rich .ac-row > :nth-child(n+5) { display: none; } }
+select.field { appearance: none; -webkit-appearance: none; padding-right: 2.2rem; cursor: pointer; font-weight: 600;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+select.field option { background: var(--card); color: var(--ink); }
+
+/* "Dragon (type)", "Growl (move)": the kind in small muted italics, like PokemonDB */
+h1 .kind { font-style: italic; font-weight: 400; font-size: .5em; color: var(--ink-soft); letter-spacing: 0; vertical-align: .15em; }
+
+/* Phones: wide tables scroll sideways instead of spilling off the page */
+@media (max-width: 760px) {
+  table.data { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; font-size: .9rem; }
+  table.data td, table.data th { white-space: nowrap; padding: .35rem .45rem; }
+  .controls { gap: .5rem; }
+  .controls .field { min-width: 0 !important; flex: 1 1 100%; }
+  h1 { font-size: 2rem; }
+}
+/* EV yield badges, colored by stat */
+.evs { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
+.evb { display: inline-block; font-weight: 800; font-size: .85rem; padding: .05rem .5rem; border: 2px solid var(--ink); color: var(--ink); text-decoration: none; line-height: 1.35; }
+a.evb:hover { filter: brightness(1.06); color: var(--ink); }
+.ev-HP { background: #ff8a8a; } .ev-Atk { background: #f5ac78; } .ev-Def { background: #fae078; }
+.ev-SpA { background: #9db7f5; } .ev-SpD { background: #a7db8d; } .ev-Spe { background: #fa92b2; }
+
+/* dark mode touches that tokens can't cover */
+html[data-theme='dark'] .block { color: #2e1a20; }
+html[data-theme='dark'] .block:hover { color: #2e1a20; }
+html[data-theme='dark'] img.sprite, html[data-theme='dark'] .evo img { filter: drop-shadow(0 0 1px rgb(255 255 255 / .15)); }
+html[data-theme='dark'] .evb, html[data-theme='dark'] a.evb:hover { color: #2e1a20; border-color: #000; }
+html[data-theme='dark'] b.pos { color: #7bd35a; } html[data-theme='dark'] b.neg { color: #ff7a6e; }
+
+/* ── Utility look (concept A2, Showdown-like light blue): small plain type, thin lines, bold only for titles and headings ── */
+html, body { font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif !important; font-size: 15px !important; }
+body * { font-weight: 400 !important; letter-spacing: 0 !important; }
+h1, h1 * { font-weight: 700 !important; font-size: 22px; }
+h1 .kind { font-weight: 400 !important; }
+h3, .sec, .tabs button[aria-selected='true'] { font-weight: 700 !important; text-transform: none; }
+h3, .sec { font-size: 15px !important; }
+.field, .sm, select.field { border: 1px solid var(--line-2) !important; border-radius: 3px !important; box-shadow: none !important; font-size: 12px !important; background-color: var(--card) !important; }
+input.field, .sm { padding: 3px 6px !important; }
+select.field { padding: 3px 2rem 3px 6px !important; }
+.sm { background: linear-gradient(var(--card), var(--petal-deep)) !important; color: var(--ink) !important; }
+.ed, .mlist, .mon { border: 1px solid var(--line-2) !important; border-radius: 4px !important; box-shadow: none !important; }
+.ed, .mlist, .mon { background: var(--card) !important; }
+.mhead { background: var(--petal-deep) !important; border-bottom: 1px solid var(--line-2) !important; font-size: 11px !important; }
+.mr { font-size: 12px !important; padding: 2px 8px !important; }
+.tchip { border-radius: 3px !important; font-size: 10.5px !important; }
+.ed .fl { font-size: 11px !important; }
+table.data td, table.data th { font-size: 13px !important; }
+
+html:not([data-theme='dark']) .site-header { background: linear-gradient(#3e5f86, #2b4566) !important; border-bottom: 1px solid #1c2f47 !important; }
+html:not([data-theme='dark']) .field, html:not([data-theme='dark']) select.field { background-color: #fff !important; }
+html:not([data-theme='dark']) .ed, html:not([data-theme='dark']) .mlist { background: #edf2f8 !important; }
+html:not([data-theme='dark']) .mhead { background: linear-gradient(#e4ecf5, #d3deea) !important; }
+html:not([data-theme='dark']) .mr { background: #fff; }
+html:not([data-theme='dark']) .mr:nth-child(even) { background: #f5f8fc; }
+html:not([data-theme='dark']) .mr.cur { background: #dbeeff !important; }
+html:not([data-theme='dark']) .mr.on, html:not([data-theme='dark']) .mr:hover { background: #cddcef !important; }
+
+/* plain text links in page content read as links */
+main p a:not([class]), main .note a, .ab { color: var(--link) !important; }
+main p a:not([class]):hover, main .note a:hover { text-decoration: underline; }
+/* type chips: a little larger and always readable */
+.chip { font-size: .78rem !important; }
+.chip.small { font-size: .72rem !important; }
+
+/* readability: names and key values a little heavier, secondary text darker */
+table.data td a, .mr b, .evo b, .card b, .kv td, .st b, .slotb span, .tabs button, .ed .fl .ll, .tchip, .chip { font-weight: 600 !important; }
+.mr .r, .tc b, h1 .kind { font-weight: 600 !important; }
+/* type matchup grids keep light neutral cells in dark mode, so the colored ones stand out */
+html[data-theme='dark'] .tchart td:not([style*='background']), html[data-theme='dark'] .tc b:not([style*='background']), html[data-theme='dark'] .mx td:not([style*='background']):not(.tot):not(.gap):not(.none):not(.w2):not(.w4):not(.r2):not(.r4):not(.im) { background: #eef1f4 !important; border-color: #c5ccd4 !important; color: #1c2733 !important; }
+html[data-theme='dark'] .mx td.none { background: repeating-linear-gradient(45deg, #d5dbe2 0 4px, #eef1f4 4px 8px) !important; }
+/* any text that links somewhere is link blue (buttons, type labels and tiles keep their own colors) */
+main a:not(.chip):not(.block):not(.tile):not(.sm):not(.evb):not(.card):not(.evo):not(.tc a):not(.tchart a):not(.pick a):not(.hero a):not(.dexl):not([class*='chip']) { color: var(--link) !important; }
+main .card b, main .evo b { color: var(--link) !important; }
+main a:not(.chip):not(.block):not(.tile):not(.sm):not(.tc a):not(.tchart a):not(.pick a):not(.hero a):hover { text-decoration: underline; }
+/* blue text links: underlined, and they react on hover */
+main a:not(.chip):not(.block):not(.tile):not(.sm):not(.evb):not(.card):not(.evo):not(.tc a):not(.tchart a):not(.pick a):not(.hero a):not(.dexl):not([class*='chip']), main .card b, main .evo b, main p a:not([class]), main .note a, .ab { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent); transition: color .12s, text-decoration-color .12s; }
+main a:not(.chip):not(.block):not(.tile):not(.sm):not(.evb):not(.card):not(.evo):not(.tc a):not(.tchart a):not(.pick a):not(.hero a):not(.dexl):not([class*='chip']):hover, main .card:hover b, main .evo a:hover b, main p a:not([class]):hover, main .note a:hover, .ab:hover { color: var(--link-hover, #0d4a85) !important; text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+html[data-theme='dark'] { --link-hover: #9cc8f5; }
+/* dark mode: the matchup chart sits on one light panel so it reads as a single card, not white tiles on black */
+html[data-theme='dark'] .tchart { background: #dfe4ea; padding: 4px; border-radius: 4px; }
+html[data-theme='dark'] .tchart tbody th { background: transparent; }
+html[data-theme='dark'] .tchart td[style*='background'] { border-color: rgb(0 0 0 / .15) !important; }
+/* the evolution stage you're on is a plain box, not a link */
+main .evo.cur b { color: var(--ink) !important; text-decoration: none !important; }
+/* type charts: one whiteish panel in both modes; the outer border goes dark in dark mode */
+.tchart { background: #f4f7fb; padding: 5px; border: 1px solid var(--line); border-radius: 4px; }
+html[data-theme='dark'] .tchart { background: #e6eaef; border: 2px solid #0b0c0e; box-shadow: 0 0 0 1px #3a4049; }
+html[data-theme='dark'] .tchart th, html[data-theme='dark'] .tchart th * :not(a) { color: #1c2733; }
+html[data-theme='dark'] .tchart tbody th { color: #1c2733 !important; }
+html[data-theme='dark'] .tchart thead th:first-child { color: #3e4c5d !important; }
+/* Pokémon names stay blue but are not underlined (underline only on hover) */
+main a[href^='/pokemon/'], main .card b, main .evo b, main table.data td a[href^='/pokemon/'] { text-decoration: none !important; }
+main a[href^='/pokemon/']:hover, main .card:hover b, main .evo a:hover b { text-decoration: underline !important; text-decoration-thickness: 1px !important; }
+/* logo text keeps the original heavy Rubik wordmark */
+header .brand, .brand { font-family: 'Rubik Variable', 'Rubik', system-ui, sans-serif !important; font-weight: 800 !important; font-size: 1.45rem !important; letter-spacing: 0 !important; }
+/* names in tables, lists and info rows: blue, no underline until hover. Only links inside sentences stay underlined. */
+main a, main .card b, main .evo b, .ab { text-decoration: none !important; }
+main p a:not([class]), main .note a, main p.note a { text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 2px; }
+main a:not(.chip):not(.block):not(.tile):not(.sm):not(.tc a):not(.tchart a):not(.pick a):not(.hero a):hover, main .card:hover b, main .evo a:hover b, .ab:hover { text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 2px; }
+/* Pokémon cards, PokemonDB style: name, then "#0009 / Water · Ice" in plain colored text */
+.card > div { display: block; line-height: 1.3; }
+.card b { display: block; font-size: .95rem; }
+.card small { display: inline !important; font-size: .8rem; color: var(--ink-soft); margin: 0 !important; }
+.card small::after { content: ' / '; }
+.card .chips { display: inline !important; margin: 0 !important; }
+main .card .chip.chip, .card span.chip.chip { display: inline !important; background: none !important; border: 0 !important; padding: 0 !important; font-size: .8rem !important; font-weight: 600 !important; text-shadow: none !important; color: color-mix(in srgb, var(--c) 58%, #000) !important; }
+html[data-theme='dark'] .card .chip { color: color-mix(in srgb, var(--c) 75%, #fff) !important; }
+.card .chip + .chip::before { content: '\00a0·\00a0'; color: var(--ink-soft); font-weight: 400; }
+/* type labels: always white text, with a slight shadow so lighter types stay legible */
+.chip:not(.card .chip), .ac-t, .mvt, .tchip, .tc a, .tchart th a, .tchart thead a, .pick a, #ptypes a { color: #fff !important; text-shadow: 0 1px 1px rgb(0 0 0 / .55) !important; }
+
+/* ===== Uniform pass: one set of borders, buttons, tabs and table sprites everywhere ===== */
+/* primary buttons (.block, e.g. Find Pokémon) look like the site's other buttons, just filled blue */
+.block, html[data-theme='dark'] .block { background: var(--brick) !important; color: var(--on-brick) !important; border: 1px solid var(--brick-deep) !important; box-shadow: none !important; outline: 0 !important; border-radius: 3px; font-weight: 600 !important; padding: .35rem 1rem !important; font-size: .95rem !important; }
+.block:hover, html[data-theme='dark'] .block:hover { background: var(--brick-deep) !important; color: #fff !important; }
+/* tabs: thin lines like the rest of the site */
+.tabs { border-bottom: 1px solid var(--line-2) !important; }
+.tabs button { border: 1px solid transparent !important; border-bottom: 0 !important; margin-bottom: -1px !important; border-radius: 3px 3px 0 0; font-size: 1rem !important; padding: .45rem 1.3rem !important; }
+.tabs button[aria-selected='true'] { border-color: var(--line-2) !important; background: var(--card) !important; }
+.formtabs { border-bottom: 1px solid var(--line-2) !important; }
+.formtabs button { border-width: 1px !important; border-radius: 3px 3px 0 0; }
+.formtabs button[aria-selected='true'] { background: var(--card) !important; color: var(--ink) !important; font-weight: 600 !important; }
+/* small boxes and badges: 1px borders */
+.evb { border-width: 1px !important; border-color: rgb(0 0 0 / .35) !important; font-weight: 600 !important; border-radius: 2px; }
+.tile { border: 1px solid var(--line-2) !important; box-shadow: none !important; border-radius: 4px; }
+.tile:hover { transform: none !important; border-color: var(--link) !important; box-shadow: 0 2px 6px rgb(0 0 0 / .12) !important; }
+.nat td { border: 1px solid var(--line-2) !important; font-weight: 600 !important; border-radius: 2px; }
+.nat th.up { background: #3f7f55 !important; } .nat th.down { background: #a24a42 !important; }
+.nat th.up, .nat th.down { font-weight: 600 !important; border-radius: 2px; }
+/* table sprites: small box icons like PokemonDB, the same size in every table */
+.sprite { width: 40px !important; height: 30px !important; object-fit: contain; image-rendering: pixelated !important; display: block; }
+.sprite.fb { height: 40px !important; margin: -5px 0; image-rendering: auto !important; }
+table.data td { padding-top: .3rem; padding-bottom: .3rem; }
+/* home: stat bars match the Pokémon pages */
+.pstats .ps i, .pstats .ps u { border-radius: 4px; }
+/* every type label is the same width and centered, like PokemonDB (cards use plain text instead) */
+.chip:not(.card .chip), .ac-t, .tchip { display: inline-block !important; box-sizing: border-box; text-align: center !important; padding-left: 0 !important; padding-right: 0 !important; white-space: nowrap; }
+.chip.small:not(.card .chip), .ac-t, .tchip { width: 4.9rem !important; font-size: .7rem !important; }
+.chip:not(.small):not(.card .chip) { width: 5.6rem !important; }
+.chip.small:not(.card .chip), .ac-t, .tchip { height: 1.25rem !important; line-height: calc(1.25rem - 2px) !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 1px !important; vertical-align: middle; }
+.chip:not(.small):not(.card .chip) { height: 1.5rem !important; line-height: calc(1.5rem - 2px) !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 1px !important; }
+/* base stat lines, Showdown style everywhere: right-aligned label, bold number, flat bar with no track or rounding */
+.stt .bar { height: 11px !important; border: 0 !important; border-radius: 0 !important; }
+.stt th { color: var(--ink) !important; }
+.stt td.n { font-weight: 700 !important; }
+.pstats .ps i { background: none !important; height: 11px !important; border-radius: 0 !important; }
+.pstats .ps u { border-radius: 0 !important; }
+.pstats .ps > span:first-child { text-align: right; }
+.pstats .ps b { font-weight: 700 !important; text-align: right; }
+.mlist .mr .chip, .mlist .mr .tchip, .mlist .mr .ac-t { margin-right: 2px; }
+.mlist .mr > span:has(.chip), .mlist .mr > span:has(.tchip) { white-space: nowrap; }
+/* Teambuilder: held item icon beside the Item box and on the artwork, like Showdown */
+#ed .itemic { width: 30px; height: 30px; margin: -4px -2px -4px -4px; image-rendering: pixelated; flex: none; }
+#ed .who { position: relative; }
+#ed .whoitem { position: absolute; right: 8px; bottom: 4px; width: 40px !important; height: 40px !important; image-rendering: pixelated; background: var(--card); border: 1px solid var(--line); border-radius: 50%; }
+/* EV sliders drawn by the site itself, so they look the same in every browser (Opera's dark mode drew them as flat gray bars) */
+#ed input.evr { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; margin: 0; }
+#ed input.evr::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, #2f86d6 var(--fill, 0%), #9aa8b8 var(--fill, 0%)); }
+#ed input.evr::-moz-range-track { height: 6px; border-radius: 3px; background: #9aa8b8; }
+#ed input.evr::-moz-range-progress { height: 6px; border-radius: 3px; background: #2f86d6; }
+#ed input.evr::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; margin-top: -4.5px; border-radius: 50%; background: #fff; border: 2px solid #2f86d6; box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
+#ed input.evr::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 2px solid #2f86d6; box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
+html[data-theme='dark'] #ed input.evr::-webkit-slider-runnable-track { background: linear-gradient(to right, #4ea3f0 var(--fill, 0%), #4a525c var(--fill, 0%)); }
+html[data-theme='dark'] #ed input.evr::-moz-range-track { background: #4a525c; }
+html[data-theme='dark'] #ed input.evr::-moz-range-progress { background: #4ea3f0; }
+/* phones: data tables fit the screen instead of scrolling sideways */
+@media (max-width: 640px) {
+  table.data { font-size: .78rem !important; }
+  table.data th, table.data td { padding: .3rem .22rem !important; }
+  table.data .chip.small:not(.card .chip) { width: 3.5rem !important; font-size: .56rem !important; height: 1.05rem !important; line-height: calc(1.05rem - 2px) !important; letter-spacing: -.01em; }
+  table.data td svg { width: 22px !important; height: 11px !important; }
+  table.data .sprite { width: 32px !important; height: 24px !important; }
+}
+/* phones: columns are tagged by header (col-<name>, see Base.astro); drop the least useful ones so the rest fit, and let long text wrap */
+@media (max-width: 640px) {
+  table.data { display: table !important; width: 100% !important; }
+  table.data th, table.data td { white-space: nowrap !important; }
+  table.data .col-effect, table.data .col-move, table.data .col-name, table.data .col-ability, table.data .col-item, table.data .col-pokemon-2 { white-space: normal !important; }
+  table.data .col-effect { min-width: 9rem; font-size: .74rem; }
+  table.data .col-target, table.data .col-ev-yield, table.data .col-gen, table.data .col-fling { display: none !important; }
+  table.data:has(.col-effect) .col-priority { display: none !important; }
+  table.data .col-total, table.data .col-hp, table.data .col-atk, table.data .col-def, table.data .col-spa, table.data .col-spd, table.data .col-spe { padding-left: .12rem !important; padding-right: .12rem !important; font-size: .72rem; }
+}
+/* phones, round two: everything fits without sideways scrolling */
+@media (max-width: 640px) {
+  /* type chart: 18 columns squeezed to the screen */
+  .tchart { width: 100% !important; table-layout: fixed; padding: 2px !important; border-spacing: 1px !important; }
+  .tchart th, .tchart td { padding: 0 !important; font-size: .55rem !important; height: 18px !important; min-width: 0 !important; width: auto !important; letter-spacing: -.03em; }
+  .tchart th a { font-size: .5rem !important; padding: 0 !important; min-width: 0 !important; width: 100% !important; height: 100%; display: flex !important; align-items: center; justify-content: center; overflow: hidden; }
+  .tchart tr > th:first-child { width: 26px !important; }
+  .tchart th.corner { font-size: .38rem !important; line-height: 1.1; }
+  /* natures grid */
+  .nat { width: 100% !important; table-layout: fixed; border-spacing: 2px !important; }
+  .nat th, .nat td { font-size: .62rem !important; padding: .35rem .1rem !important; min-width: 0 !important; width: auto !important; overflow-wrap: anywhere; }
+  .nat thead th:first-child { font-size: .5rem !important; }
+  /* data tables: a little tighter */
+  table.data .col-effect { min-width: 6.5rem !important; }
+  table.data .col-num { display: none !important; }
+  table.data th { font-size: .66rem !important; }
+  table.moves-list .col-effect, table.data:has(.col-priority):has(.col-effect) .col-effect { display: none !important; }
+  /* region jump bar: not sticky under the tall phone header */
+  .jump { position: static !important; border-width: 1px !important; }
+}
+/* phones, round three */
+@media (max-width: 640px) {
+  table.dextable .col-hp, table.dextable .col-atk, table.dextable .col-def, table.dextable .col-spa, table.dextable .col-spd, table.dextable .col-spe, table.dextable .col-total { padding: .3rem 1px !important; font-size: .68rem !important; }
+  table.dextable .chip.small { width: 3.1rem !important; }
+  table.dextable .sprite { width: 28px !important; height: 21px !important; }
+  table.data .col-pokemon { font-size: .7rem; }
+}
+@media (max-width: 640px) { .formtabs { flex-wrap: wrap !important; overflow: visible !important; row-gap: 2px; } .formtabs button { font-size: .8rem !important; padding: .35rem .6rem !important; } }
+@media (max-width: 640px) { table.dextable .col-hp, table.dextable .col-atk, table.dextable .col-def, table.dextable .col-spa, table.dextable .col-spd, table.dextable .col-spe, table.dextable .col-total { padding-left: 3px !important; padding-right: 0 !important; font-size: .64rem !important; } table.dextable .col-name { font-size: .74rem; } }
+
+/* ===== Teambuilder: Showdown's compact layout, using the full width =====
+   set card on top (art | details + names | moves | stat summary), then the EV editor and the pick list side by side */
+#ed.sd { display: grid !important; grid-template-columns: minmax(0, 590px) minmax(0, 1fr) !important; grid-template-areas: "card card" "evp list"; gap: .7rem 1.1rem !important; padding: .7rem .8rem !important; width: auto !important; }
+#ed.sd > .setcard { grid-area: card; display: grid; grid-template-columns: 112px 240px minmax(250px, 1fr) 200px; grid-template-areas: "art det mv sum" "nm nm mv sum"; gap: .35rem .9rem; padding-bottom: .7rem; border-bottom: 1px solid var(--line); }
+#ed.sd > .evp { grid-area: evp; display: block !important; border: 0 !important; padding: 0 !important; min-width: 0; }
+#ed.sd > .mlist { grid-area: list; margin: 0 !important; align-self: start; }
+#ed.sd > .mlist .mbody { max-height: 300px !important; }
+/* choosing a Pokémon: the list takes the whole width and is tall, like Showdown's teambuilder */
+#ed.sd > .mlist[data-kind='sp'] { grid-column: 1 / -1; grid-row: 2; }
+#ed.sd:has(> .mlist[data-kind='sp']:not([hidden])) > .evp { display: none !important; }
+#ed.sd > .mlist[data-kind='sp'] .mbody { max-height: min(70vh, 640px) !important; }
+#ed.sd .cap { display: block; font-size: 11px; font-weight: 600; color: var(--ink-soft); line-height: 1.2; margin-bottom: 2px; }
+#ed.sd .cap small { font-weight: 400; margin-left: .3rem; }
+#ed.sd .c-art { grid-area: art; position: relative; display: flex; align-items: center; justify-content: center; }
+#ed.sd .c-art > img:not(.whoitem) { width: 104px !important; height: 104px !important; object-fit: contain; }
+#ed.sd .whoitem { width: 32px !important; height: 32px !important; right: 0 !important; bottom: 0 !important; }
+#ed.sd .shinytag { position: absolute; left: 2px; top: 0; color: #d4a017; }
+#ed.sd .c-det { grid-area: det; min-width: 0; }
+#ed.sd .detbox { display: grid; grid-template-columns: 3.2rem 3.4rem 2.6rem 1fr; gap: 0; border: 1px solid var(--line-2); background: var(--field, #fff); border-radius: 3px; }
+#ed.sd .detbox label { display: flex; flex-direction: column; padding: 2px 5px; border-left: 1px solid var(--line); min-width: 0; }
+#ed.sd .detbox label:first-child { border-left: 0; }
+#ed.sd .detbox small { font-size: 10px; color: var(--ink-soft); }
+#ed.sd .detbox .field { border: 0 !important; padding: 0 !important; height: 1.4rem !important; background: transparent !important; box-shadow: none !important; width: 100%; min-width: 0 !important; font-size: .85rem; }
+#ed.sd .detbox .shinybox { height: 1.4rem; display: flex; align-items: center; }
+#ed.sd .c-det .types { margin-top: .4rem; display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
+#ed.sd .c-det .types .dexl { margin-left: auto; font-size: .8rem; }
+#ed.sd .c-nm { grid-area: nm; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .45rem; }
+#ed.sd .c-nm .fl { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; min-width: 0; }
+#ed.sd .c-nm .iwrap { display: flex; align-items: center; gap: 2px; }
+#ed.sd .c-nm .iwrap .field { flex: 1; min-width: 0; }
+#ed.sd .itemic { width: 24px !important; height: 24px !important; margin: 0 !important; }
+#ed.sd .c-mv { grid-area: mv; display: flex !important; flex-direction: column; gap: .3rem !important; min-width: 0; }
+#ed.sd .c-mv .mrow { display: flex !important; align-items: center; gap: .5rem; }
+#ed.sd .c-mv .mvin { flex: 0 0 170px; width: 170px; }
+#ed.sd .c-mv .minfo { display: flex; align-items: center; gap: .35rem; font-size: .8rem; white-space: nowrap; overflow: hidden; }
+#ed.sd .c-sum { grid-area: sum; border: 1px solid var(--line-2); background: var(--field, #fff); border-radius: 3px; padding: 3px 6px; align-self: start; }
+#ed.sd .c-sum .sr { display: grid; grid-template-columns: 28px 1fr 34px; align-items: center; height: 19px; font-size: 11px; }
+#ed.sd .c-sum .sr span { color: var(--ink-soft); }
+#ed.sd .c-sum .sr span.up { color: #2f7a3f; font-weight: 700; } #ed.sd .c-sum .sr span.down { color: #b3261e; font-weight: 700; }
+#ed.sd .c-sum .sr i { display: block; height: 7px; transform: scaleX(.6); transform-origin: left center; }
+#ed.sd .c-sum .sr b { text-align: right; font-weight: 600; }
+#ed.sd .evp h3.sec { margin: 0 0 .3rem !important; font-size: .95rem; }
+#ed.sd .evp table.stt { width: auto !important; }
+#ed.sd .evp td.sbar { width: 184px; min-width: 184px; padding: 0 .5rem 0 .2rem; }
+#ed.sd .evp td.sbar i { display: block; height: 11px; }
+#ed.sd .evp input.num { width: 3.6rem !important; }
+#ed.sd .evp .barc { width: 150px; } #ed.sd .evp .barc input { width: 140px; }
+#ed.sd .evp .stt th, #ed.sd .evp .stt td { padding-top: 2px; padding-bottom: 2px; }
+#ed.sd .evfoot { display: flex; align-items: center; gap: 1.5rem; margin-top: .45rem; flex-wrap: wrap; }
+#ed.sd .evfoot .rem { font-size: .9rem; color: var(--ink-soft); } #ed.sd .evfoot .rem b { color: var(--ink); }
+#ed.sd .evfoot .evleft.over { color: #b3261e !important; }
+#ed.sd .evfoot .natl { display: flex; align-items: center; gap: .45rem; font-size: .9rem; }
+#ed.sd .evfoot select { width: 190px; }
+#ed.sd .tip { font-size: .78rem; margin: .35rem 0 0; }
+#ed.sd .tip kbd { border: 1px solid var(--line-2); border-radius: 3px; padding: 0 4px; font-size: .75rem; background: var(--field, #fff); }
+#ed.sd .edel { top: .4rem !important; right: .6rem !important; }
+/* empty slot: only the Pokémon box and the list */
+#ed.sd.empty > .evp, #ed.sd.empty .setcard > :not(.c-nm), #ed.sd.empty .c-nm > :not(:first-child) { display: none !important; }
+#ed.sd.empty { grid-template-areas: "card card" "list list"; }
+#ed.sd.empty .c-nm { grid-template-columns: minmax(0, 320px); }
+/* narrower screens: stack */
+@media (max-width: 1100px) {
+  #ed.sd { grid-template-columns: 1fr !important; grid-template-areas: "card" "evp" "list"; }
+  #ed.sd > .setcard { grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "art det sum" "nm nm nm" "mv mv mv"; }
+}
+@media (max-width: 640px) {
+  #ed.sd > .setcard { grid-template-columns: 90px minmax(0, 1fr); grid-template-areas: "art det" "nm nm" "mv mv" "sum sum"; }
+  #ed.sd .c-art > img:not(.whoitem) { width: 88px !important; height: 88px !important; }
+  #ed.sd .c-nm { grid-template-columns: 1fr; }
+  #ed.sd .c-mv .mvin { flex: 1 1 auto; width: auto; min-width: 0; }
+  #ed.sd .evp td.sbar { width: 60px; min-width: 60px; max-width: 60px; overflow: hidden; }
+  #ed.sd .evp td.sbar i { transform: scaleX(.33); transform-origin: left center; }
+  #ed.sd .evp .barc { display: none; }
+  #ed.sd .evp input.num { width: 2.8rem !important; }
+}
+/* pick list beside the EV editor: one line per entry, long descriptions cut off (hover shows them) */
+#ed.sd > .mlist { container-type: inline-size; }
+#ed.sd .mlist .mr .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#ed.sd .mlist .mr { padding-top: .22rem !important; padding-bottom: .22rem !important; }
+#ed.sd .mlist[data-kind='mv'] .mhead, #ed.sd .mlist[data-kind='mv'] .mr { grid-template-columns: 9.5rem 4.9rem 1.9rem 2.3rem 2.3rem 1.9rem minmax(0, 1fr) !important; gap: .45rem !important; }
+#ed.sd .mlist .mbody { overflow-x: hidden !important; }
+@container (max-width: 760px) {
+  #ed.sd .mlist[data-kind='sp'] .mhead, #ed.sd .mlist[data-kind='sp'] .mr { grid-template-columns: 32px minmax(0, 1fr) 10.2rem repeat(7, 2.05rem) !important; gap: .3rem !important; }
+  #ed.sd .mlist[data-kind='sp'] .mhead > :nth-child(4), #ed.sd .mlist[data-kind='sp'] .mr > :nth-child(4) { display: none; }
+  #ed.sd .mlist[data-kind='mv'] .mhead > :nth-child(7), #ed.sd .mlist[data-kind='mv'] .mr > :nth-child(7) { display: none; }
+  #ed.sd .mlist[data-kind='mv'] .mhead, #ed.sd .mlist[data-kind='mv'] .mr { grid-template-columns: minmax(0, 1fr) 4.9rem 1.9rem 2.4rem 2.4rem 2rem !important; }
+}
+/* Pokémon filters in the pick list */
+#ed .mfilt { padding: .35rem .7rem; border-bottom: 1px solid var(--line); font-size: .85rem; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+#ed .mfilt[hidden] { display: none; }
+#ed .fchip, #ed .fadd { border: 1px solid var(--line-2); background: var(--field, #fff); border-radius: 3px; padding: 0 .45rem; font-size: .8rem; font-weight: 600; cursor: pointer; color: var(--ink); }
+#ed .fchip:hover { border-color: #b3261e; color: #b3261e; }
+#ed .fadd { font-weight: 400; color: var(--link); margin-left: .3rem; }
+#ed .fadd:hover { border-color: var(--link); }
+#ed .fsug { padding: .35rem .7rem; border-bottom: 1px solid var(--line); font-size: .82rem; color: var(--ink-soft); background: color-mix(in srgb, var(--card) 70%, var(--petal-deep)); }
+#ed.sd .c-sum { margin-top: 1.15rem; }
+html[data-theme='dark'] #ed.sd .detbox, html[data-theme='dark'] #ed.sd .c-sum, html[data-theme='dark'] #ed.sd .tip kbd, html[data-theme='dark'] #ed .fchip, html[data-theme='dark'] #ed .fadd { background: #2a2e34 !important; }
+@container (max-width: 460px) {
+  #ed.sd .mlist[data-kind='mv'] .mhead, #ed.sd .mlist[data-kind='mv'] .mr { grid-template-columns: minmax(0, 1fr) 4.9rem 1.9rem 2.4rem !important; }
+  #ed.sd .mlist[data-kind='mv'] .mhead > :nth-child(n+5), #ed.sd .mlist[data-kind='mv'] .mr > :nth-child(n+5) { display: none; }
+  #ed.sd .mlist[data-kind='mv'] .mr b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ed.sd .mlist[data-kind='sp'] .mhead, #ed.sd .mlist[data-kind='sp'] .mr { grid-template-columns: 32px minmax(0, 1fr) 2.6rem !important; }
+  #ed.sd .mlist[data-kind='sp'] .mhead > :nth-child(n+3):not(:last-child), #ed.sd .mlist[data-kind='sp'] .mr > :nth-child(n+3):not(:last-child) { display: none; }
+}
+@media (max-width: 640px) { #ed.sd .c-sum { display: none; } }
+/* team tabs: same box icon for shiny (box icons have no shiny version), with a small star */
+.slotb { position: relative; }
+.slotb .tabstar { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 11px; color: #d4a017; line-height: 1; }
+/* Coverage checker: square cells (32px, 26px on phones) instead of wide flat rectangles */
+.mx td, .mx td.tot { width: 32px !important; min-width: 32px; max-width: 32px; height: 32px !important; padding: 0 !important; }
+.mx th.mh, .mx th.tot { width: 32px !important; max-width: 32px; }
+.mx th.mh span { max-width: 32px !important; }
+.mx th.mh img { width: 32px; height: 24px; object-fit: contain; }
+@media (max-width: 640px) {
+  .mx { border-spacing: 1px !important; }
+  .mx td, .mx td.tot { width: 25px !important; min-width: 25px; max-width: 25px; height: 25px !important; font-size: .7rem !important; }
+  .mx th.mh, .mx th.tot { width: 25px !important; max-width: 25px; font-size: .55rem !important; }
+  .mx th.mh img { width: 25px; height: 19px; }
+  .mx tbody th .chip { width: 3.3rem !important; font-size: .55rem !important; }
+  .mx .gap { width: 6px !important; }
+}
+.mx { width: auto !important; table-layout: fixed; }
+.mx th.tot { white-space: nowrap; overflow: visible; font-size: .7rem !important; }
+/* Coverage checker, Defense: defensive colours + Good / OK / Bad per type, everything on one grid */
+.mx td.dc { background: var(--card); color: var(--ink); font-weight: 700; }
+.mx td.dc.w2 { background: #f6b8b0 !important; color: #7a1b12 !important; border-color: #e2938a !important; }
+.mx td.dc.w4 { background: #d9463a !important; color: #fff !important; border-color: #b8352b !important; }
+.mx td.dc.r2 { background: #c9e8b8 !important; color: #24561a !important; border-color: #a6d290 !important; }
+.mx td.dc.r4 { background: #7cc35e !important; color: #10300a !important; border-color: #5fa843 !important; }
+.mx td.dc.im { background: #3a3f46 !important; color: #fff !important; border-color: #3a3f46 !important; }
+.mx th.vh { width: 44px; font-size: .72rem; text-align: center; }
+.mx td.vd { width: 44px !important; min-width: 44px; max-width: 44px; background: transparent !important; border: 0 !important; text-align: center; }
+.mx .pill { display: inline-block; width: 40px; text-align: center; border-radius: 10px; font-size: .7rem; font-weight: 700; line-height: 1.35rem; }
+.mx .pill.good { background: #4c9a3a; color: #fff; } .mx .pill.ok { background: #f0b429; color: #3a2a00; } .mx .pill.bad { background: #d9463a; color: #fff; }
+.mx td.cnt { font-weight: 600 !important; color: var(--ink-soft) !important; background: var(--card) !important; border-color: var(--line) !important; }
+.mx td.cnt.wk { color: #b3261e !important; } .mx td.cnt.rs { color: #2f7a3f !important; }
+@media (max-width: 640px) { .mx th.vh, .mx td.vd { width: 36px !important; min-width: 36px; max-width: 36px; } .mx .pill { width: 34px; font-size: .6rem; } }
+@media (max-width: 640px) { #def td.cnt, #def th.tot { display: none !important; } #def .gap { width: 3px !important; } }
+/* phones: pick list sits directly under the box being edited, short enough to stay above the keyboard */
+@media (max-width: 640px) { #ed .mlist.inline { width: 100%; margin: .2rem 0 .4rem !important; } #ed .mlist.inline .mbody { max-height: 38vh !important; } }
+@media (max-width: 640px) { #ed .mlist.inline .mr { padding-top: .15rem !important; padding-bottom: .15rem !important; } #ed .mlist.inline .mr .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+/* multi-hit moves show their hit count next to the power, e.g. 25 ×2–5 */
+/* multi-hit count sits at the left edge of the Power cell, out of the flow, so every power number stays right-aligned */
+table.data td:has(> small.hx) { position: relative; white-space: nowrap; }
+table.data small.hx { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); font-size: .62rem; font-weight: 600; color: var(--ink-soft); line-height: 1; white-space: nowrap; pointer-events: none; }
+@media (max-width: 640px) { table.data small.hx { top: 2px; transform: none; font-size: .5rem; } }
+/* phones: PP is dropped so Priority fits */
+@media (max-width: 640px) {
+  table.data .col-pp { display: none !important; }
+  table.data .col-priority { display: table-cell !important; font-size: .68rem; }
+  table.data th.col-priority { font-size: 0 !important; } table.data th.col-priority::after { content: 'Pri'; font-size: .66rem; }
+}
+#ed.sd .c-mv .minfo .pw { display: inline-block; min-width: 4.2rem; font-variant-numeric: tabular-nums; }
+#ed.sd .c-mv .minfo .pw small { color: var(--ink-soft); font-size: .7rem; margin-right: .15rem; }
+/* no stat summary box in the set card */
+#ed.sd > .setcard { grid-template-columns: 112px 240px minmax(250px, 1fr); grid-template-areas: "art det mv" "nm nm mv"; }
+@media (max-width: 1100px) { #ed.sd > .setcard { grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: "art det" "nm nm" "mv mv"; } }
+@media (max-width: 640px) { #ed.sd > .setcard { grid-template-columns: 90px minmax(0, 1fr); grid-template-areas: "art det" "nm nm" "mv mv"; } }
+/* narrow pick list: move description drops to a second line instead of disappearing */
+@container (max-width: 760px) {
+  #ed.sd .mlist[data-kind='mv'] .mr > .d:nth-child(7) { display: block !important; grid-column: 1 / -1; margin-top: -.15rem; font-size: .74rem; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ed.sd .mlist[data-kind='mv'] .mr { row-gap: 0 !important; }
+}
+/* tagline under the ARdex logo text */
+.brand .bt { display: flex; flex-direction: column; line-height: 1.05; font-weight: 800 !important; }
+.brand .tag { font-family: 'Segoe UI', system-ui, sans-serif; font-weight: 400; font-size: .68rem; letter-spacing: 0; opacity: .8; margin-top: 1px; }
+@media (max-width: 640px) { .brand .tag { display: none; } }
+
+/* ===== Type labels: Scarlet & Violet type icons from PokeAPI (rounded, with the type symbol). One size everywhere (80x16).
+   The type name stays in the element for search/screen readers; only the picture shows. ===== */
+html body :is(.chip, .tchip, .ac-t)[data-type]:not(.x0):not(.x1):not(.x2):not(.x3) { display: inline-block !important; min-width: 0 !important; max-width: none !important; margin-block: 0 !important; width: 80px !important; height: 16px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background-color: transparent !important; background-size: contain !important; background-position: center !important; background-repeat: no-repeat !important; color: transparent !important; text-shadow: none !important; font-size: 0 !important; line-height: 16px !important; vertical-align: middle; overflow: hidden; text-decoration: none !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Normal'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/1.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Fighting'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/2.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Flying'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/3.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Poison'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/4.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Ground'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/5.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Rock'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/6.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Bug'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/7.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Ghost'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/8.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Steel'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/9.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Fire'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/10.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Water'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/11.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Grass'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/12.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Electric'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/13.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Psychic'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/14.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Ice'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/15.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Dragon'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/16.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Dark'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/17.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Fairy'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/18.png) !important; }
+:is(.chip, .tchip, .ac-t)[data-type='Stellar'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/19.png) !important; }
+/* Pokémon cards keep types as colored text */
+main .card .chip.chip[data-type], .card span.chip.chip[data-type] { width: auto !important; height: auto !important; background-image: none !important; font-size: .8rem !important; line-height: inherit !important; color: color-mix(in srgb, var(--c) 58%, #000) !important; overflow: visible; }
+html[data-theme='dark'] .card .chip[data-type] { color: color-mix(in srgb, var(--c) 75%, #fff) !important; }
+/* ===== Interaction states: every clickable box shows hover, press and keyboard focus ===== */
+.sm, button.sm, .ddbtn, select.field { cursor: pointer; transition: border-color .12s, background .12s, box-shadow .12s; }
+.sm:hover, .ddbtn:hover, select.field:hover { border-color: var(--link) !important; background: linear-gradient(var(--card), color-mix(in srgb, var(--link) 14%, var(--card))) !important; }
+.sm:active, .ddbtn:active { background: color-mix(in srgb, var(--link) 22%, var(--card)) !important; box-shadow: inset 0 1px 2px rgb(0 0 0 / .2) !important; }
+.sm:focus-visible, .ddbtn:focus-visible, .block:focus-visible, .segchip:focus-visible, select.field:focus-visible { outline: 2px solid var(--link) !important; outline-offset: 1px; }
+.block:active { box-shadow: inset 0 1px 3px rgb(0 0 0 / .3) !important; }
+.sm[aria-expanded='true'], .ddbtn[aria-expanded='true'] { border-color: var(--link) !important; }
+/* ===== Desktop scale: ARdex at a given browser zoom matches PokemonDB at the same zoom (Grant browses at 75%).
+   Every page is drawn 1.3x larger (text, icons, header) so the size never changes between tabs. Normal pages use a
+   940px column (~1220px on screen, PokemonDB's width); the Teambuilder gets 1180px and VGC usage the full width.
+   Media queries still see the real window width. Full-bleed sections divide vw by --z (vw isn't zoomed). ===== */
+@media (min-width: 1100px) {
+  html { --z: 1.3; }
+  body { zoom: 1.3; }
+  .wrap, header .wrap.bar { width: min(100% - 2.5rem, 940px) !important; }
+  html:has(#ed) main.wrap, html:has(.cols > .fld) main.wrap { width: min(100% - 2.5rem, 1180px) !important; }
+  html:has(.uwrap) main.wrap { width: min(100% - 2rem, 1500px) !important; }
+}
+/* Page filters: compact and centered (PokemonDB style), so the mouse doesn't have to travel to the far left */
+main .controls { justify-content: center; }
+main .controls > input.field, main .controls > label > input.field { flex: 0 1 17rem !important; width: 17rem; min-width: 0 !important; max-width: 17rem; }
+main input.field.mfilter, main input#lf { min-width: 0 !important; width: 15rem; flex: 0 1 15rem !important; }
+/* Fixed-size grids and charts sit centered in the page column, not stuck to the left */
+main .pick { justify-content: center; }
+main table.tchart, main table.nat { margin-left: auto !important; margin-right: auto !important; }
+main .scroll:has(> table.tchart), main .scroll:has(> table.nat) { display: flex; justify-content: center; }
+/* Dark mode: coverage Defense cells keep their light-mode colors (they were being painted plain) */
+html[data-theme='dark'] .mx td.dc.w2 { background: #f6b8b0 !important; color: #7a1b12 !important; border-color: #e2938a !important; }
+html[data-theme='dark'] .mx td.dc.w4 { background: #d9463a !important; color: #fff !important; border-color: #b8352b !important; }
+html[data-theme='dark'] .mx td.dc.r2 { background: #c9e8b8 !important; color: #24561a !important; border-color: #a6d290 !important; }
+html[data-theme='dark'] .mx td.dc.r4 { background: #7cc35e !important; color: #10300a !important; border-color: #5fa843 !important; }
+html[data-theme='dark'] .mx td.dc.im { background: #3a3f46 !important; color: #fff !important; border-color: #3a3f46 !important; }
+
+/* Header search: dual-typed Pokémon show the two type symbols only (the left, round part of the SV icon), 16px each */
+html body .ac-ts { display: inline-flex; gap: 4px; width: 80px; justify-content: center; vertical-align: middle; }
+/* the icon is 200x40 with the symbol at x 17-42: at 18px tall it sits 7.7-18.9px in, so shift it left 4.3px to center it in an 18px circle */
+html body .ac-t.sym[data-type]:not(.x0):not(.x1):not(.x2):not(.x3) { width: 18px !important; height: 18px !important; border-radius: 50% !important; background-size: auto 18px !important; background-position: -4.3px center !important; }
+/* dark mode hover rows/cards: a faint lift instead of the light-mode pink, so text stays readable */
+html[data-theme='dark'] .data tbody tr:hover td { background: rgb(255 255 255 / .06); }
+html[data-theme='dark'] .card:hover { background: rgb(255 255 255 / .06); color: inherit; }
+/* PokemonDB's physical icon is dark red with a see-through middle; a faint light edge keeps it visible on dark backgrounds */
+html[data-theme='dark'] svg image[href$='move-physical.png'] { filter: drop-shadow(0 0 .5px rgb(255 255 255 / .55)); }

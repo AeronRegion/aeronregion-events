@@ -1,0 +1,245 @@
+---
+// A player's own entry: sign up, draw, submit the team, withdraw.
+import Base from '../../../layouts/Base.astro';
+import EvHead from '../../../components/EvHead.astro';
+import Sheet from '../../../components/Sheet.astro';
+import When from '../../../components/When.astro';
+import { getEvent, getEntry, db, regOpen, uid, log, runsEvent } from '../../../lib/server';
+import { checkTeam, isBanned } from '../../../lib/team';
+import { mons, letterOf, boxIcon, isRestricted } from '../../../lib/dex';
+import { str, msg } from '../../../lib/page';
+
+const ev = await getEvent(Astro.params.slug!);
+const user = Astro.locals.user;
+if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
+const base = `/e/${ev.slug}`;
+if (!user) return Astro.redirect(`/login?next=${base}/entry`);
+if (!user.ign) return Astro.redirect(`/account?welcome=1&next=${base}/entry`);
+let entry = await getEntry(ev.id, user.id);
+const open = regOpen(ev);
+const hasDraw = ev.rules.draw.kind !== 'none';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = str(f, 'action');
+  if (!open) return Astro.redirect(msg(Astro.url, 'Registration is closed, so entries are locked.', 'bad'));
+  if (action === 'join' && !entry) {
+    await db().prepare('INSERT INTO entries (id, event_id, user_id, ign) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(uid(), ev.id, user.id, user.ign).run();
+    await log(ev.id, user.id, 'join');
+    return Astro.redirect(msg(Astro.url, hasDraw ? "You're in! Now spin for your draw." : "You're in! Now submit your team."));
+  }
+  if (action === 'team' && entry) {
+    if (hasDraw && entry.draw?.stage !== 'done') return Astro.redirect(msg(Astro.url, 'Finish your draw first.', 'bad'));
+    const text = str(f, 'team').slice(0, 8000);
+    const r = checkTeam(text, ev.rules, entry.draw?.kept ?? []);
+    await db().prepare("UPDATE entries SET team_text = ?, team_json = ?, team_errors = ?, submitted_at = datetime('now') WHERE id = ?")
+      .bind(text, JSON.stringify(r.sets), JSON.stringify(r.errors), entry.id).run();
+    await log(ev.id, user.id, 'team', r.errors.length ? `saved with ${r.errors.length} problems` : 'legal');
+    return Astro.redirect(r.errors.length ? msg(Astro.url, 'Saved, but the team has problems (listed below). Fix them before registration closes.', 'bad') : msg(Astro.url, 'Team submitted. You can change it until registration closes.'));
+  }
+  if (action === 'leave' && entry) {
+    await db().prepare('DELETE FROM entries WHERE id = ?').bind(entry.id).run();
+    await log(ev.id, user.id, 'leave', entry.draw?.kept.join(' ') ?? '');
+    return Astro.redirect(msg(new URL(base, Astro.url), 'You left the event.'));
+  }
+  return Astro.redirect(Astro.url.pathname);
+}
+
+const d = ev.rules.draw;
+const st = entry?.draw ?? null;
+// Pokémon the player may use (for the letters / type they kept)
+const legal = st?.stage === 'done' ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname)) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
+const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829', Water: '#2980ef', Electric: '#fac000', Grass: '#3fa129', Ice: '#3dcef3', Fighting: '#ff8000', Poison: '#9141cb', Ground: '#915121', Flying: '#81b9ef', Psychic: '#ef4179', Bug: '#91a119', Rock: '#afa981', Ghost: '#704170', Dragon: '#5060e1', Dark: '#624d4e', Steel: '#60a1b8', Fairy: '#ef70ef' };
+---
+<Base title={`My entry: ${ev.name}`}>
+  <EvHead ev={ev} tab="entry" />
+  {!entry && (
+    <div class="panel big-cta">
+      {open ? <form method="post" class="big-cta" style="padding:0"><p style="margin:0">Sign up as <b>{user.ign}</b>{ev.reg_closes_at && <> (registration closes <When iso={ev.reg_closes_at} />)</>}.</p><input type="hidden" name="action" value="join" /><button class="btn primary">Sign up</button><a class="soft" href="/account" style="font-size:.85rem">Change name</a></form>
+        : <p class="soft">Registration is closed.</p>}
+    </div>
+  )}
+
+  {entry && (
+    <div class="stack">
+      {hasDraw && (
+        <section class="panel" id="draw">
+          <h2>Your draw</h2>
+          {!st && open && <p>Spin to draw {d.count} {d.kind === 'letters' ? 'letters' : 'types'}{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You get one spin; it's saved straight away.</p>}
+          <div class="wheelbox" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(TYPE_COLORS)} data-open={open ? '1' : '0'}>
+            {(!st || st.stage !== 'done') && <div class="wheel"><div class="needle"></div><svg id="wheel" viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>}
+            <div class="drawn" id="drawn" aria-live="polite"></div>
+            <div class="row" id="drawctl" style="justify-content:center"></div>
+            <p class="soft center" id="drawmsg" style="margin:0"></p>
+          </div>
+          {st?.stage === 'done' && (
+            <details>
+              <summary style="cursor:pointer;font-weight:600">{legal.length} Pokémon you can use</summary>
+              <div style="display:flex;flex-wrap:wrap;gap:.15rem .9rem;margin-top:.6rem;font-size:.85rem">
+                {legal.map((m) => <span style="display:inline-flex;align-items:center;gap:.2rem;min-width:11rem"><img class="box" src={boxIcon(m)} alt="" loading="lazy" />{m.n}{isRestricted(m) && <small class="soft" title="Counts as restricted"> (R)</small>}</span>)}
+              </div>
+              <p class="soft" style="font-size:.82rem">(R) = counts as restricted. Banned Pokémon are left out. Check the full rules for anything else.</p>
+            </details>
+          )}
+        </section>
+      )}
+
+      {(!hasDraw || st?.stage === 'done') && (
+        <section class="panel">
+          <h2>Your team</h2>
+          {entry.submitted_at && (entry.errors?.length
+            ? <div class="notice bad"><b>This team isn't legal yet:</b><ul>{entry.errors.map((e) => <li>{e}</li>)}</ul></div>
+            : <p class="notice ok">Team submitted and legal.{open ? ' You can still change it until registration closes.' : ' Locked.'}</p>)}
+          {open ? (
+            <form method="post" class="form" id="teamform">
+              <input type="hidden" name="action" value="team" />
+              <label>Paste your team from Showdown (Teambuilder → Import/Export){ev.rules.team.fullSets ? ', with moves, abilities and items' : ' (names are enough)'}
+                <textarea class="field" name="team" id="teamtext" rows="16" spellcheck="false" placeholder={'Iron Hands @ Assault Vest\nAbility: Quark Drive\nLevel: 50\nTera Type: Grass\n- Fake Out\n- Drain Punch\n- Wild Charge\n- Heavy Slam'}>{entry.team_text ?? ''}</textarea>
+              </label>
+              <div id="live" class="soft" style="font-size:.88rem" aria-live="polite"></div>
+              <div class="row"><button class="btn primary">Submit team</button><a class="btn" href="https://dex.aeronregion.net/team/" target="_blank" rel="noopener">Build it in the ARdex Teambuilder ↗</a></div>
+            </form>
+          ) : !entry.sets && <p class="soft">No team was submitted.</p>}
+          {entry.sets && entry.sets.length > 0 && <div style="margin-top:1rem"><Sheet sets={entry.sets} title={`${entry.ign}'s team`} extra="What hosts see. Opponents see what the event's sheet rule allows." /></div>}
+        </section>
+      )}
+
+      {open && (
+        <form method="post" class="row end" onsubmit="return confirm('Leave this event? Your draw and team will be deleted.')">
+          <input type="hidden" name="action" value="leave" /><button class="btn danger">Leave event</button>
+        </form>
+      )}
+    </div>
+  )}
+</Base>
+
+<script>
+  // Wheel: the server picks; the wheel just spins to show it.
+  const box = document.getElementById('wheelbox');
+  if (box) {
+    const slug = box.dataset.slug!, kind = box.dataset.kind!, keep = Number(box.dataset.keep);
+    const pool: string[] = JSON.parse(box.dataset.pool!);
+    const colors: Record<string, string> = JSON.parse(box.dataset.colors!);
+    const redrawSets: string[][] = JSON.parse(box.dataset.redraw!);
+    let draw = JSON.parse(box.dataset.draw!);
+    const svg = document.getElementById('wheel') as SVGSVGElement | null;
+    const drawnEl = document.getElementById('drawn')!, ctl = document.getElementById('drawctl')!, msgEl = document.getElementById('drawmsg')!;
+    const N = pool.length, step = 360 / N;
+    const PALETTE = ['#2369a8', '#3e8ed0', '#1d4f80', '#5aa3e0'];
+    let turn = 0;
+    if (svg) {
+      const ns = 'http://www.w3.org/2000/svg';
+      pool.forEach((x, i) => {
+        const a0 = (i * step - 90) * Math.PI / 180, a1 = ((i + 1) * step - 90) * Math.PI / 180;
+        const p = document.createElementNS(ns, 'path');
+        p.setAttribute('d', `M0 0 L${96 * Math.cos(a0)} ${96 * Math.sin(a0)} A96 96 0 0 1 ${96 * Math.cos(a1)} ${96 * Math.sin(a1)} Z`);
+        p.setAttribute('fill', kind === 'types' ? colors[x] ?? '#888' : PALETTE[i % PALETTE.length]);
+        p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '.8');
+        svg.appendChild(p);
+        const am = ((i + .5) * step - 90) * Math.PI / 180, r = kind === 'types' ? 62 : 78;
+        const t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', String(r * Math.cos(am))); t.setAttribute('y', String(r * Math.sin(am)));
+        t.setAttribute('fill', '#fff'); t.setAttribute('font-size', kind === 'types' ? '8' : '13'); t.setAttribute('font-weight', '800');
+        t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'central');
+        t.setAttribute('font-family', 'Rubik Variable, Rubik, system-ui, sans-serif');
+        t.setAttribute('transform', `rotate(${(i + .5) * step} ${r * Math.cos(am)} ${r * Math.sin(am)})`);
+        t.textContent = kind === 'types' ? x.toUpperCase() : x;
+        svg.appendChild(t);
+      });
+      const c = document.createElementNS(ns, 'circle'); c.setAttribute('r', '14'); c.setAttribute('fill', '#fff'); c.setAttribute('stroke', '#1c2733'); c.setAttribute('stroke-width', '2'); svg.appendChild(c);
+    }
+    const spinTo = (x: string, quick = false) => new Promise<void>((res) => {
+      if (!svg) return res();
+      const i = pool.indexOf(x);
+      const jitter = (Math.random() - .5) * step * .6;
+      turn += (quick ? 3 : 5) * 360;
+      const target = turn - ((i + .5) * step) + jitter;
+      turn = target - (target % 360) + 360; // keep counting upward for the next spin
+      svg.style.transitionDuration = quick ? '2.6s' : '4.2s';
+      svg.style.transform = `rotate(${target}deg)`;
+      setTimeout(res, quick ? 2700 : 4300);
+    });
+    const card = (x: string, opts: { pickable?: boolean; off?: boolean } = {}) => {
+      const el = document.createElement(opts.pickable ? 'button' : 'span');
+      if (opts.pickable) { el.className = 'wheel-pick'; el.setAttribute('aria-pressed', 'false'); (el as HTMLButtonElement).type = 'button'; }
+      el.dataset.v = x;
+      el.innerHTML = kind === 'types' ? `<span class="typecard"><span class="chip" data-type="${x}">${x}</span>${x}</span>` : `<span class="lt big${opts.off ? ' off' : ''}">${x}</span>`;
+      return el;
+    };
+    const api = async (body: object) => {
+      const r = await fetch('/api/draw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, ...body }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+      return j.draw;
+    };
+    const btn = (label: string, primary: boolean, fn: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; b.onclick = fn; ctl.appendChild(b); return b; };
+    const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const fmt = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`; };
+    const fail = (e: any) => { msgEl.textContent = e.message; msgEl.style.color = '#b3261e'; };
+
+    function render() {
+      drawnEl.innerHTML = ''; ctl.innerHTML = ''; msgEl.textContent = ''; msgEl.style.color = '';
+      if (!draw) {
+        if (box.dataset.open !== '1') { msgEl.textContent = 'Registration is closed.'; return; }
+        btn('Spin', true, async function (this: any) {
+          ctl.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
+          try {
+            const d = await api({ action: 'roll' });
+            for (let k = 0; k < d.drawn.length; k++) { await spinTo(d.drawn[k], k > 0); drawnEl.appendChild(card(d.drawn[k])); }
+            draw = d; render();
+          } catch (e) { fail(e); ctl.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = false)); }
+        });
+        return;
+      }
+      if (draw.stage === 'done') {
+        draw.kept.forEach((x: string) => drawnEl.appendChild(card(x)));
+        if (draw.drawn.length > draw.kept.length) draw.drawn.filter((x: string) => !draw.kept.includes(x)).forEach((x: string) => drawnEl.appendChild(card(x, { off: true })));
+        msgEl.textContent = (draw.redrawn ? `Redrew ${draw.redrawn.from} into ${draw.redrawn.to}. ` : '') + `Drawn ${fmt(draw.at)}.`;
+        if (svg) setTimeout(() => location.reload(), 1800); // show the team box and the legal list
+        return;
+      }
+      if (draw.stage === 'redraw') {
+        draw.drawn.forEach((x: string) => drawnEl.appendChild(card(x)));
+        msgEl.textContent = `You drew ${draw.drawn.join(' and ')} together, so you may redraw one of them.`;
+        const can = draw.drawn.filter((x: string) => redrawSets.some((s) => s.includes(x)));
+        for (const x of can) btn(`Redraw ${x}`, false, async () => {
+          try { ctl.innerHTML = ''; const d = await api({ action: 'redraw', which: x }); const to = d.redrawn?.to; if (to) await spinTo(to, true); draw = d; render(); } catch (e) { fail(e); }
+        });
+        btn('Keep both', true, async () => { try { draw = await api({ action: 'redraw', which: null }); render(); } catch (e) { fail(e); } });
+        return;
+      }
+      // pick stage: keep `keep` of the drawn
+      msgEl.textContent = `Pick ${keep} to keep.`;
+      const chosen = new Set<string>();
+      let go: HTMLButtonElement;
+      draw.drawn.forEach((x: string) => {
+        const el = card(x, { pickable: true });
+        el.addEventListener('click', () => {
+          if (chosen.has(x)) chosen.delete(x); else { if (chosen.size >= keep) { const first = [...chosen][0]; chosen.delete(first); drawnEl.querySelector(`[data-v="${first}"]`)?.setAttribute('aria-pressed', 'false'); } chosen.add(x); }
+          el.setAttribute('aria-pressed', String(chosen.has(x)));
+          go.disabled = chosen.size !== keep;
+        });
+        drawnEl.appendChild(el);
+      });
+      go = btn('Keep', true, async () => { try { draw = await api({ action: 'pick', chosen: [...chosen] }); render(); } catch (e) { fail(e); } });
+      go.disabled = true;
+    }
+    render();
+  }
+
+  // Live team check while typing
+  const ta = document.getElementById('teamtext') as HTMLTextAreaElement | null;
+  const live = document.getElementById('live');
+  if (ta && live) {
+    let t: any;
+    const slug = (document.getElementById('wheelbox') as HTMLElement | null)?.dataset.slug ?? location.pathname.split('/')[2];
+    const check = async () => {
+      if (!ta.value.trim()) { live.textContent = ''; return; }
+      const r = await fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, text: ta.value }) }).then((x) => x.json()).catch(() => null);
+      if (!r) return;
+      live.innerHTML = r.errors.length ? `<div class="notice bad" style="margin:0"><b>Check:</b><ul>${r.errors.map((e: string) => `<li>${e.replace(/</g, '&lt;')}</li>`).join('')}</ul></div>` : `<div class="notice ok" style="margin:0">Looks legal: ${r.species.join(', ')}</div>`;
+    };
+    ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(check, 500); });
+    if (ta.value.trim()) check();
+  }
+</script>

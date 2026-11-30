@@ -1,0 +1,101 @@
+---
+import '../styles/global.css';
+import '../styles/events.css';
+import { canHost, isAdmin } from '../lib/server';
+const { title, description = 'Aeron Region events: sign-ups, draws, team submissions, brackets and team sheets.' } = Astro.props;
+const fullTitle = title ? `${title} | AR Events` : 'AR Events | Aeron Region tournaments';
+const path = Astro.url.pathname;
+const user = Astro.locals.user;
+const SITE = 'https://events.aeronregion.net';
+const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('bad');
+const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : path.startsWith(p));
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/favicon-180.png" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AR Events" />
+    <meta property="og:url" content={SITE + path} />
+    <meta name="theme-color" content="#23262b" />
+    <script is:inline>
+      (function () { var m = document.cookie.match(/(?:^|; )theme=(dark|light)/), t = m && m[1];
+        if (!t) { try { t = localStorage.getItem('theme'); } catch (e) {} }
+        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t; })();
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap bar">
+        <a href="/" class="brand"><span class="bt">AR Events<small class="tag">Tournaments &amp; team sheets</small></span></a>
+        <nav class="nav" aria-label="Main">
+          <a href="/" class:list={['lnk', { on: on('/') }]}>Events</a>
+          <a href="/sheets/" class:list={['lnk', { on: on('/sheets') }]}>Team sheets</a>
+          {canHost(user) && (
+            <div class:list={['more', { on: on('/new') || on('/admin') }]}>
+              <button type="button" aria-haspopup="true">Hosting<span class="car">▾</span></button>
+              <div class="menu">
+                <a href="/new">New event</a>
+                <a href="/?mine=1">Events I run</a>
+                {isAdmin(user) && <a href="/admin/users">Accounts &amp; roles</a>}
+              </div>
+            </div>
+          )}
+          {user ? (
+            <div class:list={['more', 'acct', { on: on('/account') }]}>
+              <button type="button" aria-haspopup="true">{user.avatar && <img src={user.avatar} alt="" width="22" height="22" />}<span class="un">{user.ign || user.name}</span><span class="car">▾</span></button>
+              <div class="menu right">
+                <a href="/account">Account</a>
+                <form method="post" action="/logout"><button class="mbtn">Sign out</button></form>
+              </div>
+            </div>
+          ) : <a href={`/login?next=${encodeURIComponent(path)}`} class:list={['lnk', { on: on('/login') }]}>Sign in</a>}
+        </nav>
+        <button type="button" class="mode" id="mode" aria-label="Switch to dark mode" title="Dark mode"><span class="moon" aria-hidden="true">☾</span><span class="sun" aria-hidden="true">☀</span></button>
+        <a class="ar" href="https://aeronregion.net"><span class="arl">Aeron Region</span> <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+    <main class="wrap">{ok && <p class="notice ok" role="status">{ok}</p>}{bad && <p class="notice bad" role="alert">{bad}</p>}<slot /></main>
+    <footer class="band site-footer">
+      <div class="wrap">
+        <p>Run by the <a href="https://aeronregion.net">Aeron Region</a> community. Pokémon data and look-ups on <a href="https://dex.aeronregion.net">ARdex</a>. Sprites from PokéAPI.</p>
+        <p class="soft">Fan-made and not affiliated with Nintendo, Game Freak, The Pokémon Company, Mojang or Microsoft. Pokémon and its names are trademarks of their owners.</p>
+      </div>
+    </footer>
+    <script>
+      const modeBtn = document.getElementById('mode')!;
+      const setLabel = () => { const dark = document.documentElement.dataset.theme === 'dark'; modeBtn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode'); modeBtn.title = dark ? 'Light mode' : 'Dark mode'; };
+      setLabel();
+      modeBtn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next; try { localStorage.setItem('theme', next); } catch {}
+        const host = location.hostname.endsWith('aeronregion.net') ? '; domain=.aeronregion.net' : '';
+        document.cookie = `theme=${next}; path=/; max-age=31536000; samesite=lax${host}`; setLabel();
+      });
+      document.querySelectorAll<HTMLElement>('.more > button').forEach((b) => b.addEventListener('click', () => {
+        const box = b.parentElement!; const was = box.classList.contains('open');
+        document.querySelectorAll('.more.open').forEach((x) => x.classList.remove('open'));
+        if (!was) box.classList.add('open');
+      }));
+      document.addEventListener('click', (e) => { document.querySelectorAll('.more.open').forEach((d) => { if (!d.contains(e.target as Node)) d.classList.remove('open'); }); });
+      // datetime-local inputs: show stored UTC in local time, send the offset along
+      document.querySelectorAll<HTMLInputElement>('input[data-iso]').forEach((i) => { const d = new Date(i.dataset.iso!); if (!isNaN(+d)) i.value = new Date(+d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); });
+      document.querySelectorAll<HTMLInputElement>('input[name=tz]').forEach((i) => (i.value = String(new Date().getTimezoneOffset())));
+      // <time data-local> shows in the viewer's own time zone
+      document.querySelectorAll<HTMLTimeElement>('time[data-local]').forEach((t) => {
+        const d = new Date(t.dateTime); if (isNaN(+d)) return;
+        const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+        const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+        t.textContent = `${String(d.getDate()).padStart(2, '0')} ${M[d.getMonth()]} ${d.getFullYear()}, ${time}`;
+      });
+    </script>
+  </body>
+</html>

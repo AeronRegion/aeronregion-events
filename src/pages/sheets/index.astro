@@ -1,0 +1,49 @@
+---
+// Team sheets (what teamsheets.app did): an exchange room for two players, or a quick printable sheet.
+import Base from '../../layouts/Base.astro';
+import Sheet from '../../components/Sheet.astro';
+import { db, shortId } from '../../lib/server';
+import { parseTeam } from '../../lib/team';
+import { findMon } from '../../lib/dex';
+import { str } from '../../lib/page';
+let preview: ReturnType<typeof parseTeam> | null = null, previewName = '', previewNames = false, unknown: string[] = [];
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  if (str(f, 'action') === 'room') {
+    const code = shortId(6);
+    await db().prepare('INSERT INTO exchanges (code, title, mode) VALUES (?, ?, ?)').bind(code, str(f, 'title').slice(0, 80), str(f, 'mode') === 'open' ? 'open' : 'closed').run();
+    return Astro.redirect(`/sheets/${code}`);
+  }
+  preview = parseTeam(str(f, 'team').slice(0, 8000)).map((s) => ({ ...s, species: findMon(s.species)?.n ?? s.species }));
+  unknown = preview.filter((s) => !findMon(s.species)).map((s) => s.species);
+  previewName = str(f, 'name'); previewNames = str(f, 'mode') === 'closed';
+}
+---
+<Base title="Team sheets">
+  <h1>Team sheets</h1>
+  <div class="grid2">
+    <form method="post" class="panel form">
+      <h2>Swap sheets with an opponent</h2>
+      <p class="soft" style="margin:0;font-size:.9rem">Make a room and send the link to your opponent. Each of you posts your team; neither sees the other's until both are in. No account needed.</p>
+      <input type="hidden" name="action" value="room" />
+      <label>Room name <small>optional</small><input class="field" name="title" maxlength="80" placeholder="Top 8: Sparklotix vs …" /></label>
+      <label>Sheet type <select class="field" name="mode"><option value="closed">Closed: Pokémon only (bring 6, pick 4)</option><option value="open">Open: full sets</option></select></label>
+      <div><button class="btn primary">Make room</button></div>
+    </form>
+    <form method="post" class="panel form">
+      <h2>Make a sheet</h2>
+      <input type="hidden" name="action" value="preview" />
+      <label>Name <input class="field" name="name" value={previewName} maxlength="40" /></label>
+      <label>Team <small>Showdown text, or just names</small><textarea class="field" name="team" rows="8" required></textarea></label>
+      <label>Show <select class="field" name="mode"><option value="open">Full sets</option><option value="closed" selected={previewNames}>Pokémon only</option></select></label>
+      <div><button class="btn">Show sheet</button></div>
+    </form>
+  </div>
+  {preview && (
+    <div style="margin-top:1.2rem" class="stack">
+      {unknown.length > 0 && <p class="notice bad">Not recognized: {unknown.join(', ')}</p>}
+      <Sheet sets={preview} title={previewName || 'Team sheet'} names={previewNames} />
+      <p class="soft" style="font-size:.85rem">Use your browser's Print (Ctrl+P) to save it as a PDF.</p>
+    </div>
+  )}
+</Base>

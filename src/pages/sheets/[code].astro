@@ -1,0 +1,60 @@
+---
+// Exchange room: two sides post teams; both are shown once both are in.
+import Base from '../../layouts/Base.astro';
+import Sheet from '../../components/Sheet.astro';
+import { db, shortId } from '../../lib/server';
+import { parseTeam } from '../../lib/team';
+import { findMon } from '../../lib/dex';
+import { str, msg } from '../../lib/page';
+type Room = { code: string; title: string; mode: 'closed' | 'open'; a_name: string | null; a_team: string | null; a_key: string | null; b_name: string | null; b_team: string | null; b_key: string | null };
+const code = Astro.params.code!;
+const room = await db().prepare('SELECT * FROM exchanges WHERE code = ?').bind(code).first<Room>();
+if (!room) return new Response('Room not found', { status: 404 });
+const cookie = `sx_${code}`;
+const mineKey = Astro.cookies.get(cookie)?.value ?? '';
+const mySide: 'a' | 'b' | null = mineKey && mineKey === room.a_key ? 'a' : mineKey && mineKey === room.b_key ? 'b' : null;
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const name = str(f, 'name').slice(0, 40) || 'Player';
+  const sets = parseTeam(str(f, 'team').slice(0, 8000));
+  const bad = sets.filter((s) => !findMon(s.species)).map((s) => s.species);
+  if (!sets.length || bad.length) return Astro.redirect(msg(Astro.url, bad.length ? `Not recognized: ${bad.join(', ')}` : 'Paste your team.', 'bad'));
+  const clean = sets.map((s) => ({ ...s, species: findMon(s.species)!.n }));
+  if (mySide) {
+    // you can fix your own team until the other side is in
+    const other = mySide === 'a' ? room.b_team : room.a_team;
+    if (other) return Astro.redirect(msg(Astro.url, 'Both teams are in, so they are locked.', 'bad'));
+    await db().prepare(`UPDATE exchanges SET ${mySide}_name = ?, ${mySide}_team = ? WHERE code = ?`).bind(name, JSON.stringify(clean), code).run();
+  } else {
+    const side = !room.a_key ? 'a' : !room.b_key ? 'b' : null;
+    if (!side) return Astro.redirect(msg(Astro.url, 'This room already has two players.', 'bad'));
+    const key = shortId(24);
+    const r = await db().prepare(`UPDATE exchanges SET ${side}_name = ?, ${side}_team = ?, ${side}_key = ? WHERE code = ? AND ${side}_key IS NULL`).bind(name, JSON.stringify(clean), key, code).run();
+    if (!r.meta.changes) return Astro.redirect(msg(Astro.url, 'Someone joined at the same moment. Try again.', 'bad'));
+    Astro.cookies.set(cookie, key, { path: `/sheets/${code}`, httpOnly: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 30, secure: Astro.url.protocol === 'https:' });
+  }
+  return Astro.redirect(Astro.url.pathname);
+}
+const both = !!(room.a_team && room.b_team);
+const names = room.mode === 'closed';
+const side = (s: 'a' | 'b') => ({ name: room[`${s}_name`] ?? '', sets: room[`${s}_team`] ? JSON.parse(room[`${s}_team`]!) : null });
+const A = side('a'), B = side('b');
+const mine = mySide ? side(mySide) : null;
+const full = !mySide && room.a_key && room.b_key;
+---
+<Base title={room.title || 'Team sheet exchange'}>
+  <h1 style="font-size:1.8rem">{room.title || 'Team sheet exchange'} <span class="kind">{names ? 'closed sheets' : 'open sheets'}</span></h1>
+  {!both && <p class="notice">Send this page's link to your opponent. Teams show here once both are in{mySide ? '' : '; until then nobody sees either'}. <button class="btn sm2" type="button" onclick="navigator.clipboard.writeText(location.href).then(()=>this.textContent='Copied')">Copy link</button></p>}
+  {!both && !full && (
+    <form method="post" class="panel form" style="margin-bottom:1rem">
+      <h2>{mine ? 'Your team (you can still change it)' : 'Post your team'}</h2>
+      <label>Your name <input class="field" name="name" value={mine?.name ?? ''} maxlength="40" required /></label>
+      <label>Team <small>{names ? 'names are enough' : 'Showdown text'}</small><textarea class="field" name="team" rows="8" required>{mine?.sets ? mine.sets.map((s: any) => s.species).join('\n') : ''}</textarea></label>
+      <div><button class="btn primary">{mine ? 'Update' : 'Post team'}</button></div>
+    </form>
+  )}
+  {!both && full && <p class="empty">This room is full.</p>}
+  {!both && mine?.sets && <Sheet sets={mine.sets} title={`${mine.name} (you)`} names={names} extra="Only you see this until both are in" />}
+  {both && <div class="vs"><Sheet sets={A.sets} title={A.name} names={names} /><Sheet sets={B.sets} title={B.name} names={names} /></div>}
+  {!both && mine?.sets && <script is:inline>setTimeout(() => location.reload(), 15000);</script>}
+</Base>

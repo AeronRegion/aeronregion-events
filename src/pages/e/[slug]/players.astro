@@ -1,0 +1,37 @@
+---
+import Base from '../../../layouts/Base.astro';
+import EvHead from '../../../components/EvHead.astro';
+import { getEvent, getEntries, runsEvent, sheetAccess } from '../../../lib/server';
+import { findMon, boxIcon } from '../../../lib/dex';
+const ev = await getEvent(Astro.params.slug!);
+const user = Astro.locals.user;
+if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
+const entries = await getEntries(ev.id);
+const host = runsEvent(user, ev);
+const base = `/e/${ev.slug}`;
+const kind = ev.rules.draw.kind;
+---
+<Base title={`Players: ${ev.name}`}>
+  <EvHead ev={ev} tab="players" />
+  {!entries.length ? <p class="empty">Nobody has signed up yet.</p> : (
+    <div style="overflow-x:auto"><table class="data">
+      <thead><tr><th class="n" style="width:2.5rem">#</th><th>Player</th>{kind !== 'none' && <th>{kind === 'letters' ? 'Letters' : 'Type'}</th>}<th>Team</th><th style="width:6rem"></th></tr></thead>
+      <tbody>{entries.map((e, i) => {
+        const access = sheetAccess(ev, user, e.user_id);
+        return (
+          <tr>
+            <td class="n">{i + 1}</td>
+            <td><span class="who">{e.avatar ? <img class="av" src={e.avatar} alt="" loading="lazy" /> : <span class="av" />}{e.ign}</span></td>
+            {kind !== 'none' && <td>{e.draw?.stage === 'done' ? (kind === 'letters' ? <span class="letters">{e.draw.kept.map((l) => <span class="lt">{l}</span>)}</span> : e.draw.kept.map((t) => <span class="chip" data-type={t}>{t}</span>)) : <span class="soft">{e.draw ? 'Choosing…' : 'Not drawn'}</span>}</td>}
+            <td>
+              {access !== 'none' && e.sets?.length ? <span class="sprites">{e.sets.map((s) => <img src={boxIcon(findMon(s.species))} alt={s.species} title={s.species} loading="lazy" />)}</span>
+                : e.submitted_at ? (host && e.errors?.length ? <span style="color:#b3261e">{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span>Submitted</span>) : <span class="soft">No team yet</span>}
+            </td>
+            <td>{access !== 'none' && e.sets?.length ? <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Sheet</a> : ''}</td>
+          </tr>
+        );
+      })}</tbody>
+    </table></div>
+  )}
+  {ev.rules.sheets !== 'hidden' && ev.status === 'open' && <p class="soft" style="margin-top:1rem;font-size:.88rem">Teams are shown {ev.rules.sheets === 'closed' ? '(Pokémon only)' : '(full sets)'} once registration closes.</p>}
+</Base>

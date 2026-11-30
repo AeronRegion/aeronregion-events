@@ -1,0 +1,79 @@
+---
+// Draws any bracket: elimination trees as columns, Swiss/round robin as round lists + standings.
+import { BYE, standings, type Bracket, type Match } from '../lib/bracket';
+const { br, names, base, me } = Astro.props as { br: Bracket; names: Record<string, string>; base: string; me?: string | null };
+const label = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[s] ?? '?');
+const cls = (m: Match, side: 'a' | 'b') => { const s = m[side]; return ['pl', { w: m.win === side, tbd: s == null, bye: s === BYE }]; };
+const playable = (m: Match) => m.a && m.b && m.a !== BYE && m.b !== BYE;
+const elimSides: [Match['side'], string][] = [['W', br.type === 'double' ? 'Winners' : ''], ['L', 'Losers'], ['F', 'Grand final'], ['3', 'Third place'], ['C', 'Top cut']];
+const cols = (side: Match['side']) => {
+  const ms = br.matches.filter((m) => m.side === side && !(m.id === 'F2' && m.b === BYE));
+  const rounds = [...new Set(ms.map((m) => m.r))].sort((a, b) => a - b);
+  return rounds.map((r) => ({ r, ms: ms.filter((m) => m.r === r).sort((a, b) => a.n - b.n) }));
+};
+const roundName = (side: Match['side'], r: number, total: number) => {
+  if (side === 'F') return r === 1 ? 'Grand final' : 'Reset';
+  if (side === '3') return 'Third place';
+  if (side === 'L') return r === total ? 'Losers final' : `Losers ${r}`;
+  const left = total - r;
+  return left === 0 ? 'Final' : left === 1 ? 'Semifinals' : left === 2 ? 'Quarterfinals' : `Round ${r}`;
+};
+const rr = br.matches.filter((m) => m.side === 'S' || m.side === 'R');
+const rrRounds = [...new Set(rr.map((m) => m.r))].sort((a, b) => b - a);
+const table = br.type === 'swiss' || br.type === 'roundrobin' ? standings(br) : [];
+const pct = (x: number) => (x * 100).toFixed(2) + '%';
+---
+{(br.type === 'swiss' || br.type === 'roundrobin') && (
+  <>
+    <h3 class="bsec">Standings</h3>
+    <div style="overflow-x:auto"><table class="data">
+      <thead><tr><th class="n">#</th><th>Player</th><th class="n">W</th><th class="n">L</th><th class="n">Opp. win %</th><th class="n">Game win %</th></tr></thead>
+      <tbody>{table.map((s, i) => (
+        <tr><td class="n">{i + 1}</td><td>{names[s.id]}{s.dropped && <span class="soft"> (dropped)</span>}</td><td class="n">{s.w}</td><td class="n">{s.l}</td><td class="n">{pct(s.omw)}</td><td class="n">{pct(s.gwp)}</td></tr>
+      ))}</tbody>
+    </table></div>
+    {rrRounds.map((r) => (
+      <>
+        <h3 class="bsec">Round {r}</h3>
+        <div style="overflow-x:auto"><table class="data">
+          <thead><tr><th style="width:4rem">Match</th><th>Player</th><th class="n" style="width:3rem">Score</th><th>Player</th><th style="width:5rem"></th></tr></thead>
+          <tbody>{rr.filter((m) => m.r === r).map((m) => (
+            <tr class:list={{ mine: me && (m.a === me || m.b === me) }}>
+              <td class="soft">{m.id}</td>
+              <td style={m.win === 'a' ? 'font-weight:700' : ''}>{label(m.a)}</td>
+              <td class="n">{m.b === BYE ? '' : m.win ? `${m.sa}–${m.sb}` : '–'}</td>
+              <td style={m.win === 'b' ? 'font-weight:700' : ''}>{label(m.b)}</td>
+              <td>{playable(m) && <a class="btn sm2" href={`${base}/m/${m.id}`}>{m.win ? 'View' : 'Open'}</a>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      </>
+    ))}
+  </>
+)}
+{elimSides.map(([side, title]) => {
+  const c = cols(side);
+  if (!c.length) return null;
+  const total = c.length ? c[c.length - 1].r : 0;
+  return (
+    <>
+      {title && <h3 class="bsec">{title}</h3>}
+      <div class="bracket">
+        {c.map(({ r, ms }) => (
+          <div class="bcol">
+            <h4>{roundName(side, r, total)}</h4>
+            {ms.map((m) => {
+              const inner = (<>
+                <span class="mid">{m.id}</span>
+                <div class:list={cls(m, 'a')}><span>{label(m.a)}</span><b>{m.win && m.b !== BYE && m.a !== BYE ? m.sa : ''}</b></div>
+                <div class:list={cls(m, 'b')}><span>{label(m.b)}</span><b>{m.win && m.b !== BYE && m.a !== BYE ? m.sb : ''}</b></div>
+              </>);
+              const mine = !!me && (m.a === me || m.b === me);
+              return playable(m) ? <a href={`${base}/m/${m.id}`} class:list={['bm', { mine, ready: !m.win }]}>{inner}</a> : <div class:list={['bm', { mine }]}>{inner}</div>;
+            })}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+})}

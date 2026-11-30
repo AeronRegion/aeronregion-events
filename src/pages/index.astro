@@ -1,0 +1,40 @@
+---
+import Base from '../layouts/Base.astro';
+import When from '../components/When.astro';
+import { db, canHost, type EventRow } from '../lib/server';
+import { STATUS } from '../lib/fmt';
+const user = Astro.locals.user;
+const mine = Astro.url.searchParams.get('mine') && user;
+type Row = EventRow & { players: number };
+const all = (await db().prepare(`SELECT e.*, (SELECT COUNT(*) FROM entries x WHERE x.event_id = e.id) AS players FROM events e
+  WHERE e.status != 'draft' OR e.created_by = ?1 OR ?2 = 'admin' OR EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = ?1)
+  ORDER BY COALESCE(e.starts_at, e.created_at) DESC`).bind(user?.id ?? '', user?.role ?? '').all<Row>()).results
+  .filter((e) => !mine || e.created_by === user!.id || user!.role === 'admin');
+const groups: [string, Row[]][] = [
+  ['Happening now', all.filter((e) => e.status === 'live')],
+  ['Sign-ups', all.filter((e) => e.status === 'open' || e.status === 'closed')],
+  ['Drafts (only hosts see these)', all.filter((e) => e.status === 'draft')],
+  ['Past events', all.filter((e) => e.status === 'done')],
+];
+const format = (e: Row) => { try { const r = JSON.parse(e.rules_json); return [r.format, r.draw?.kind === 'letters' ? 'Letter draw' : r.draw?.kind === 'types' ? 'Type draw' : ''].filter(Boolean).join(' · '); } catch { return ''; } };
+---
+<Base>
+  <div class="row" style="justify-content:space-between;margin-bottom:.6rem">
+    <h1 style="margin:0">{mine ? 'Events I run' : 'Events'}</h1>
+    {canHost(user) && <a class="btn primary" href="/new">+ New event</a>}
+  </div>
+  <p class="soft">Aeron Region tournaments: sign up, draw your letters or types, submit your team, and follow the bracket. Need a quick team sheet swap for a battle? Use <a href="/sheets/">Team sheets</a>.</p>
+  {groups.filter(([, l]) => l.length).map(([title, list]) => (
+    <section style="margin-top:1.4rem">
+      <h2 style="font-size:1.2rem">{title}</h2>
+      <div class="evlist">{list.map((e) => (
+        <a class="evc" href={`/e/${e.slug}`}>
+          <b>{e.name} <span class:list={['pill', e.status]} style="margin-left:.3rem">{STATUS[e.status]}</span></b>
+          <span class="meta">{format(e)}</span>
+          <span class="side"><When iso={e.starts_at} /><br />{e.players} {e.players === 1 ? 'player' : 'players'}</span>
+        </a>
+      ))}</div>
+    </section>
+  ))}
+  {!all.length && <p class="empty" style="margin-top:2rem">No events yet.</p>}
+</Base>

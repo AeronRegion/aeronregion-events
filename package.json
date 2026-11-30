@@ -1,0 +1,27 @@
+{
+  "name": "aeronregion-events",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "npm run build && wrangler dev -c dist/server/wrangler.json --local --persist-to .wrangler/state",
+    "data": "node scripts/dex.mjs",
+    "test": "node --test --experimental-strip-types test/*.test.ts",
+    "db:local": "wrangler d1 migrations apply DB --local --persist-to .wrangler/state",
+    "db:remote": "wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "shots": "node scripts/shots.mjs",
+    "seed": "bash scripts/seed-local.sh"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^14.4.9",
+    "@fontsource-variable/rubik": "^5.3.0",
+    "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@pkmn/dex": "^0.11.0",
+    "wrangler": "^4.169.1"
+  }
+}

@@ -1,0 +1,28 @@
+---
+import Base from '../../../layouts/Base.astro';
+import EvHead from '../../../components/EvHead.astro';
+import BracketView from '../../../components/BracketView.astro';
+import { getEvent, getEntries, getEntry, runsEvent } from '../../../lib/server';
+import { placings, currentRound } from '../../../lib/bracket';
+const ev = await getEvent(Astro.params.slug!);
+const user = Astro.locals.user;
+if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
+const base = `/e/${ev.slug}`;
+if (!ev.bracket) return Astro.redirect(base);
+const entries = await getEntries(ev.id);
+const names = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
+const me = user ? (await getEntry(ev.id, user.id))?.id ?? null : null;
+const br = ev.bracket;
+const done = br.stage === 'done';
+const podium = done ? placings(br).slice(0, 3) : [];
+const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE') : null;
+---
+<Base title={`Bracket: ${ev.name}`}>
+  <EvHead ev={ev} tab="bracket" />
+  {myNext && <p class="notice">Your match is ready: <a href={`${base}/m/${myNext.id}`}><b>{myNext.id}</b> vs {names[myNext.a === me ? myNext.b! : myNext.a!]}</a>. Report the score there when you're done.</p>}
+  {ev.private_note && me && <p class="notice"><b>For players:</b> <span class="desc">{ev.private_note}</span></p>}
+  {done && <div class="panel" style="margin-bottom:1rem"><h2>Results</h2><ol style="margin:0">{podium.map((p) => <li><b>{p.map((x) => names[x]).join(', ')}</b></li>)}</ol></div>}
+  {br.type === 'swiss' && br.stage === 'main' && <p class="soft">Swiss round {currentRound(br)} of {br.swissRounds}{br.topCut ? `, then top ${br.topCut}` : ''}.</p>}
+  <BracketView br={br} names={names} base={base} me={me} />
+  <p class="soft" style="font-size:.85rem">Your matches are outlined in gold. Blue borders are matches ready to play.</p>
+</Base>

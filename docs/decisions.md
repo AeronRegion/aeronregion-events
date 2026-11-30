@@ -1,0 +1,7 @@
+# Decisions
+- **Separate site from ARdex** because ARdex is a non-sponsored tool built on Pokémon IP; events may want sponsors later. If events ever carry sponsors, review the sprite use on sheets (could switch to names + type labels only).
+- **Server-side draws** so a refresh can't reroll and everyone can trust results; the wheel only animates to the saved result. Every draw is logged.
+- **D1 + one bracket JSON per event** (with a version number for safe concurrent writes) because brackets are small and always read whole; reports and logs are rows.
+- **Both players report** (like Challonge's "both confirm") because hosts can't watch every match; a host settles disagreements.
+- **Bracket engine as pure functions with tests** (every size 2-33 played out with random upsets) because bracket bugs mid-tournament are the worst kind.
+- **teamsheets.app folded in** as /sheets/ (exchange room: neither side sees the other's team until both are posted) per Grant, 30 NOV 2026.

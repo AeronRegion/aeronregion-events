@@ -1,0 +1,6 @@
+---
+// A date/time that shows in the viewer's own time zone (UTC until the page script runs).
+import { fmtDateTime } from '../lib/fmt';
+const { iso } = Astro.props as { iso: string | null };
+---
+{iso ? <time datetime={iso} data-local>{fmtDateTime(iso)}</time> : <span class="soft">Not set</span>}

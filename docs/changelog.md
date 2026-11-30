@@ -1,0 +1,2 @@
+# Changelog
+- 30 NOV 2026: First version. Accounts (Discord/Google, roles), events with presets (Alphabet Draw, Draft Monotype, VGC), letter/type wheel with server-side draws and U+Q redraw, team submission with live legality checks, closed/open/hidden sheets, brackets (single, double with reset, Swiss + top cut, round robin) with player score reports and host fixes, co-hosts, event log, team sheet exchange rooms (/sheets/, replaces teamsheets.app).

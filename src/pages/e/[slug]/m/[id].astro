@@ -1,0 +1,102 @@
+---
+// One match: both team sheets (as the event's sheet rule allows), score reports, host fixes.
+import Base from '../../../../layouts/Base.astro';
+import EvHead from '../../../../components/EvHead.astro';
+import Sheet from '../../../../components/Sheet.astro';
+import { getEvent, getEntries, db, runsEvent, sheetAccess, saveBracket, log } from '../../../../lib/server';
+import { setResult, clearResult, winsNeeded, BYE } from '../../../../lib/bracket';
+import { num, str, msg } from '../../../../lib/page';
+
+const ev = await getEvent(Astro.params.slug!);
+const user = Astro.locals.user;
+if (!ev?.bracket || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Not found', { status: 404 });
+const base = `/e/${ev.slug}`;
+const id = Astro.params.id!;
+const m = ev.bracket.matches.find((x) => x.id === id);
+if (!m || !m.a || !m.b || m.a === BYE || m.b === BYE) return Astro.redirect(`${base}/bracket`);
+const entries = await getEntries(ev.id);
+const A = entries.find((e) => e.id === m.a)!, B = entries.find((e) => e.id === m.b)!;
+const host = runsEvent(user, ev);
+const side: 'a' | 'b' | null = user ? (A?.user_id === user.id ? 'a' : B?.user_id === user.id ? 'b' : null) : null;
+const need = winsNeeded(ev.rules.bracket.bestOf);
+type Rep = { user_id: string; sa: number; sb: number };
+const reports = (await db().prepare('SELECT user_id, sa, sb FROM reports WHERE event_id = ? AND match_id = ?').bind(ev.id, id).all<Rep>()).results;
+
+if (Astro.request.method === 'POST' && ev.status === 'live') {
+  const f = await Astro.request.formData();
+  const action = str(f, 'action');
+  const sa = num(f, 'sa', -1), sb = num(f, 'sb', -1);
+  try {
+    if (action === 'clear' && host) {
+      await saveBracket(ev, clearResult(ev.bracket, id));
+      await db().prepare('DELETE FROM reports WHERE event_id = ? AND match_id = ?').bind(ev.id, id).run();
+      await log(ev.id, user!.id, 'clear', id);
+      return Astro.redirect(msg(Astro.url, 'Result cleared.'));
+    }
+    const valid = sa >= 0 && sb >= 0 && sa !== sb && Math.max(sa, sb) === need && Math.min(sa, sb) < need;
+    if (action === 'set' && host) {
+      if (!(sa >= 0 && sb >= 0 && sa !== sb)) throw new Error('Enter a score with a winner.');
+      await saveBracket(ev, setResult(ev.bracket, id, sa, sb));
+      await db().prepare('DELETE FROM reports WHERE event_id = ? AND match_id = ?').bind(ev.id, id).run();
+      await log(ev.id, user!.id, 'set', `${id} ${sa}-${sb}`);
+      return Astro.redirect(msg(Astro.url, 'Result saved.'));
+    }
+    if (action === 'report' && side && !m.win) {
+      if (!valid) throw new Error(`Best of ${ev.rules.bracket.bestOf}: the winner needs ${need} wins (e.g. ${need}-0 or ${need}-${need - 1}).`);
+      await db().prepare('INSERT INTO reports (event_id, match_id, user_id, sa, sb) VALUES (?, ?, ?, ?, ?) ON CONFLICT (event_id, match_id, user_id) DO UPDATE SET sa = excluded.sa, sb = excluded.sb, at = datetime(\'now\')').bind(ev.id, id, user!.id, sa, sb).run();
+      await log(ev.id, user!.id, 'report', `${id} ${sa}-${sb}`);
+      const other = reports.find((r) => r.user_id !== user!.id && (r.user_id === A.user_id || r.user_id === B.user_id));
+      if (other && other.sa === sa && other.sb === sb) {
+        await saveBracket(ev, setResult(ev.bracket, id, sa, sb));
+        await db().prepare('DELETE FROM reports WHERE event_id = ? AND match_id = ?').bind(ev.id, id).run();
+        return Astro.redirect(msg(Astro.url, 'Both players agree: result saved and the bracket moved on.'));
+      }
+      return Astro.redirect(msg(Astro.url, other ? "Your report doesn't match your opponent's. A host will sort it out." : 'Reported. It counts once your opponent reports the same score (or a host confirms).'));
+    }
+  } catch (e: any) {
+    return Astro.redirect(msg(Astro.url, e.message, 'bad'));
+  }
+  return Astro.redirect(Astro.url.pathname);
+}
+
+const accessA = sheetAccess(ev, user, A.user_id), accessB = sheetAccess(ev, user, B.user_id);
+const reportFor = (uid: string) => reports.find((r) => r.user_id === uid);
+const repA = reportFor(A.user_id), repB = reportFor(B.user_id);
+const mine = side ? reportFor(user!.id) : null;
+const disagree = repA && repB && (repA.sa !== repB.sa || repA.sb !== repB.sb);
+---
+<Base title={`${id}: ${A.ign} vs ${B.ign}`}>
+  <EvHead ev={ev} tab="bracket" />
+  <p><a href={`${base}/bracket`}>◂ Bracket</a></p>
+  <h2 style="margin-bottom:.3rem">{A.ign} <span class="soft" style="font-weight:400">vs</span> {B.ign}</h2>
+  <p class="soft" style="margin-top:0">Match {id} · best of {ev.rules.bracket.bestOf}{m.win ? ` · ${m.win === 'a' ? A.ign : B.ign} won ${Math.max(m.sa!, m.sb!)}–${Math.min(m.sa!, m.sb!)}` : ''}</p>
+  {ev.private_note && (side || host) && <p class="notice"><b>For players:</b> <span class="desc">{ev.private_note}</span></p>}
+
+  {!m.win && ev.status === 'live' && (side || host) && (
+    <div class="panel" style="margin-bottom:1rem">
+      <h3>Report the score</h3>
+      {disagree && <p class="notice bad">The two reports don't match ({A.ign}: {repA!.sa}–{repA!.sb}, {B.ign}: {repB!.sa}–{repB!.sb}). {host ? 'Set the right score below.' : 'A host will decide.'}</p>}
+      {!disagree && (repA || repB) && <p class="soft">{repA ? `${A.ign} reported ${repA.sa}–${repA.sb}. ` : ''}{repB ? `${B.ign} reported ${repB.sa}–${repB.sb}.` : ''}</p>}
+      <form method="post" class="row">
+        <input type="hidden" name="action" value={side ? 'report' : 'set'} />
+        <span class="score"><label>{A.ign} <input class="field" type="number" name="sa" min="0" max={need} required value={mine?.sa ?? ''} /></label> – <label><input class="field" type="number" name="sb" min="0" max={need} required value={mine?.sb ?? ''} /> {B.ign}</label></span>
+        <button class="btn primary">{side ? (mine ? 'Update report' : 'Report') : 'Save result'}</button>
+      </form>
+      {side && host && <p class="soft" style="font-size:.85rem;margin:.6rem 0 0">You're playing in this match, so your score is a report too. Another host can confirm it, or your opponent reports the same.</p>}
+    </div>
+  )}
+  {m.win && host && ev.status === 'live' && (
+    <div class="panel row" style="margin-bottom:1rem;justify-content:space-between">
+      <form method="post" class="row"><input type="hidden" name="action" value="set" />
+        <span class="score"><label>{A.ign} <input class="field" type="number" name="sa" min="0" value={m.sa} /></label> – <label><input class="field" type="number" name="sb" min="0" value={m.sb} /> {B.ign}</label></span>
+        <button class="btn">Fix score</button></form>
+      <form method="post"><input type="hidden" name="action" value="clear" /><button class="btn danger">Clear result</button></form>
+    </div>
+  )}
+
+  <div class="vs">
+    {accessA !== 'none' && A.sets?.length ? <Sheet sets={A.sets} title={A.ign} names={accessA === 'names'} /> : <p class="empty panel">{A.ign}'s sheet isn't shown.</p>}
+    {accessB !== 'none' && B.sets?.length ? <Sheet sets={B.sets} title={B.ign} names={accessB === 'names'} /> : <p class="empty panel">{B.ign}'s sheet isn't shown.</p>}
+  </div>
+  {ev.rules.sheets === 'closed' && <p class="soft" style="font-size:.85rem;margin-top:.8rem">Closed team sheets: you see each other's six Pokémon. Bring 6, pick 4.</p>}
+</Base>

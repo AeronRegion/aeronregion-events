@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+import { PROVIDERS } from '../lib/oauth';
+import { E } from '../lib/server';
+const next = Astro.url.searchParams.get('next') ?? '/';
+const err = Astro.url.searchParams.get('error');
+if (Astro.locals.user) return Astro.redirect(next.startsWith('/') ? next : '/');
+const q = `?next=${encodeURIComponent(next)}`;
+const ready = (Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[]).filter((p) => PROVIDERS[p].ready());
+---
+<Base title="Sign in">
+  <h1>Sign in</h1>
+  <div class="panel" style="max-width:28rem">
+    {err && <p class="notice bad">{err === 'expired' ? 'That sign-in link expired. Try again.' : 'Sign-in failed. Try again.'}</p>}
+    <p>Sign in to sign up for events, draw, submit your team and report scores. Use the same account each time: you can link Discord and Google to one account on your Account page.</p>
+    <div class="row">
+      {ready.includes('discord') && <a class="btn primary" href={`/auth/discord${q}`}>Sign in with Discord</a>}
+      {ready.includes('google') && <a class="btn" href={`/auth/google${q}`}>Sign in with Google</a>}
+    </div>
+    {!ready.length && <p class="notice bad">Sign-in isn't set up yet (the Discord / Google app keys are missing).</p>}
+    {E.DEV_LOGIN === '1' && <form class="row" style="margin-top:1rem" action="/auth/dev"><input type="hidden" name="next" value={next} /><input class="field" name="name" placeholder="Test name" required /><select class="field" name="role"><option value="">player</option><option>host</option><option>admin</option></select><button class="btn">Test sign-in</button></form>}
+  </div>
+</Base>

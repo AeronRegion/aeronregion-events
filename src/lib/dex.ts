@@ -1,0 +1,38 @@
+// Pokémon, item and move names (built by scripts/dex.mjs from @pkmn/dex).
+import data from '../data/dex.json' with { type: 'json' };
+
+export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[] };
+export const mons = data.mons as Mon[];
+export const items: string[] = data.items;
+export const moves: string[] = data.moves;
+
+export const toId = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const byId = new Map(mons.map((m) => [toId(m.n), m]));
+const itemIds = new Map(items.map((i) => [toId(i), i]));
+const moveIds = new Map(moves.map((m) => [toId(m), m]));
+
+// Showdown also accepts a few spellings we fold here (e.g. "Flutter Mane" vs "Fluttermane").
+export const findMon = (name: string) => byId.get(toId(name)) ?? null;
+export const findItem = (name: string) => itemIds.get(toId(name)) ?? null;
+export const findMove = (name: string) => moveIds.get(toId(name)) ?? null;
+
+export const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites';
+export const boxIcon = (m: Mon | null) => (m ? `${SPR}/pokemon/versions/generation-vii/icons/${m.a}.png` : '');
+export const artUrl = (m: Mon | null) => (m ? `${SPR}/pokemon/other/home/${m.a}.png` : '');
+export const itemIcon = (item: string) => `${SPR}/items/${item.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`;
+
+export const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
+// PokeAPI's own type ids (sprite file names)
+const API_TYPES = ['Normal', 'Fighting', 'Flying', 'Poison', 'Ground', 'Rock', 'Bug', 'Ghost', 'Steel', 'Fire', 'Water', 'Grass', 'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark', 'Fairy'];
+export const typeId = (t: string) => API_TYPES.indexOf(t) + 1;
+export const typeIcon = (t: string) => `${SPR}/types/generation-ix/scarlet-violet/${typeId(t)}.png`;
+
+/** Restricted = Legendary (incl. sub-legendary), Mythical, Ultra Beast or Paradox. */
+export const isRestricted = (m: Mon) => !!m.g;
+
+/** The letter a Pokémon counts under. Iron Paradoxes use their second word (Iron Hands -> H) when ironSurname is on. */
+export const letterOf = (m: Mon, ironSurname = true) => {
+  const base = m.b;
+  if (ironSurname && /^Iron /.test(base)) return base.slice(5, 6).toUpperCase();
+  return base.slice(0, 1).toUpperCase();
+};

@@ -1,0 +1,19 @@
+{
+  // Cloudflare Worker for events.aeronregion.net (auto-deploys from main via Workers Builds)
+  "name": "aeronregion-events",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "assets": { "binding": "ASSETS", "directory": "./dist" },
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "events.aeronregion.net", "custom_domain": true }],
+  // Fill database_id after `npx wrangler d1 create aeronregion-events` (see README)
+  "d1_databases": [{ "binding": "DB", "database_name": "aeronregion-events", "database_id": "TODO-run-wrangler-d1-create", "migrations_dir": "migrations" }],
+  "vars": {
+    "SITE_URL": "https://events.aeronregion.net",
+    // Accounts that are always admin (Discord user ids / Google emails), comma separated
+    "ADMIN_DISCORD_IDS": "",
+    "ADMIN_EMAILS": ""
+  }
+  // Secrets (wrangler secret put / dashboard): DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+}

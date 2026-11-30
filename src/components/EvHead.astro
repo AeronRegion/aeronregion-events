@@ -1,0 +1,17 @@
+---
+// Event title, status and tabs (shared by every event page).
+import { runsEvent, type Ev } from '../lib/server';
+import { STATUS } from '../lib/fmt';
+const { ev, tab } = Astro.props as { ev: Ev; tab: string };
+const user = Astro.locals.user;
+const base = `/e/${ev.slug}`;
+const tabs = [
+  ['overview', base, 'Overview'],
+  ['players', `${base}/players`, 'Players'],
+  ...(ev.bracket ? [['bracket', `${base}/bracket`, 'Bracket']] : []),
+  ...(user ? [['entry', `${base}/entry`, 'My entry']] : []),
+  ...(runsEvent(user, ev) ? [['manage', `${base}/manage`, 'Manage']] : []),
+];
+---
+<div class="evhead"><h1>{ev.name}</h1><span class:list={['pill', ev.status]}>{STATUS[ev.status]}</span></div>
+<nav class="tabs2" aria-label="Event">{tabs.map(([k, href, label]) => <a href={href} class:list={{ on: tab === k }} aria-current={tab === k ? 'page' : undefined}>{label}</a>)}</nav>

@@ -1,0 +1,35 @@
+// Draw actions: roll, redraw one, keep/pick. All randomness happens here and is saved straight away.
+import type { APIRoute } from 'astro';
+import { getEvent, getEntry, getEntries, db, regOpen, takenByOthers, log } from '../../lib/server';
+import { roll, redraw, pick } from '../../lib/draw';
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+export const POST: APIRoute = async ({ request, locals }) => {
+  const user = locals.user;
+  if (!user) return json({ error: 'Sign in first.' }, 401);
+  const body = await request.json<{ slug: string; action: 'roll' | 'redraw' | 'pick'; which?: string | null; chosen?: string[] }>().catch(() => null);
+  if (!body) return json({ error: 'Bad request.' }, 400);
+  const ev = await getEvent(body.slug);
+  if (!ev || ev.rules.draw.kind === 'none') return json({ error: 'This event has no draw.' }, 404);
+  if (!regOpen(ev)) return json({ error: 'Registration is closed.' }, 409);
+  const entry = await getEntry(ev.id, user.id);
+  if (!entry) return json({ error: 'Sign up first.' }, 409);
+  const taken = ev.rules.draw.unique ? takenByOthers(await getEntries(ev.id), user.id) : [];
+  try {
+    let st;
+    if (body.action === 'roll') {
+      if (entry.draw) return json({ error: 'You already drew.', draw: entry.draw }, 409);
+      st = roll(ev.rules.draw, taken);
+    } else if (body.action === 'redraw') st = redraw(ev.rules.draw, entry.draw!, body.which ?? null, taken);
+    else st = pick(ev.rules.draw, entry.draw!, body.chosen ?? [], taken);
+    // Only write if the saved draw is still the one we started from (stops double-clicks from drawing twice)
+    const res = await db().prepare('UPDATE entries SET draw_json = ? WHERE id = ? AND COALESCE(draw_json, \'\') = ?')
+      .bind(JSON.stringify(st), entry.id, entry.draw ? JSON.stringify(entry.draw) : '').run();
+    if (!res.meta.changes) return json({ error: 'Your draw changed in another tab. Reload the page.' }, 409);
+    await log(ev.id, user.id, `draw:${body.action}`, `${st.drawn.join(' ')}${st.redrawn ? ` (redrew ${st.redrawn.from} -> ${st.redrawn.to})` : ''}${st.kept.length ? ` kept ${st.kept.join(' ')}` : ''}`);
+    return json({ draw: st });
+  } catch (e: any) {
+    return json({ error: e.message }, 409);
+  }
+};

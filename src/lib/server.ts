@@ -1,0 +1,117 @@
+// Database, sessions and permissions (runs only on the Worker).
+import { env } from 'cloudflare:workers';
+import { normalizeRules, type Rules } from './rules.ts';
+import type { Bracket } from './bracket.ts';
+import type { DrawState } from './draw.ts';
+import type { PokeSet } from './team.ts';
+
+export type Env = {
+  DB: D1Database; SITE_URL: string; ADMIN_DISCORD_IDS: string; ADMIN_EMAILS: string;
+  DISCORD_CLIENT_ID?: string; DISCORD_CLIENT_SECRET?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string;
+  DEV_LOGIN?: string;
+};
+export const E = env as unknown as Env;
+export const db = () => E.DB;
+
+export type User = { id: string; name: string; avatar: string | null; discord_id: string | null; google_id: string | null; email: string | null; ign: string | null; role: 'player' | 'host' | 'admin' };
+export type EventRow = {
+  id: string; slug: string; name: string; description: string; rewards: string; rules_url: string; private_note: string; rules_json: string;
+  status: 'draft' | 'open' | 'closed' | 'live' | 'done'; starts_at: string | null; reg_closes_at: string | null;
+  bracket_json: string | null; bracket_version: number; created_by: string | null;
+};
+export type Ev = EventRow & { rules: Rules; bracket: Bracket | null; hosts: string[] };
+export type Entry = { id: string; event_id: string; user_id: string; ign: string; draw: DrawState | null; team_text: string | null; sets: PokeSet[] | null; errors: string[] | null; submitted_at: string | null; avatar?: string | null; name?: string };
+
+export const uid = () => crypto.randomUUID();
+export const shortId = (n = 8) => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; const b = new Uint8Array(n); crypto.getRandomValues(b); return [...b].map((x) => a[x % a.length]).join(''); };
+export const sha256 = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+// ── Sessions ──────────────────────────────────────────────────
+export const SESSION_COOKIE = 'ev_session';
+const SESSION_DAYS = 60;
+
+export async function createSession(userId: string) {
+  const token = shortId(40);
+  const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
+  await db().prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, expires).run();
+  return { token, expires };
+}
+export async function userFromToken(token: string | undefined): Promise<User | null> {
+  if (!token) return null;
+  return db().prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?').bind(await sha256(token), new Date().toISOString()).first<User>();
+}
+export async function endSession(token: string | undefined) {
+  if (token) await db().prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+}
+
+const list = (s: string | undefined) => (s ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+/** Accounts named in ADMIN_DISCORD_IDS / ADMIN_EMAILS are always admin. */
+export const bootstrapRole = (discordId: string | null, email: string | null) =>
+  (discordId && list(E.ADMIN_DISCORD_IDS).includes(discordId.toLowerCase())) || (email && list(E.ADMIN_EMAILS).includes(email.toLowerCase())) ? 'admin' : null;
+
+/** Find or create the account for a provider login; links to `current` when already signed in. */
+export async function upsertUser(p: { provider: 'discord' | 'google'; pid: string; name: string; avatar: string | null; email: string | null }, current: User | null): Promise<User> {
+  const col = p.provider === 'discord' ? 'discord_id' : 'google_id';
+  let user = await db().prepare(`SELECT * FROM users WHERE ${col} = ?`).bind(p.pid).first<User>();
+  if (!user && current) {
+    await db().prepare(`UPDATE users SET ${col} = ?, email = COALESCE(email, ?) WHERE id = ?`).bind(p.pid, p.email, current.id).run();
+    user = { ...current, [col]: p.pid } as User;
+  }
+  if (!user) {
+    const id = uid();
+    await db().prepare(`INSERT INTO users (id, name, avatar, ${col}, email, role) VALUES (?, ?, ?, ?, ?, 'player')`).bind(id, p.name, p.avatar, p.pid, p.email).run();
+    user = (await db().prepare('SELECT * FROM users WHERE id = ?').bind(id).first<User>())!;
+  } else {
+    await db().prepare('UPDATE users SET avatar = COALESCE(?, avatar), email = COALESCE(email, ?) WHERE id = ?').bind(p.avatar, p.email, user.id).run();
+  }
+  const boot = bootstrapRole(user.discord_id ?? (p.provider === 'discord' ? p.pid : null), user.email ?? p.email);
+  if (boot && user.role !== 'admin') { await db().prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(user.id).run(); user.role = 'admin'; }
+  return user;
+}
+
+// ── Permissions ───────────────────────────────────────────────
+export const canHost = (u: User | null) => u?.role === 'host' || u?.role === 'admin';
+export const isAdmin = (u: User | null) => u?.role === 'admin';
+/** Admins, the event's creator and its co-hosts run an event. */
+export const runsEvent = (u: User | null, ev: Ev) => !!u && (u.role === 'admin' || ev.created_by === u.id || ev.hosts.includes(u.id));
+
+// ── Events and entries ────────────────────────────────────────
+export async function getEvent(slug: string): Promise<Ev | null> {
+  const row = await db().prepare('SELECT * FROM events WHERE slug = ?').bind(slug).first<EventRow>();
+  if (!row) return null;
+  const hosts = (await db().prepare('SELECT user_id FROM event_hosts WHERE event_id = ?').bind(row.id).all<{ user_id: string }>()).results.map((r) => r.user_id);
+  return { ...row, rules: normalizeRules(JSON.parse(row.rules_json)), bracket: row.bracket_json ? JSON.parse(row.bracket_json) : null, hosts };
+}
+
+const toEntry = (r: any): Entry => ({ ...r, draw: r.draw_json ? JSON.parse(r.draw_json) : null, sets: r.team_json ? JSON.parse(r.team_json) : null, errors: r.team_errors ? JSON.parse(r.team_errors) : null });
+export async function getEntries(eventId: string): Promise<Entry[]> {
+  const r = await db().prepare('SELECT e.*, u.avatar, u.name FROM entries e JOIN users u ON u.id = e.user_id WHERE e.event_id = ? ORDER BY e.created_at').bind(eventId).all();
+  return r.results.map(toEntry);
+}
+export async function getEntry(eventId: string, userId: string): Promise<Entry | null> {
+  const r = await db().prepare('SELECT * FROM entries WHERE event_id = ? AND user_id = ?').bind(eventId, userId).first();
+  return r ? toEntry(r) : null;
+}
+
+/** Save the bracket only if nobody else changed it meanwhile. */
+export async function saveBracket(ev: Ev, br: Bracket, extra: Partial<Pick<EventRow, 'status'>> = {}) {
+  const res = await db().prepare('UPDATE events SET bracket_json = ?, bracket_version = bracket_version + 1, status = COALESCE(?, status) WHERE id = ? AND bracket_version = ?')
+    .bind(JSON.stringify(br), extra.status ?? null, ev.id, ev.bracket_version).run();
+  if (!res.meta.changes) throw new Error('Someone else changed the bracket at the same moment. Reload and try again.');
+}
+
+export const log = (eventId: string | null, userId: string | null, action: string, detail = '') =>
+  db().prepare('INSERT INTO log (event_id, user_id, action, detail) VALUES (?, ?, ?, ?)').bind(eventId, userId, action, detail).run();
+
+/** Registration is open now (status open and before the deadline). */
+export const regOpen = (ev: Ev) => ev.status === 'open' && (!ev.reg_closes_at || Date.parse(ev.reg_closes_at) > Date.now());
+
+/** What other people may see of a team: 'full' | 'names' | 'none'. Owners and hosts always see everything. */
+export function sheetAccess(ev: Ev, viewer: User | null, ownerId: string): 'full' | 'names' | 'none' {
+  if (viewer && (viewer.id === ownerId || runsEvent(viewer, ev))) return 'full';
+  if (regOpen(ev) || ev.status === 'draft') return 'none';
+  return ev.rules.sheets === 'open' ? 'full' : ev.rules.sheets === 'closed' ? 'names' : 'none';
+}
+
+/** Kept letters/types by everyone except this user (for unique draws). */
+export const takenByOthers = (entries: Entry[], userId: string) => entries.filter((e) => e.user_id !== userId).flatMap((e) => e.draw?.kept ?? []);

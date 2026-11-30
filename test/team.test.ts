@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkTeam, parseTeam } from '../src/lib/team.ts';
+import { PRESETS } from '../src/lib/rules.ts';
+import { roll, redraw, pick } from '../src/lib/draw.ts';
+import { findMon, letterOf } from '../src/lib/dex.ts';
+
+const alpha = PRESETS.alphabet.rules();
+const set = (name: string, item: string, ability: string, moves = ['Protect']) => `${name} @ ${item}\nAbility: ${ability}\nLevel: 50\nTera Type: Normal\n- ${moves.join('\n- ')}`;
+
+test('Iron Paradoxes count under their second word', () => {
+  assert.equal(letterOf(findMon('Iron Hands')!), 'H');
+  assert.equal(letterOf(findMon('Iron Moth')!), 'M');
+  assert.equal(letterOf(findMon('Hydreigon')!), 'H');
+  assert.equal(letterOf(findMon('Rotom-Wash')!), 'R');
+});
+
+test('legal alphabet team (H + M) passes', () => {
+  const team = [
+    set('Iron Hands', 'Assault Vest', 'Quark Drive', ['Fake Out', 'Drain Punch']),
+    set('Hydreigon', 'Choice Specs', 'Levitate', ['Draco Meteor']),
+    set('Metagross', 'Life Orb', 'Clear Body', ['Meteor Mash']),
+    set('Milotic', 'Leftovers', 'Competitive', ['Scald']),
+    set('Hatterene', 'Focus Sash', 'Magic Bounce', ['Trick Room']),
+    set('Mimikyu', 'Sitrus Berry', 'Disguise', ['Play Rough']),
+  ].join('\n\n');
+  const r = checkTeam(team, alpha, ['H', 'M']);
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.sets[0].species, 'Iron Hands');
+});
+
+test('catches wrong letters, bans, clauses and restricted count', () => {
+  const team = [
+    set('Iron Hands', 'Leftovers', 'Quark Drive'),
+    set('Iron Moth', 'Leftovers', 'Quark Drive'),
+    set('Mewtwo', 'Life Orb', 'Pressure'),
+    set('Hoopa', 'Choice Scarf', 'Magician'),
+    set('Hoopa-Unbound', 'Focus Sash', 'Magician'),
+    set('Garchomp', 'Life Orb', 'Rough Skin', ['Double Team']),
+  ].join('\n\n');
+  const e = checkTeam(team, alpha, ['H', 'M']).errors.join('\n');
+  assert.match(e, /Garchomp doesn't start with H or M/);
+  assert.match(e, /Mewtwo is banned/);
+  assert.match(e, /Double Team is banned/);
+  assert.match(e, /Item Clause: Leftovers/);
+  assert.match(e, /Species Clause: Hoopa and Hoopa-Unbound/);
+  assert.match(e, /Only 2 restricted/);
+});
+
+test('=Landorus bans only Incarnate', () => {
+  const t = (n: string) => checkTeam(set(n, 'Life Orb', n === 'Landorus' ? 'Sheer Force' : 'Intimidate'), alpha, ['L']).errors.join();
+  assert.match(t('Landorus'), /banned/);
+  assert.doesNotMatch(t('Landorus-Therian'), /banned/);
+});
+
+test('name list parses (closed sheet)', () => {
+  assert.deepEqual(parseTeam('Pikachu\nCharizard, Venusaur').map((s) => s.species), ['Pikachu', 'Charizard', 'Venusaur']);
+});
+
+test('draws: 2 different letters, never X/Y; U+Q offers a redraw that lands elsewhere', () => {
+  for (let i = 0; i < 2000; i++) {
+    const st = roll(alpha.draw, []);
+    assert.equal(new Set(st.drawn).size, 2);
+    assert.ok(!st.drawn.includes('X') && !st.drawn.includes('Y'));
+    if (st.stage === 'redraw') {
+      assert.deepEqual([...st.drawn].sort(), ['Q', 'U']);
+      const next = redraw(alpha.draw, st, 'Q', []);
+      assert.equal(next.stage, 'done');
+      assert.ok(next.kept.includes('U') && !next.kept.includes('Q'));
+    } else assert.equal(st.stage, 'done');
+  }
+  const forced = { drawn: ['U', 'Q'], kept: [], at: '', stage: 'redraw' as const };
+  assert.deepEqual(redraw(alpha.draw, forced, null, []).kept, ['U', 'Q']);
+});
+
+test('monotype draft: draw 2, keep 1, kept types are gone for others', () => {
+  const mono = PRESETS.monotype.rules();
+  const taken = mono.draw.pool.filter((t) => t !== 'Fire' && t !== 'Water');
+  const st = roll(mono.draw, taken);
+  assert.deepEqual([...st.drawn].sort(), ['Fire', 'Water']);
+  assert.equal(st.stage, 'pick');
+  assert.deepEqual(pick(mono.draw, st, ['Fire'], taken).kept, ['Fire']);
+  assert.throws(() => pick(mono.draw, st, ['Fire'], [...taken, 'Fire']), /took that one/);
+});
