@@ -310,3 +310,8 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
 .outl.two .l1 { white-space: nowrap; }
 .outl.two small { font-weight: 500; font-size: .68rem; color: var(--on-brick-soft); }
 @media (max-width: 480px) { .outl.two { padding-top: .3rem; padding-bottom: .3rem; } .outl.two .lbl { display: none; } }
+/* phones: the two outside links sit on the tab row (right side) so the name keeps its room */
+@media (max-width: 480px) {
+  .nav > .outl { order: 4; height: 30px; align-self: center; display: inline-flex; align-items: center; }
+  .nav > .outl:first-of-type { margin-left: auto; }
+}

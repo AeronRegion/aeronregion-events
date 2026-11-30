@@ -6,3 +6,4 @@
 - 30 NOV 2026: Team sheets redrawn in the VGC broadcast style (pink cards, yellow name bar with type + Tera badges, ability/item pills, move tabs with type badges, artwork). Sheets stack, three cards per row.
 - 30 NOV 2026: Header: "Aeron Region" button says "Main website" underneath.
 - 30 NOV 2026: Font switched to Segoe UI (like ARdex); logo text stays Rubik.
+- 30 NOV 2026: Phones: the Aeron Region button reads "Main site" ("AR" looked like ARdex); ARdex and Main site sit on the tab row so the name fits.
