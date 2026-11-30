@@ -20,7 +20,7 @@ if (cookie) await send('Network.setCookie', { name: 'ev_session', value: cookie,
 await mkdir('.cache/shots', { recursive: true });
 let bad = 0;
 for (const path of paths) {
-  for (const [dev, w, h, zoomNote] of [['desktop', 1440, 900], ['phone', 390, 844]]) {
+  for (const [dev, w, h, zoomNote] of [['desktop', 1440, 900], ['phone', Number(process.env.PHONE_W || 390), 844]]) {
     for (const theme of ['light', 'dark']) {
       await send('Network.setCookie', { name: 'theme', value: theme, domain: host, path: '/' });
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: dev === 'phone' });
