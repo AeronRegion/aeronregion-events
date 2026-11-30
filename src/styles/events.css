@@ -284,3 +284,4 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
 .chip[data-type='Stellar'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/19.png) !important; }
 .chip.small[data-type] { width: 64px !important; height: 13px !important; }
 .panel.band .kv2[style] dd { margin-bottom: .55rem; }
+.prose ul { padding-left: 1.2rem; } .prose li { margin-bottom: .4rem; }
