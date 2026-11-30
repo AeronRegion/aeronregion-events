@@ -8,7 +8,13 @@ import type { PokeSet } from '../lib/team';
 const { sets, title, names = false, extra } = Astro.props as { sets: PokeSet[]; title: string; names?: boolean; extra?: string };
 const rows = sets.map((s) => ({ s, m: findMon(s.species) }));
 // Showdown names forms with a dash; the broadcast writes them out ("Ogerpon (Wellspring Mask)")
-const label = (name: string, base?: string) => (base && name !== base && name.startsWith(base + '-') ? `${base} (${name.slice(base.length + 1).replace(/-/g, ' ')})` : name);
+const label = (name: string, base?: string) => {
+  if (!base || name === base || !name.startsWith(base + '-')) return name;
+  const form = name.slice(base.length + 1);
+  const mega = form.match(/^Mega(?:-(\w+))?$/); // "Mega Froslass", "Mega Charizard Y"
+  if (mega) return `Mega ${base}${mega[1] ? ' ' + mega[1] : ''}`;
+  return `${base} (${form.replace(/-/g, ' ')})`;
+};
 ---
 <section class:list={['sheet', { closed: names }]}>
   <header><span>{title}</span>{extra && <span class="soft">{extra}</span>}</header>
