@@ -335,3 +335,25 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
 .timer { font-size: 1.05rem; } .timer b { font-size: 1.5rem; color: #fdf791; font-variant-numeric: tabular-nums; }
 .data tr.bracketopp td { background: color-mix(in srgb, #ffd75e 18%, transparent); }
 .teamstrip img { width: 48px; height: 48px; image-rendering: auto; }
+
+/* Manage page: simple first, the rest folded away */
+.nextstep { border-left: 6px solid var(--brick); }
+details.more > summary { cursor: pointer; font-family: var(--font-ui); font-weight: 600; padding: .35rem 0; list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: '▸ '; }
+details.more[open] > summary::before { content: '▾ '; }
+details.more > summary:hover { color: var(--brick); }
+details.more > summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.banpick { display: grid; gap: .5rem; }
+.banpick .lbl { font-size: .95rem; font-weight: 600; }
+.banpick .lbl small { display: block; font-weight: 400; color: var(--ink-soft); }
+.banpick .chips { display: flex; flex-wrap: wrap; gap: .35rem; min-height: 2rem; align-items: center; }
+.chip2 { display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .3rem .1rem .15rem; background: var(--card); border: 2px solid var(--line); font-size: .9rem; }
+.chip2 img { width: 40px; height: 30px; object-fit: contain; image-rendering: pixelated; margin: -4px -4px -4px -6px; }
+.chip2 button { font: inherit; border: 0; background: none; color: var(--ink-soft); cursor: pointer; padding: 0 .2rem; }
+.chip2 .scope { font-size: .75rem; font-style: italic; border: 1px solid var(--line); padding: 0 .35rem; }
+.chip2 button:hover { color: var(--brick); border-color: var(--brick); }
+.chip2 button:active { transform: translateY(1px); }
+.chip2 button:focus-visible { outline: 2px solid var(--ink); }
+.chip2 .x { font-size: 1.1rem; line-height: 1; }
+.chip2 img.art { width: 30px; height: 30px; margin: -4px 0 -4px -2px; image-rendering: auto; }

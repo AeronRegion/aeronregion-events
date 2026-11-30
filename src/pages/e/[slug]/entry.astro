@@ -90,8 +90,8 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         <section class="panel">
           <h2>Your team</h2>
           {entry.submitted_at && (entry.errors?.length
-            ? <div class="notice bad"><b>This team isn't legal yet:</b><ul>{entry.errors.map((e) => <li>{e}</li>)}</ul></div>
-            : <p class="notice ok">Team submitted and legal.{open ? ' You can still change it until registration closes.' : ' Locked.'}</p>)}
+            ? <div class="notice bad"><b>Not approved yet. Fix these and submit again:</b><ul>{entry.errors.map((e) => <li>{e}</li>)}</ul></div>
+            : <p class="notice ok"><b>Team approved.</b> It passed every rule check, so you're all set.{open ? ' You can still change it until sign-ups close.' : ' Locked.'}</p>)}
           {open ? (
             <form method="post" class="form" id="teamform">
               <input type="hidden" name="action" value="team" />

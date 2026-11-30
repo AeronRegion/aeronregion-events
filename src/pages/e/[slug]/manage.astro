@@ -6,7 +6,7 @@ import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone } from '../../../lib/bracket';
 import { normalizeRules, LETTERS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
-import { TYPES } from '../../../lib/dex';
+import { TYPES, mons, boxIcon, artUrl } from '../../../lib/dex';
 import { str, num, bool, lines, msg, localToIso } from '../../../lib/page';
 import { fmtDateTime } from '../../../lib/fmt';
 
@@ -132,6 +132,8 @@ if (Astro.request.method === 'POST') {
 const entries = await getEntries(ev.id);
 const legal = entries.filter((e) => e.sets?.length && !e.errors?.length).length;
 const r = ev.rules;
+// Pokémon list for the ban picker: [name, base species, icon, group L/M/P/U]
+const monList = JSON.stringify(mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m)]));
 const coHosts = ev.hosts.length ? (await db().prepare(`SELECT * FROM users WHERE id IN (${ev.hosts.map(() => '?').join(',')})`).bind(...ev.hosts).all<User>()).results : [];
 const logRows = (await db().prepare('SELECT l.*, u.name, u.ign FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.event_id = ? ORDER BY l.id DESC LIMIT 80').bind(ev.id).all<any>()).results;
 const names = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
@@ -141,104 +143,123 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
 <Base title={`Manage: ${ev.name}`}>
   <EvHead ev={ev} tab="manage" />
   <div class="stack">
-    <section class="panel">
-      <h2>Status</h2>
-      <p class="soft" style="margin-top:0">{entries.length} signed up, {legal} with a legal team.{pastDeadline && ' The registration deadline has passed, so entries are locked.'}</p>
+    <section class="panel nextstep">
+      <p class="kicker" style="margin:0">Next step</p>
+      <p style="margin:.2rem 0 .8rem;font-size:1.08rem">{
+        ev.status === 'draft' ? 'Only hosts can see this event. Open sign-ups when the details look right.'
+        : ev.status === 'open' ? `Sign-ups are open: ${entries.length} player${entries.length === 1 ? '' : 's'}${r.team.size ? `, ${legal} approved` : ''}.${pastDeadline ? ' The deadline has passed, so entries are locked.' : ''} Start the bracket when everyone is in.`
+        : ev.status === 'closed' ? `Sign-ups are closed (${entries.length} players). Start the bracket.`
+        : ev.status === 'live' ? (br?.stage === 'done' ? 'Every match is played. Mark the event finished.' : 'The bracket is running. Players report scores on their match pages; you can fix results on the bracket.')
+        : 'This event is finished.'
+      }</p>
       <div class="row">
-        {ev.status === 'draft' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn primary">Open registration</button></form>}
-        {ev.status === 'open' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="closed" /><button class="btn">Close registration now</button></form>}
-        {ev.status === 'closed' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn">Reopen registration</button></form>}
+        {ev.status === 'draft' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn primary">Open sign-ups</button></form>}
         {(ev.status === 'open' || ev.status === 'closed') && !br && (
-          <form method="post" class="row" onsubmit="return confirm('Start the bracket now? Registration closes and seeding is fixed.')">
+          <form method="post" class="row" onsubmit="return confirm('Start the bracket now? Sign-ups close and seeding is fixed.')">
             <input type="hidden" name="action" value="start" />
-            <label class="check"><input type="checkbox" name="onlyLegal" checked /> Only players with a legal team ({legal})</label>
             <button class="btn primary">Start bracket</button>
+            {legal < entries.length && <label class="check"><input type="checkbox" name="onlyLegal" checked /> Leave out players without an approved team ({entries.length - legal})</label>}
           </form>
         )}
         {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && (
           <form method="post"><input type="hidden" name="action" value="next" /><button class="btn primary" disabled={!roundDone(br, currentRound(br))}>{currentRound(br) < (br.swissRounds ?? 0) ? `Pair round ${currentRound(br) + 1}` : br.topCut ? `Start top ${br.topCut}` : 'Finish Swiss'}</button></form>
         )}
-        {ev.status === 'live' && br?.stage === 'done' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="done" /><button class="btn primary">Mark event finished</button></form>}
-        {ev.status === 'done' && br && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="live" /><button class="btn">Reopen (live)</button></form>}
-        {ev.status !== 'draft' && !br && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="draft" /><button class="btn">Back to draft (hide)</button></form>}
+        {ev.status === 'live' && br && <a class="btn" href={`${base}/bracket`}>Open bracket</a>}
+        {ev.status === 'live' && br?.stage === 'done' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="done" /><button class="btn primary">Mark finished</button></form>}
+        {ev.status === 'open' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="closed" /><button class="btn">Close sign-ups</button></form>}
+        {ev.status === 'closed' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn">Reopen sign-ups</button></form>}
+        {ev.status === 'done' && br && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="live" /><button class="btn">Reopen</button></form>}
+        {ev.status !== 'draft' && !br && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="draft" /><button class="btn">Hide (back to draft)</button></form>}
       </div>
-      {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && (
-        <form method="post" class="row" style="margin-top:.8rem"><input type="hidden" name="action" value="drop" />
-          <select class="field" name="entry">{br.players.filter((p) => !br.dropped.includes(p)).map((p) => <option value={p}>{names[p]}</option>)}</select><button class="btn">Drop player</button></form>
-      )}
-      {br && (
-        <details style="margin-top:.8rem"><summary style="cursor:pointer" class="soft">Delete the bracket…</summary>
-          <form method="post" class="row" style="margin-top:.5rem"><input type="hidden" name="action" value="reset" /><input class="field" name="confirm" placeholder="Type RESET" style="width:9rem" /><button class="btn danger">Delete bracket and all results</button></form>
-        </details>
-      )}
     </section>
 
     <form method="post" class="panel form">
-      <h2>Details</h2>
+      <h2>Event info</h2>
       <input type="hidden" name="action" value="details" /><input type="hidden" name="tz" />
       <label>Name <input class="field" name="name" value={ev.name} maxlength="80" /></label>
+      <label>Rules link <small>PDF, Google Doc or Discord post; shown as a button on the event page</small><input class="field" name="rules_url" value={ev.rules_url} type="url" placeholder="https://…" /></label>
       <div class="two">
         <label>Starts <small>your local time</small><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></label>
-        <label>Registration closes <small>teams lock at this time</small><input class="field" type="datetime-local" name="closes" data-iso={ev.reg_closes_at ?? ''} /></label>
+        <label>Sign-ups close <small>teams lock then</small><input class="field" type="datetime-local" name="closes" data-iso={ev.reg_closes_at ?? ''} /></label>
       </div>
-      <label>Rules document link <small>PDF / doc, optional</small><input class="field" name="rules_url" value={ev.rules_url} type="url" placeholder="https://…" /></label>
-      <label>About <small>shown on the event page</small><textarea class="field" name="description" rows="5" style="font-family:inherit !important">{ev.description}</textarea></label>
-      <label>Rewards <textarea class="field" name="rewards" rows="3" style="font-family:inherit !important" placeholder="1st: 150m CobbleDollars + 5 Gold Caps">{ev.rewards}</textarea></label>
-      <label>Note for players only <small>signed-up players and hosts see this on the bracket and match pages (room name, password…)</small><textarea class="field" name="private_note" rows="2" style="font-family:inherit !important">{ev.private_note}</textarea></label>
-      <div><button class="btn primary">Save details</button></div>
+      <label>About <small>optional</small><textarea class="field" name="description" rows="3" style="font-family:inherit !important">{ev.description}</textarea></label>
+      <label>Prizes <small>optional</small><textarea class="field" name="rewards" rows="2" style="font-family:inherit !important" placeholder="1st: 150m CobbleDollars">{ev.rewards}</textarea></label>
+      <label>Note for players <small>optional; only entrants see it (room password…)</small><textarea class="field" name="private_note" rows="2" style="font-family:inherit !important">{ev.private_note}</textarea></label>
+      <div><button class="btn primary">Save</button></div>
     </form>
 
     <form method="post" class="panel form">
-      <h2>Rules</h2>
-      {ev.status === 'live' && <p class="notice bad">The bracket is running: bracket settings only apply if you delete and restart it.</p>}
+      <h2>Format</h2>
+      {ev.status === 'live' && <p class="notice bad">The bracket is running: bracket changes only apply if you restart it.</p>}
       <input type="hidden" name="action" value="rules" />
-      <label>Format label <input class="field" name="format" value={r.format} /></label>
-      <fieldset><legend>Bracket</legend>
-        <div class="three">
-          <label>Type <select class="field" name="btype">{[['single', 'Single elimination'], ['double', 'Double elimination'], ['swiss', 'Swiss (+ top cut)'], ['roundrobin', 'Round robin']].map(([v, l]) => <option value={v} selected={r.bracket.type === v}>{l}</option>)}</select></label>
-          <label>Best of <select class="field" name="bestOf">{[1, 3, 5].map((n) => <option selected={r.bracket.bestOf === n}>{n}</option>)}</select></label>
-          <label>Seeding <select class="field" name="seeding"><option value="random" selected={r.bracket.seeding === 'random'}>Shuffle at start</option><option value="signup" selected={r.bracket.seeding === 'signup'}>Sign-up order</option></select></label>
-          <label>Swiss rounds <small>0 = automatic</small><input class="field" type="number" min="0" max="15" name="swissRounds" value={r.bracket.swissRounds} /></label>
-          <label>Top cut after Swiss <select class="field" name="topCut">{[0, 2, 4, 8, 16, 32].map((n) => <option value={n} selected={r.bracket.topCut === n}>{n ? `Top ${n}` : 'No cut'}</option>)}</select></label>
-        </div>
-        <label class="check"><input type="checkbox" name="thirdPlace" checked={r.bracket.thirdPlace} /> Single elimination: play a 3rd-place match</label>
-        <label class="check"><input type="checkbox" name="gfReset" checked={r.bracket.grandFinalReset} /> Double elimination: bracket reset if the losers-side player wins the grand final</label>
-      </fieldset>
-      <fieldset><legend>Draw</legend>
-        <div class="three">
-          <label>What's drawn <select class="field" name="dkind" id="dkind">{[['none', 'No draw'], ['letters', 'Letters'], ['types', 'Types']].map(([v, l]) => <option value={v} selected={r.draw.kind === v}>{l}</option>)}</select></label>
-          <label>Draw how many <input class="field" type="number" min="1" max="6" name="dcount" value={r.draw.count} /></label>
-          <label>Keep how many <input class="field" type="number" min="1" max="6" name="dkeep" value={r.draw.keep} /></label>
-        </div>
-        <label data-for="letters">Letters on the wheel <small>{LETTERS.filter((l) => !r.draw.pool.includes(l)).length ? `left out now: ${LETTERS.filter((l) => !r.draw.pool.includes(l)).join(', ')}` : 'all 26'}</small><input class="field" name="dpool" value={r.draw.kind === 'types' ? LETTERS.join(' ') : r.draw.pool.join(' ')} /></label>
-        <div data-for="types"><span style="font-size:.88rem;font-weight:600">Types on the wheel</span>
-          <div style="display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin-top:.3rem">{TYPES.map((t) => <label class="check"><input type="checkbox" name="dtypes" value={t} checked={r.draw.kind !== 'types' || r.draw.pool.includes(t)} /> {t}</label>)}</div></div>
-        <label>Redraw sets <small>one per line, e.g. "U Q": drawing all of them together lets the player redraw one</small><textarea class="field" name="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
-        <label class="check"><input type="checkbox" name="dunique" checked={r.draw.unique} /> Unique: once a player keeps a letter/type, nobody else can get it</label>
-        <label class="check" data-for="letters"><input type="checkbox" name="diron" checked={r.draw.ironSurname} /> Iron Paradoxes use their second word (Iron Hands = H)</label>
-        {entries.some((e) => e.draw) && <p class="soft" style="font-size:.85rem;margin:0">Players have already drawn. Changing the pool doesn't change their draws; reset a draw in the players list if needed.</p>}
-      </fieldset>
-      <fieldset><legend>Teams</legend>
-        <div class="three">
-          <label>Pokémon per team <input class="field" type="number" min="1" max="12" name="tsize" value={r.team.size} /></label>
-          <label>Restricted slots <small>Legendary/Mythical/UB/Paradox; -1 = no limit</small><input class="field" type="number" min="-1" max="6" name="trestricted" value={r.team.restrictedMax} /></label>
-          <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
-        </div>
-        <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> Species Clause (no duplicate Pokédex numbers)</label>
-        <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> Item Clause</label>
-        <label class="check"><input type="checkbox" name="tfull" checked={r.team.fullSets} /> Full sets required (moves, ability, item), not only names</label>
-        <label>Banned Pokémon <small>one per line or comma separated. "Kyogre" bans every form; "=Landorus" bans only that exact form</small><textarea class="field" name="tbans" rows="5">{r.team.bans.join(', ')}</textarea></label>
-        <div class="two">
-          <label>Banned moves <textarea class="field" name="tbanmoves" rows="3">{r.team.banMoves.join(', ')}</textarea></label>
-          <label>Banned abilities <textarea class="field" name="tbanabilities" rows="3">{r.team.banAbilities.join(', ')}</textarea></label>
-        </div>
+      <div class="three">
+        <label>Bracket <select class="field" name="btype">{[['single', 'Single elimination'], ['double', 'Double elimination'], ['swiss', 'Swiss'], ['roundrobin', 'Round robin']].map(([v, l]) => <option value={v} selected={r.bracket.type === v}>{l}</option>)}</select></label>
+        <label>Matches <select class="field" name="bestOf">{[1, 3, 5].map((n) => <option value={n} selected={r.bracket.bestOf === n}>Best of {n}</option>)}</select></label>
         <label>Team sheets <select class="field" name="sheets">
-          <option value="closed" selected={r.sheets === 'closed'}>Closed: opponents see the six Pokémon (bring 6, pick 4)</option>
-          <option value="open" selected={r.sheets === 'open'}>Open: opponents see full sets</option>
-          <option value="hidden" selected={r.sheets === 'hidden'}>Hidden: only hosts see teams</option>
-        </select><small>Sheets show once registration closes.</small></label>
-      </fieldset>
-      <div><button class="btn primary">Save rules</button></div>
+          <option value="closed" selected={r.sheets === 'closed'}>Closed (Pokémon only)</option>
+          <option value="open" selected={r.sheets === 'open'}>Open (full sets)</option>
+          <option value="hidden" selected={r.sheets === 'hidden'}>Hidden</option>
+        </select></label>
+      </div>
+      <div class="three">
+        <label>Draw <select class="field" name="dkind" id="dkind">{[['none', 'No draw'], ['letters', 'Letters'], ['types', 'Types']].map(([v, l]) => <option value={v} selected={r.draw.kind === v}>{l}</option>)}</select></label>
+        <label data-draw>Draw how many <input class="field" type="number" min="1" max="6" name="dcount" value={r.draw.count} /></label>
+        <label data-draw>Keep how many <input class="field" type="number" min="1" max="6" name="dkeep" value={r.draw.keep} /></label>
+      </div>
+      <div class="banpick" id="banpick">
+        <span class="lbl">Banned Pokémon <small>type a name and press Enter; click "all forms" to switch to just that form</small></span>
+        <div class="chips" id="banchips"></div>
+        <div class="row">
+          <input class="field" id="banin" list="monlist" placeholder="Add a Pokémon…" style="width:16rem" autocomplete="off" />
+          <button type="button" class="btn sm2" id="banadd">Add</button>
+          <span class="soft" style="font-size:.85rem">Add all:</span>
+          {[['L', 'Legendaries'], ['M', 'Mythicals'], ['P', 'Paradoxes'], ['U', 'Ultra Beasts']].map(([g, l]) => <button type="button" class="btn sm2" data-group={g}>{l}</button>)}
+          <button type="button" class="btn sm2" id="banclear">Clear</button>
+        </div>
+        <datalist id="monlist"></datalist>
+        <textarea name="tbans" id="tbans" hidden>{r.team.bans.join('\n')}</textarea>
+        <script type="application/json" id="mondata" set:html={monList} />
+      </div>
+
+      <details class="more">
+        <summary>More options</summary>
+        <div class="form" style="margin-top:.8rem">
+          <label>Format name <small>shown on the event page</small><input class="field" name="format" value={r.format} /></label>
+          <fieldset><legend>Bracket</legend>
+            <div class="three">
+              <label>Seeding <select class="field" name="seeding"><option value="random" selected={r.bracket.seeding === 'random'}>Random</option><option value="signup" selected={r.bracket.seeding === 'signup'}>Sign-up order</option></select></label>
+              <label>Swiss rounds <small>0 = automatic</small><input class="field" type="number" min="0" max="15" name="swissRounds" value={r.bracket.swissRounds} /></label>
+              <label>Swiss top cut <select class="field" name="topCut">{[0, 2, 4, 8, 16, 32].map((n) => <option value={n} selected={r.bracket.topCut === n}>{n ? `Top ${n}` : 'None'}</option>)}</select></label>
+            </div>
+            <label class="check"><input type="checkbox" name="thirdPlace" checked={r.bracket.thirdPlace} /> 3rd-place match (single elimination)</label>
+            <label class="check"><input type="checkbox" name="gfReset" checked={r.bracket.grandFinalReset} /> Grand final reset (double elimination)</label>
+          </fieldset>
+          <fieldset data-draw><legend>Draw</legend>
+            <label data-for="letters">Letters in the draw <input class="field" name="dpool" value={r.draw.kind === 'types' ? LETTERS.join(' ') : r.draw.pool.join(' ')} /></label>
+            <div data-for="types"><span style="font-size:.88rem;font-weight:600">Types in the draw</span>
+              <div style="display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin-top:.3rem">{TYPES.map((t) => <label class="check"><input type="checkbox" name="dtypes" value={t} checked={r.draw.kind !== 'types' || r.draw.pool.includes(t)} /> {t}</label>)}</div></div>
+            <label class="check"><input type="checkbox" name="dunique" checked={r.draw.unique} /> Each pick goes to one player only</label>
+            <label>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
+            <label class="check" data-for="letters"><input type="checkbox" name="diron" checked={r.draw.ironSurname} /> Names with a prefix count by their second word</label>
+            {entries.some((e) => e.draw) && <p class="soft" style="font-size:.85rem;margin:0">Players who already drew keep their draw; reset it in the players list if needed.</p>}
+          </fieldset>
+          <fieldset><legend>Teams</legend>
+            <div class="three">
+              <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" value={r.team.size} /></label>
+              <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
+              <label>Legendaries allowed <small>-1 = any number</small><input class="field" type="number" min="-1" max="6" name="trestricted" value={r.team.restrictedMax} /></label>
+            </div>
+            <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No duplicate Pokémon</label>
+            <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> No duplicate items</label>
+            <label class="check"><input type="checkbox" name="tfull" checked={r.team.fullSets} /> Require full sets (not just names)</label>
+            <div class="two">
+              <label>Banned moves <textarea class="field" name="tbanmoves" rows="2">{r.team.banMoves.join(', ')}</textarea></label>
+              <label>Banned abilities <textarea class="field" name="tbanabilities" rows="2">{r.team.banAbilities.join(', ')}</textarea></label>
+            </div>
+          </fieldset>
+        </div>
+      </details>
+      <div><button class="btn primary">Save format</button></div>
     </form>
 
     <section class="panel">
@@ -250,10 +271,11 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
             <tr>
               <td><span class="who">{e.avatar ? <img class="av" src={e.avatar} alt="" /> : <span class="av" />}{e.ign}</span></td>
               {r.draw.kind !== 'none' && <td>{e.draw ? `${e.draw.drawn.join(' ')}${e.draw.kept.length && e.draw.kept.length < e.draw.drawn.length ? ` → ${e.draw.kept.join(' ')}` : ''}${e.draw.redrawn ? ` (redrew ${e.draw.redrawn.from})` : ''}${e.draw.stage !== 'done' ? ' (choosing)' : ''}` : <span class="soft">–</span>}</td>}
-              <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span style="color:#b3261e" title={e.errors.join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span style="color:#2e8b57">Legal</span>}</td>
+              <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span style="color:#b3261e" title={e.errors.join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span style="color:#2e8b57">Approved</span>}</td>
               <td><div class="row">
                 {e.submitted_at && <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Team</a>}
                 {e.draw && r.draw.kind !== 'none' && <form method="post" onsubmit="return confirm('Let this player draw again?')"><input type="hidden" name="action" value="resetDraw" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Reset draw</button></form>}
+                {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && !br.dropped.includes(e.id) && br.players.includes(e.id) && <form method="post" onsubmit="return confirm('Drop this player from the next rounds?')"><input type="hidden" name="action" value="drop" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Drop</button></form>}
                 {ev.status !== 'live' && <form method="post" onsubmit="return confirm('Remove this player and their team?')"><input type="hidden" name="action" value="remove" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2 danger">Remove</button></form>}
               </div></td>
             </tr>
@@ -262,28 +284,74 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       )}
     </section>
 
-    <section class="panel">
-      <h2>Co-hosts</h2>
-      <p class="soft" style="margin-top:0;font-size:.9rem">Co-hosts can do everything on this page for this event. Admins can run every event.</p>
+    <details class="panel more">
+      <summary>Co-hosts, history and delete</summary>
+      <h3 style="margin-top:1rem">Co-hosts</h3>
+      <p class="soft" style="margin-top:0;font-size:.9rem">Co-hosts can run this event. Admins can run every event.</p>
       {coHosts.length > 0 && <ul>{coHosts.map((h) => <li class="row">{h.ign || h.name}<form method="post"><input type="hidden" name="action" value="removeHost" /><input type="hidden" name="uid" value={h.id} /><button class="btn sm2">Remove</button></form></li>)}</ul>}
       <form method="post" class="row"><input type="hidden" name="action" value="addHost" /><input class="field" name="who" placeholder="Their name or in-game name" style="width:17rem" required /><button class="btn">Add co-host</button></form>
-    </section>
-
-    <section class="panel">
-      <h2>Log</h2>
+      <h3 style="margin-top:1.4rem">History</h3>
       {logRows.length ? <ul class="loglist">{logRows.map((l) => <li>{fmtDateTime(l.at.replace(' ', 'T') + 'Z')} · <b>{l.ign || l.name || '?'}</b> {l.action}{l.detail && `: ${l.detail.replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/g, (x: string) => names[x] ?? x)}`}</li>)}</ul> : <p class="empty">Nothing yet.</p>}
-    </section>
-
-    {(isAdmin(user) || ev.created_by === user!.id) && (
-      <details class="panel"><summary style="cursor:pointer;font-weight:600">Delete this event…</summary>
-        <form method="post" class="row" style="margin-top:.6rem"><input type="hidden" name="action" value="delete" /><input class="field" name="confirm" placeholder={`Type ${ev.slug}`} style="width:14rem" /><button class="btn danger">Delete event, players, teams and bracket</button></form>
-      </details>
-    )}
+      {br && <>
+        <h3 style="margin-top:1.4rem">Restart the bracket</h3>
+        <form method="post" class="row"><input type="hidden" name="action" value="reset" /><input class="field" name="confirm" placeholder="Type RESET" style="width:9rem" /><button class="btn danger">Delete bracket and all results</button></form>
+      </>}
+      {(isAdmin(user) || ev.created_by === user!.id) && <>
+        <h3 style="margin-top:1.4rem">Delete event</h3>
+        <form method="post" class="row"><input type="hidden" name="action" value="delete" /><input class="field" name="confirm" placeholder={`Type ${ev.slug}`} style="width:14rem" /><button class="btn danger">Delete event, players, teams and bracket</button></form>
+      </>}
+    </details>
   </div>
 </Base>
 <script>
   // Show the letters or the types box depending on what's drawn
   const kind = document.getElementById('dkind') as HTMLSelectElement | null;
-  const sync = () => document.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => (el.hidden = kind!.value !== el.dataset.for));
+  const sync = () => {
+    document.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => (el.hidden = kind!.value !== el.dataset.for));
+    document.querySelectorAll<HTMLElement>('[data-draw]').forEach((el) => (el.hidden = kind!.value === 'none'));
+  };
   kind?.addEventListener('change', sync); if (kind) sync();
+
+  // Ban picker: chips with box icons. "Kyogre" = every form, "=Landorus" = only that exact form.
+  const data: [string, string, string, string, string][] = JSON.parse(document.getElementById('mondata')?.textContent || '[]');
+  const ta = document.getElementById('tbans') as HTMLTextAreaElement | null;
+  if (ta) {
+    const id = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const byId = new Map(data.map((m) => [id(m[0]), m]));
+    const forms = new Map<string, number>(); data.forEach((m) => forms.set(m[1], (forms.get(m[1]) ?? 0) + 1));
+    const dl = document.getElementById('monlist')!;
+    dl.innerHTML = data.map((m) => `<option value="${m[0]}">`).join('');
+    let bans = ta.value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+    const chips = document.getElementById('banchips')!;
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const draw = () => {
+      ta.value = bans.join('\n');
+      chips.innerHTML = bans.length ? bans.map((b, i) => {
+        const exact = b.startsWith('='); const m = byId.get(id(exact ? b.slice(1) : b));
+        const name = m ? m[0] : b.replace(/^=/, '');
+        const many = m && (forms.get(m[1]) ?? 1) > 1 && m[0] === m[1];
+        const scope = many ? `<button type="button" class="scope" data-i="${i}" title="Switch between every form and only this form">${exact ? 'this form only' : 'all forms'}</button>` : '';
+        return `<span class="chip2">${m ? `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">` : ''}${esc(name)}${scope}<button type="button" class="x" data-x="${i}" aria-label="Remove ${esc(name)}">×</button></span>`;
+      }).join('') : '<span class="soft">Nothing banned.</span>';
+    };
+    const add = (name: string) => {
+      const m = byId.get(id(name)); if (!m) return false;
+      if (!bans.some((b) => id(b.replace(/^=/, '')) === id(m[0]))) bans.push(m[0]);
+      return true;
+    };
+    const inp = document.getElementById('banin') as HTMLInputElement;
+    const addTyped = () => { if (add(inp.value)) { inp.value = ''; draw(); } else inp.setCustomValidity('Pick a Pokémon from the list'), inp.reportValidity(), inp.setCustomValidity(''); };
+    document.getElementById('banadd')!.addEventListener('click', addTyped);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
+    document.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((btn) => btn.addEventListener('click', () => {
+      data.filter((m) => m[3] === btn.dataset.group && m[0] === m[1]).forEach((m) => add(m[0])); draw();
+    }));
+    document.getElementById('banclear')!.addEventListener('click', () => { if (confirm('Remove every banned Pokémon?')) { bans = []; draw(); } });
+    chips.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.dataset.x) { bans.splice(+t.dataset.x, 1); draw(); }
+      else if (t.dataset.i) { const i = +t.dataset.i; bans[i] = bans[i].startsWith('=') ? bans[i].slice(1) : '=' + bans[i]; draw(); }
+    });
+    draw();
+  }
 </script>

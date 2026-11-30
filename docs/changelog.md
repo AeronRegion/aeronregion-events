@@ -12,3 +12,5 @@
 - 30 NOV 2026: Sheet rooms rebuilt to work like teamsheets.app: password rooms (and a room per event), lobby with Challenge, 10 s countdown, timed reveal (pick four), Ready, End battle, chat, admins (code, kick, ban, mute, view team).
 - 30 NOV 2026: Fonts match ARdex: headings Rubik 700 (was Segoe UI 800), buttons/nav/labels Segoe UI semibold instead of heavy bold.
 - 30 NOV 2026: Shorter, general site description (home, meta, footer).
+- 30 NOV 2026: Simpler Manage page: "Next step" box with one main button, Event info (with Rules link), Format with the common settings and the rest under "More options", co-hosts/history/delete folded away. New event asks for a rules link; event links are made from the name automatically. Presets renamed general (Standard / Letter draw / Type draw).
+- 30 NOV 2026: Ban list is a Pokémon picker (ARdex names and box icons, "all forms" / "this form only" toggle, add all Legendaries/Mythicals/Paradoxes/Ultra Beasts). Legal teams show as "Approved" right away (no host step).

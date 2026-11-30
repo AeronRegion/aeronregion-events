@@ -13,13 +13,15 @@ if (f0) {
   const preset = PRESETS[str(f0, 'preset')] ?? PRESETS.vgc;
   const tz = num(f0, 'tz');
   if (!name || !slug) error = 'Give the event a name.';
-  else if (await db().prepare('SELECT 1 FROM events WHERE slug = ?').bind(slug).first()) error = `The link /e/${slug} is taken; pick another.`;
   else {
+    // Same name as an older event: add -2, -3 … to the link
+    let n = 1; let free = slug;
+    while (await db().prepare('SELECT 1 FROM events WHERE slug = ?').bind(free).first()) free = `${slug.slice(0, 44)}-${++n}`;
     const id = uid();
-    await db().prepare('INSERT INTO events (id, slug, name, rules_json, starts_at, reg_closes_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, slug, name, JSON.stringify(preset.rules()), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
+    await db().prepare('INSERT INTO events (id, slug, name, rules_json, rules_url, starts_at, reg_closes_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, free, name, JSON.stringify(preset.rules()), str(f0, 'rules_url'), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
     await log(id, user!.id, 'create', name);
-    return Astro.redirect(msg(new URL(`/e/${slug}/manage`, Astro.url), 'Event created as a draft. Check the rules, then open registration.'));
+    return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), 'Event created as a draft. Open registration when it looks right.'));
   }
 }
 ---
@@ -29,8 +31,8 @@ if (f0) {
   <form method="post" class="panel form" style="max-width:36rem">
     <input type="hidden" name="tz" />
     <label>Name <input class="field" name="name" required maxlength="80" value={f0 ? str(f0, 'name') : ''} placeholder="Alphabet Draw Tournament" /></label>
-    <label>Link <small>events.aeronregion.net/e/…  (letters, numbers and dashes; blank = from the name)</small><input class="field" name="slug" maxlength="48" value={f0 ? str(f0, 'slug') : ''} placeholder="alphabet-draw" /></label>
-    <label>Start from <select class="field" name="preset">{Object.entries(PRESETS).map(([k, p]) => <option value={k}>{p.label}</option>)}</select><small>Every rule can be changed on the next page.</small></label>
+    <label>Format <select class="field" name="preset">{['vgc', 'alphabet', 'monotype'].map((k) => <option value={k}>{PRESETS[k].label}</option>)}</select><small>A starting point. Every setting can be changed after.</small></label>
+    <label>Rules link <small>optional: PDF, Google Doc or Discord post</small><input class="field" name="rules_url" type="url" value={f0 ? str(f0, 'rules_url') : ''} placeholder="https://…" /></label>
     <div class="two">
       <label>Starts <small>your local time</small><input class="field" type="datetime-local" name="starts" /></label>
       <label>Registration closes <small>teams lock then</small><input class="field" type="datetime-local" name="closes" /></label>

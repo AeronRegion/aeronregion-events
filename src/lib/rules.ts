@@ -53,7 +53,7 @@ export const defaultRules = (): Rules => ({
 /** Presets for the formats Aeron Region runs. Hosts start from one and change anything. */
 export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
   alphabet: {
-    label: 'Alphabet Draw (2 letters)',
+    label: 'Letter draw: draw 2 letters (Alphabet Draw)',
     rules: () => {
       const r = defaultRules();
       r.draw = { kind: 'letters', count: 2, keep: 2, pool: LETTERS.filter((l) => l !== 'X' && l !== 'Y'), unique: false, redraw: [['U', 'Q']], ironSurname: true };
@@ -66,7 +66,7 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
     },
   },
   monotype: {
-    label: 'Draft Monotype (draw 2 types, keep 1)',
+    label: 'Type draw: draw 2 types, keep 1 (Draft Monotype)',
     rules: () => {
       const r = defaultRules();
       r.draw = { kind: 'types', count: 2, keep: 1, pool: ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'], unique: true, redraw: [], ironSurname: true };
@@ -74,7 +74,7 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
       return r;
     },
   },
-  vgc: { label: 'VGC (no draw)', rules: defaultRules },
+  vgc: { label: 'Standard: no draw', rules: defaultRules },
 };
 
 /** Fill in anything missing (older events, partial forms). */

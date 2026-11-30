@@ -7,3 +7,4 @@
 - **teamsheets.app folded in** as /sheets/ (exchange room: neither side sees the other's team until both are posted) per Grant, 30 NOV 2026.
 - **Main site look, not ARdex** (Grant, 30 NOV 2026): events is part of the community site, so it shares aeronregion.net's styles; ARdex keeps its own data-tool look.
 - **Challonge-style bracket** because the community already reads Challonge brackets (ARsmp); measured from their SVG (see aeron-server-notes/design-references.md).
+- Manage page (Grant, 30 NOV 2026: "way too much, simpler, more general"): common settings visible, niche ones (seeding, Swiss rounds, letter pool, redraw combos, prefix names, clauses, banned moves/abilities) under "More options". Teams are approved automatically when they pass the rule check; no manual approval.
