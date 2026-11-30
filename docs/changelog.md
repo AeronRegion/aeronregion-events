@@ -4,3 +4,4 @@
 - 30 NOV 2026: Privacy and Terms pages (needed for Google sign-in), linked in the footer.
 - 30 NOV 2026: Header links to both ARdex and aeronregion.net.
 - 30 NOV 2026: Team sheets redrawn in the VGC broadcast style (pink cards, yellow name bar with type + Tera badges, ability/item pills, move tabs with type badges, artwork). Sheets stack, three cards per row.
+- 30 NOV 2026: Header: "Aeron Region" button says "Main website" underneath.

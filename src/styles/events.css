@@ -305,3 +305,8 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
 
 .outl .ar-s { display: none; }
 @media (max-width: 480px) { .outl .ar-s { display: inline; } }
+.outl.two { padding-top: .12rem; padding-bottom: .12rem; line-height: 1.1; }
+.outl.two .lbl { display: grid; text-align: center; }
+.outl.two .l1 { white-space: nowrap; }
+.outl.two small { font-weight: 500; font-size: .68rem; color: var(--on-brick-soft); }
+@media (max-width: 480px) { .outl.two { padding-top: .3rem; padding-bottom: .3rem; } .outl.two .lbl { display: none; } }
