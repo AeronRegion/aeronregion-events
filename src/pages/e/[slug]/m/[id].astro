@@ -71,6 +71,7 @@ const disagree = repA && repB && (repA.sa !== repB.sa || repA.sb !== repB.sb);
   <h2 style="margin-bottom:.3rem">{A.ign} <span class="soft" style="font-weight:400">vs</span> {B.ign}</h2>
   <p class="soft" style="margin-top:0">Match {id} · best of {ev.rules.bracket.bestOf}{m.win ? ` · ${m.win === 'a' ? A.ign : B.ign} won ${Math.max(m.sa!, m.sb!)}–${Math.min(m.sa!, m.sb!)}` : ''}</p>
   {ev.private_note && (side || host) && <p class="notice"><b>For players:</b> <span class="desc">{ev.private_note}</span></p>}
+  {(side || host) && ev.status === 'live' && ev.rules.sheets !== 'hidden' && <p class="row" style="margin-bottom:1rem"><a class="btn primary" href={`${base}/room`}>Open the sheet room</a><span class="soft" style="font-size:.9rem">Challenge your opponent there: after a 10-second countdown you both see the sheets and pick four.</span></p>}
 
   {!m.win && ev.status === 'live' && (side || host) && (
     <div class="panel" style="margin-bottom:1rem">

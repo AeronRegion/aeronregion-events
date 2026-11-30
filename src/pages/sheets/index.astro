@@ -1,53 +1,88 @@
 ---
-// Team sheets (what teamsheets.app did): an exchange room for two players, or a quick printable sheet.
+// Team sheet rooms (what teamsheets.app does): one lobby per tournament with a password. Players join with their
+// six, challenge each other, and both sheets are revealed for a few minutes to pick four. Plus a quick sheet maker.
 import Base from '../../layouts/Base.astro';
 import Sheet from '../../components/Sheet.astro';
-import { db, shortId } from '../../lib/server';
 import { parseTeam } from '../../lib/team';
 import { findMon } from '../../lib/dex';
-import { str } from '../../lib/page';
+import { str, num } from '../../lib/page';
 import { resolveTeamText } from '../../lib/pokepaste';
-let preview: ReturnType<typeof parseTeam> | null = null, previewName = '', previewNames = false, unknown: string[] = [], pasteError = '';
+import { createRoom, grantAccess, rememberCreator, recentRooms } from '../../lib/rooms';
+import { fmtDate } from '../../lib/fmt';
+
+const secure = Astro.url.protocol === 'https:';
+let preview: ReturnType<typeof parseTeam> | null = null, previewName = '', previewNames = false, unknown: string[] = [], pasteError = '', createError = '';
+let f0: FormData | null = null;
 if (Astro.request.method === 'POST') {
-  const f = await Astro.request.formData();
+  const f = (f0 = await Astro.request.formData());
   if (str(f, 'action') === 'room') {
-    const code = shortId(6);
-    await db().prepare('INSERT INTO exchanges (code, title, mode) VALUES (?, ?, ?)').bind(code, str(f, 'title').slice(0, 80), str(f, 'mode') === 'open' ? 'open' : 'closed').run();
-    return Astro.redirect(`/sheets/${code}`);
+    const name = str(f, 'title'), password = str(f, 'password');
+    if (!name) createError = 'Name the room.';
+    else if (password.length < 8) createError = 'Use a password of at least 8 characters; players need it to get in.';
+    else {
+      const { room, adminCode } = await createRoom({ name, password, mode: str(f, 'mode') === 'open' ? 'open' : 'closed', revealMinutes: num(f, 'reveal', 3), user: Astro.locals.user });
+      grantAccess(room, Astro.cookies, secure);
+      rememberCreator(room, adminCode, Astro.cookies, secure);
+      return Astro.redirect(`/sheets/${room.slug}?new=1`);
+    }
+  } else {
+    let raw = str(f, 'team').slice(0, 8000);
+    try { raw = (await resolveTeamText(raw)).text; } catch (e: any) { pasteError = e.message; raw = ''; }
+    preview = parseTeam(raw).map((s) => ({ ...s, species: findMon(s.species)?.n ?? s.species }));
+    unknown = preview.filter((s) => !findMon(s.species)).map((s) => s.species);
+    previewName = str(f, 'name'); previewNames = str(f, 'mode') === 'closed';
   }
-  let raw = str(f, 'team').slice(0, 8000);
-  try { raw = (await resolveTeamText(raw)).text; } catch (e: any) { pasteError = e.message; raw = ''; }
-  preview = parseTeam(raw).map((s) => ({ ...s, species: findMon(s.species)?.n ?? s.species }));
-  unknown = preview.filter((s) => !findMon(s.species)).map((s) => s.species);
-  previewName = str(f, 'name'); previewNames = str(f, 'mode') === 'closed';
 }
+const rooms = await recentRooms();
 ---
 <Base title="Team sheets">
-  <h1>Team sheets</h1>
-  <div class="grid2">
-    <form method="post" class="panel form">
-      <h2>Swap sheets with an opponent</h2>
-      <p class="soft" style="margin:0;font-size:.9rem">Make a room and send the link to your opponent. Each of you posts your team; neither sees the other's until both are in. No account needed.</p>
+  <section>
+    <p class="kicker">Team sheets</p>
+    <h1>Sheet rooms</h1>
+    <p style="max-width:62ch">One room per tournament. Everyone joins with their six, challenges their opponent from the lobby, and after a 10-second countdown both sheets are shown for a few minutes so you can pick your four. Event pages have their own room built in.</p>
+  </section>
+  <div class="grid2" style="margin-top:1.5rem">
+    <section>
+      <h2>Rooms</h2>
+      {rooms.length ? (
+        <ul class="evlist">{rooms.map((r) => (
+          <li><a class="evc" href={`/sheets/${r.slug}`}>
+            <time><span class="d">{fmtDate(r.created_at.replace(' ', 'T') + 'Z').slice(0, 6)}</span><span class="y">{r.created_at.slice(0, 4)}</span></time>
+            <span><span class="nm">{r.name}</span><span class="meta">{r.mode === 'open' ? 'Open sheets' : 'Closed sheets'} · password needed</span></span>
+            <span class="side">{r.players} in lobby</span><span class="chev" aria-hidden="true">›</span>
+          </a></li>
+        ))}</ul>
+      ) : <p class="empty">No rooms in the last two weeks.</p>}
+    </section>
+    <form method="post" class="panel band form" style="background:var(--brick)">
+      <h2>Create a room</h2>
+      {createError && <p class="notice bad" style="color:var(--ink)">{createError}</p>}
       <input type="hidden" name="action" value="room" />
-      <label>Match name <small>optional: shown at the top of the room so both players know they're in the right one</small><input class="field" name="title" maxlength="80" placeholder="e.g. Alphabet Draw, Round 2: Sparklotix vs Noibby" /></label>
-      <label>Sheet type <select class="field" name="mode"><option value="closed">Closed: Pokémon only (bring 6, pick 4)</option><option value="open">Open: full sets</option></select></label>
-      <div><button class="btn primary">Make room</button></div>
-    </form>
-    <form method="post" class="panel form">
-      <h2>Make a sheet</h2>
-      <input type="hidden" name="action" value="preview" />
-      <label>Name <input class="field" name="name" value={previewName} maxlength="40" /></label>
-      <label>Team <small>Showdown text, a PokéPaste link, or just names</small><textarea class="field" name="team" rows="8" required></textarea></label>
-      <label>Show <select class="field" name="mode"><option value="open">Full sets</option><option value="closed" selected={previewNames}>Pokémon only</option></select></label>
-      <div><button class="btn">Show sheet</button></div>
+      <label>Room name <small style="color:var(--on-brick-soft)">players pick it from the list, e.g. "Alphabet Draw Tournament"</small><input class="field" name="title" maxlength="60" required value={f0 ? str(f0, 'title') : ''} /></label>
+      <label>Password <small style="color:var(--on-brick-soft)">8+ characters; post it with the room name before the event</small><input class="field" name="password" minlength="8" required /></label>
+      <label>Sheets <select class="field" name="mode"><option value="closed">Closed: only the six Pokémon are shown</option><option value="open">Open: full sets shown (everyone must fill them in)</option></select></label>
+      <label>Time to pick your four <select class="field" name="reveal">{[2, 3, 4, 5].map((m) => <option value={m} selected={m === 3}>{m} minutes</option>)}</select></label>
+      <div><button class="btn primary">Create room</button></div>
+      <p class="soft" style="margin:0;font-size:.85rem">You'll be the room's admin and get an admin code to give your mods.</p>
     </form>
   </div>
-  {preview && (
-    <div style="margin-top:1.2rem" class="stack">
-      {pasteError && <p class="notice bad">{pasteError}</p>}
-      {unknown.length > 0 && <p class="notice bad">Not recognized: {unknown.join(', ')}</p>}
-      <Sheet sets={preview} title={previewName || 'Team sheet'} names={previewNames} />
-      <p class="soft" style="font-size:.85rem">Use your browser's Print (Ctrl+P) to save it as a PDF.</p>
-    </div>
-  )}
+
+  <section style="margin-top:3rem">
+    <h2>Make a sheet</h2>
+    <p class="soft" style="margin-top:0">See any team as a sheet without a room (print it with Ctrl+P).</p>
+    <form method="post" class="form" style="max-width:40rem">
+      <input type="hidden" name="action" value="preview" />
+      <div class="two"><label>Trainer name <input class="field" name="name" value={previewName} maxlength="40" placeholder="e.g. Sparklotix" /></label>
+        <label>Show <select class="field" name="mode"><option value="open">Full sets</option><option value="closed" selected={previewNames}>Pokémon only</option></select></label></div>
+      <label>Team <small>Showdown text, a PokéPaste link, or just names</small><textarea class="field" name="team" rows="6" required></textarea></label>
+      <div><button class="btn">Show sheet</button></div>
+    </form>
+    {preview && (
+      <div style="margin-top:1.2rem" class="stack">
+        {pasteError && <p class="notice bad">{pasteError}</p>}
+        {unknown.length > 0 && <p class="notice bad">Not recognized: {unknown.join(', ')}</p>}
+        <Sheet sets={preview} title={previewName || 'Team sheet'} names={previewNames} />
+      </div>
+    )}
+  </section>
 </Base>

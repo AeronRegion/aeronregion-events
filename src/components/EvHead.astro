@@ -9,6 +9,7 @@ const tabs = [
   ['overview', base, 'Overview'],
   ['players', `${base}/players`, 'Players'],
   ...(ev.bracket ? [['bracket', `${base}/bracket`, 'Bracket']] : []),
+  ...(ev.status !== 'draft' && ev.rules.sheets !== 'hidden' ? [['room', `${base}/room`, 'Sheet room']] : []),
   ...(user ? [['entry', `${base}/entry`, 'My entry']] : []),
   ...(runsEvent(user, ev) ? [['manage', `${base}/manage`, 'Manage']] : []),
 ];

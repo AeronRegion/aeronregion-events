@@ -1,0 +1,68 @@
+---
+// A sheet room: password (or event sign-up) -> join with your six -> lobby (players, challenges, reveal, chat, admin).
+import Base from '../../layouts/Base.astro';
+import { getRoom, context, checkPassword, grantAccess, join } from '../../lib/rooms';
+import { resolveTeamText } from '../../lib/pokepaste';
+import { str, msg } from '../../lib/page';
+
+const room = await getRoom(Astro.params.slug!);
+if (!room) return new Response('Room not found', { status: 404 });
+const secure = Astro.url.protocol === 'https:';
+const user = Astro.locals.user;
+let ctx = await context(room, Astro.cookies, user);
+let error = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = str(f, 'action');
+  if (action === 'enter') {
+    if (await checkPassword(room, str(f, 'password'))) { grantAccess(room, Astro.cookies, secure); return Astro.redirect(Astro.url.pathname); }
+    error = `Wrong password for ${room.name}.`;
+  } else if (action === 'join') {
+    let text = str(f, 'team').slice(0, 8000);
+    try { text = room.event_id ? '' : (await resolveTeamText(text)).text; } catch (e: any) { return Astro.redirect(msg(Astro.url, e.message, 'bad')); }
+    const err = await join(ctx, Astro.cookies, secure, str(f, 'name'), text);
+    if (err) return Astro.redirect(msg(Astro.url, err, 'bad'));
+    return Astro.redirect(Astro.url.pathname);
+  }
+}
+const adminCode = Astro.url.searchParams.get('new') ? Astro.cookies.get(`rac_${room.slug}`)?.value : null;
+const backHref = ctx.ev ? `/e/${ctx.ev.slug}` : '/sheets/';
+---
+<Base title={room.name}>
+  <p><a href={backHref}>◂ {ctx.ev ? ctx.ev.name : 'Sheet rooms'}</a></p>
+  <div class="evhead"><p class="kicker">{ctx.ev ? 'Event sheet room' : 'Sheet room'}</p><h1 style="font-size:clamp(1.8rem,4vw,2.6rem)">{room.name}</h1>
+    <span class:list={['pill', room.mode === 'open' ? 'open' : 'closed']}>{room.mode === 'open' ? 'Open sheets: full sets shown' : 'Closed sheets: only Pokémon names shown'}</span></div>
+  {adminCode && <p class="notice ok" style="margin-top:1rem">Room created. You're its admin. <b>Admin code: <code>{adminCode}</code></b>: give it to mods so they can become admins too (it's only shown now). Players need the room name and password.</p>}
+
+  {!ctx.canEnter && (ctx.ev ? (
+    <div class="panel" style="max-width:30rem;margin-top:1.5rem"><p style="margin-top:0">{ctx.why}</p>{!user ? <a class="btn primary" href={`/login?next=${Astro.url.pathname}`}>Sign in</a> : <a class="btn primary" href={`/e/${ctx.ev.slug}/entry`}>My entry</a>}</div>
+  ) : (
+    <form method="post" class="panel form" style="max-width:26rem;margin-top:1.5rem">
+      {error && <p class="notice bad">{error}</p>}
+      <input type="hidden" name="action" value="enter" />
+      <label>Password for {room.name}<input class="field" type="password" name="password" required autofocus /></label>
+      <div><button class="btn primary">Enter room</button></div>
+    </form>
+  ))}
+
+  {ctx.canEnter && !ctx.me && (
+    <form method="post" class="panel form" style="max-width:40rem;margin-top:1.5rem">
+      <h2>Join the lobby</h2>
+      <input type="hidden" name="action" value="join" />
+      {ctx.ev ? (
+        <p style="margin:0">You'll join as <b>{user?.ign ?? user?.name}</b> with the team you submitted for this event.{ctx.host ? ' (Hosts can join without a team to watch and moderate.)' : ''}</p>
+      ) : (
+        <>
+          <label>In-game name {user?.ign ? <small>from your account</small> : <small>the name your opponent will challenge</small>}<input class="field" name="name" maxlength="32" required value={user?.ign ?? ''} readonly={!!user?.ign} /></label>
+          <label>Your six <small>{room.mode === 'open' ? 'Showdown text or a PokéPaste link, with item, ability, nature and all four moves for each' : 'names are enough: one per line, Showdown text or a PokéPaste link'}</small>
+            <textarea class="field" name="team" rows="8" required placeholder={room.mode === 'open' ? 'Paste from Showdown (Teambuilder → Import/Export)' : 'Sneasler\nKingambit\nBasculegion\nCharizard-Mega-Y\nRillaboom\nIncineroar'}></textarea></label>
+          <p class="soft" style="margin:0;font-size:.88rem">Your sheet stays hidden until you and an opponent accept a match.</p>
+        </>
+      )}
+      <div><button class="btn primary">Join lobby</button></div>
+    </form>
+  )}
+
+  {ctx.canEnter && ctx.me && <div id="lobby" data-slug={room.slug} style="margin-top:1.5rem"><p class="empty">Loading the lobby…</p></div>}
+</Base>
+{ctx.canEnter && ctx.me && <script>import '../../scripts/lobby.ts';</script>}

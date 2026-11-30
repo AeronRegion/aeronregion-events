@@ -7,7 +7,7 @@ import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent } from '../../../lib/server';
 import { checkTeam, isBanned } from '../../../lib/team';
 import { resolveTeamText } from '../../../lib/pokepaste';
-import { mons, letterOf, boxIcon, isRestricted } from '../../../lib/dex';
+import { mons, letterOf, boxIcon, artUrl, isRestricted } from '../../../lib/dex';
 import { str, msg } from '../../../lib/page';
 
 const ev = await getEvent(Astro.params.slug!);
@@ -78,7 +78,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
             <details>
               <summary style="cursor:pointer;font-weight:600">{legal.length} Pokémon you can use</summary>
               <div style="display:flex;flex-wrap:wrap;gap:.15rem .9rem;margin-top:.6rem;font-size:.85rem">
-                {legal.map((m) => <span style="display:inline-flex;align-items:center;gap:.2rem;min-width:11rem"><img class="box" src={boxIcon(m)} alt="" loading="lazy" />{m.n}{isRestricted(m) && <small class="soft" title="Counts as restricted"> (R)</small>}</span>)}
+                {legal.map((m) => <span style="display:inline-flex;align-items:center;gap:.2rem;min-width:11rem"><img class="box" src={boxIcon(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${artUrl(m)}'`} />{m.n}{isRestricted(m) && <small class="soft" title="Counts as restricted"> (R)</small>}</span>)}
               </div>
               <p class="soft" style="font-size:.82rem">(R) = counts as restricted. Banned Pokémon are left out. Check the full rules for anything else.</p>
             </details>

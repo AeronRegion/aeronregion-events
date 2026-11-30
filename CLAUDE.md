@@ -1,7 +1,7 @@
 # AR Events (events.aeronregion.net)
 
 Tournament site for Aeron Region: sign-ups, draws (letters / types), team submissions, brackets, team sheets.
-Replaces teamsheets.app (/sheets/). Kept separate from ARdex (ARdex = non-sponsored data tool). See README for setup.
+Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/design-references.md). Kept separate from ARdex (ARdex = non-sponsored data tool). See README for setup.
 
 ## Stack
 - Astro server output on Cloudflare Workers (@astrojs/cloudflare), D1 database `DB` (migrations/), Discord + Google OAuth.
@@ -32,5 +32,6 @@ Replaces teamsheets.app (/sheets/). Kept separate from ARdex (ARdex = non-sponso
 - Draw animation: CS:GO-style case strip (tiles scroll under a center marker, tick sound, rarity bar, winning tile glows), one strip per drawn item, opened one after another. Not a wheel. Sound toggle remembered per browser.
 - Bracket: Challonge-style SVG (design-references.md): rounds header bar, 200x45 matches with seed | name | score, pink winner score, elbow connectors, byes not drawn, hover highlights a player everywhere, match numbers in play order, "Winner of N" / "Loser of N" placeholders. Double elimination: winners bracket (+ grand final, reset) above the losers bracket. Swiss: standings with W/L history chips and shared ranks, round tables, top cut as a bracket.
 - Team sheets: VGC broadcast style (Worlds stream overlay, Grant 30 NOV 2026): pink card per Pokémon, pale yellow name bar with type badges + Tera hexagon, white ability pill, dark pink item pill with the item icon in a white circle, four dark pink move tabs with type badges, artwork right. Closed sheets: name bar + artwork only. Cards ~290px+ wide (sheets stack, never squeezed side by side).
+- Sheet rooms = teamsheets.app flow (Grant, 30 NOV 2026): one room per tournament (name + password, or an event's own room for its entrants), join with your six, lobby with Challenge buttons, accept -> 10 s countdown -> both sheets for reveal_seconds (default 3 min) to pick four, Ready ends it early -> "in battle" until End battle; chat with system lines; creator/hosts are admin, admin code makes mods admin (kick, ban, mute, view team). Lobby polls /api/room/<slug> every 2 s (lib/rooms.ts, lib/roomflow.ts, scripts/lobby.ts). Don't name classes .reveal (main site's scroll-in animation hides them).
 - Team input: Showdown text, a name list, or a PokéPaste link (pokepast.es/<id>; the Worker fetches /<id>/json and saves the text, so later edits to the paste don't change a locked team).
 - Sprites: PokéAPI HOME artwork, box icons, SV type icons (same as ARdex). Pokémon names link to ARdex.
