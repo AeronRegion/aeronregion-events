@@ -133,8 +133,9 @@ if (Astro.request.method === 'POST') {
         return back('Player removed.');
       }
       case 'addHost': {
-        const q = str(f, 'who');
-        const u = await db().prepare('SELECT * FROM users WHERE lower(ign) = lower(?) OR lower(name) = lower(?) LIMIT 1').bind(q, q).first<User>();
+        const q = str(f, 'who'), byId = str(f, 'uid');
+        const u = byId ? await db().prepare('SELECT * FROM users WHERE id = ?').bind(byId).first<User>()
+          : await db().prepare('SELECT * FROM users WHERE lower(ign) = lower(?) OR lower(name) = lower(?) OR lower(nickname) = lower(?) LIMIT 1').bind(q, q, q).first<User>();
         if (!u) return back(`No account named "${q}". They need to sign in once first.`, 'bad');
         await db().prepare('INSERT OR IGNORE INTO event_hosts (event_id, user_id) VALUES (?, ?)').bind(ev.id, u.id).run();
         await log(ev.id, user!.id, 'add-host', u.name);
@@ -172,6 +173,10 @@ const pickData = JSON.stringify({
   items: items.map((n) => [n, itemIcon(n)]),
 }).replace(/</g, '\\u003c');
 const coHosts = ev.hosts.length ? (await db().prepare(`SELECT * FROM users WHERE id IN (${ev.hosts.map(() => '?').join(',')})`).bind(...ev.hosts).all<User>()).results : [];
+// Members for the co-host search: shown as "Nickname (in-game name)"
+const memberData = JSON.stringify((await db().prepare('SELECT id, name, nickname, ign, avatar FROM users ORDER BY COALESCE(nickname, ign, name)').all<any>()).results
+  .filter((u) => u.id !== ev.created_by && !ev.hosts.includes(u.id))
+  .map((u) => { const nick = u.nickname || (u.ign ? null : u.name); return [u.id, nick && u.ign && nick !== u.ign ? `${nick} (${u.ign})` : (u.ign || nick || u.name), u.avatar ?? '']; })).replace(/</g, '\\u003c');
 const logRows = (await db().prepare('SELECT l.*, u.name, u.ign FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.event_id = ? ORDER BY l.id DESC LIMIT 80').bind(ev.id).all<any>()).results;
 const names = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
 const br = ev.bracket;
@@ -405,13 +410,19 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       )}
     </section>
 
-    <details class="panel more">
-      <summary>Co-hosts, history and delete</summary>
-      <h3 style="margin-top:1rem">Co-hosts</h3>
+    <section class="panel">
+      <h2>Co-hosts</h2>
       <p class="soft" style="margin-top:0;font-size:.9rem">Co-hosts can run this event. Admins can run every event.</p>
       {coHosts.length > 0 && <ul>{coHosts.map((h) => <li class="row">{h.ign || h.name}<form method="post"><input type="hidden" name="action" value="removeHost" /><input type="hidden" name="uid" value={h.id} /><button class="btn sm2">Remove</button></form></li>)}</ul>}
-      <form method="post" class="row"><input type="hidden" name="action" value="addHost" /><input class="field" name="who" placeholder="Their name or in-game name" style="width:17rem" required /><button class="btn">Add co-host</button></form>
-      <h3 style="margin-top:1.4rem">History</h3>
+      <form method="post" class="row" id="hostform"><input type="hidden" name="action" value="addHost" /><input type="hidden" name="uid" id="hostuid" />
+        <input class="field" name="who" id="hostin" placeholder="Search members…" style="width:17rem" autocomplete="off" required /><button class="btn">Add co-host</button></form>
+      <script type="application/json" id="memberdata" set:html={memberData} />
+    </section>
+
+    <details class="panel more">
+      <summary>History and delete</summary>
+
+      <h3 style="margin-top:1rem">History</h3>
       {logRows.length ? <ul class="loglist">{logRows.map((l) => <li>{fmtDateTime(l.at.replace(' ', 'T') + 'Z')} · <b>{l.ign || l.name || '?'}</b> {l.action}{l.detail && `: ${l.detail.replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/g, (x: string) => names[x] ?? x)}`}</li>)}</ul> : <p class="empty">Nothing yet.</p>}
       {br && <>
         <h3 style="margin-top:1.4rem">Restart the bracket</h3>
@@ -516,6 +527,15 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     // the redraw text box is only for type/color draws now
     const syncR = () => document.querySelectorAll<HTMLElement>('[data-notletters]').forEach((el) => (el.hidden = (document.getElementById('dkind') as HTMLSelectElement).value !== 'types' && (document.getElementById('dkind') as HTMLSelectElement).value !== 'colors'));
     document.getElementById('dkind')?.addEventListener('change', syncR); syncR();
+  }
+
+  // Co-host search: pick from the member list
+  const hin = document.getElementById('hostin') as HTMLInputElement | null;
+  if (hin) {
+    const M: [string, string, string][] = JSON.parse(document.getElementById('memberdata')?.textContent || '[]');
+    const uidIn = document.getElementById('hostuid') as HTMLInputElement;
+    autocomplete(hin, () => M.map(([id, label, av]) => ({ label, value: id, icon: av })), (it) => { hin.value = it.label; uidIn.value = it.value!; (document.getElementById('hostform') as HTMLFormElement).requestSubmit(); }, 15);
+    hin.addEventListener('input', () => (uidIn.value = ''));
   }
 
   // Never drawn together: chips like "Q + U"
