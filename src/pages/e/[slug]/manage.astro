@@ -440,9 +440,10 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   if (rw) {
     const ord = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
     const box = document.getElementById('prizerows')!;
-    let rows: [string, string][] = rw.value.split('\n').filter((l) => l.trim()).map((l, i) => { const m = l.match(/^\s*([^:]{1,24}):\s*(.*)$/); return m ? [m[1].trim(), m[2]] : [ord(i + 1), l.trim()]; });
+    let rows: [string, string][] = rw.value.split('\n').filter((l) => l.trim()).map((l, i) => { const m = l.match(/^\s*([^:]{1,24}):\s*(.*)$/); return m ? [m[1].trim(), m[2].replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\s*(place)?\s*[:.)\-–]?\s*/i, '')] : [ord(i + 1), l.trim()]; });
     let ready = false;
-    const save = () => { rw.value = rows.filter((r) => r[1].trim()).map((r) => `${r[0].trim() || '?'}: ${r[1].trim()}`).join('\n'); if (ready) rw.dispatchEvent(new Event('input', { bubbles: true })); };
+    const strip = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\s*(place)?\s*[:.)\-–]?\s*/i, '');
+    const save = () => { rw.value = rows.filter((r) => r[1].trim()).map((r) => `${r[0].trim() || '?'}: ${strip(r[1].trim())}`).join('\n'); if (ready) rw.dispatchEvent(new Event('input', { bubbles: true })); };
     const q = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     const draw = () => {
       box.innerHTML = rows.map((r, i) => `<div class="prow"><input class="field pl" data-i="${i}" data-k="0" value="${q(r[0])}" maxlength="24" aria-label="Place" /><input class="field" data-i="${i}" data-k="1" value="${q(r[1])}" maxlength="120" placeholder="e.g. 150m CobbleDollars + 5 Gold Caps" aria-label="Reward" /><button type="button" class="btn sm2" data-del="${i}" aria-label="Remove this prize">×</button></div>`).join('');

@@ -28,3 +28,4 @@
 - 30 NOV 2026: Restricted list shows every form on its own with ARdex names (Ogerpon (Hearthflame), Zacian (Crowned)…); groups include all their forms; add/remove works per form (base forms saved as "=Name").
 - 30 NOV 2026: Never drawn together is a chip input (type QU, Enter).
 - 30 NOV 2026: "Accounts & roles" renamed "Members".
+- 30 NOV 2026: Rewards typed with their place again ("1st: 150m") show the place once.
