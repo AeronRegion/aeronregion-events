@@ -421,11 +421,19 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
               <td><span class="who"><Avatar ign={e.ign} fallback={e.avatar} /><Who nick={e.nick} ign={e.ign} /></span></td>
               {r.draw.kind !== 'none' && <td>
                 {e.draw ? (
-                  <form method="post" class="drawedit">
-                    <input type="hidden" name="action" value="setDraw" /><input type="hidden" name="entry" value={e.id} />
-                    <span class="dchips">{e.draw.kept.map((x) => <span class="chip2 nev">{x}<button type="submit" class="x" name="drop" value={x} title={`Take ${x} away from this player`} aria-label={`Remove ${x}`}>×</button></span>)}{e.draw.stage !== 'done' && <span class="soft"> (choosing)</span>}</span>
-                    <input class="field" name="add" maxlength="9" placeholder="+" title={`Give this player a ${r.draw.kind === 'letters' ? 'letter' : r.draw.kind === 'types' ? 'type' : 'color'}`} style="width:4.5rem" />
-                  </form>
+                  <div class="drawedit">
+                    {e.draw.kept.map((x) => (
+                      <form method="post" class="chip2 nev" onsubmit={`return confirm('Take ${x} away from ${e.ign}? Their team is re-checked.')`}>
+                        <input type="hidden" name="action" value="setDraw" /><input type="hidden" name="entry" value={e.id} /><input type="hidden" name="drop" value={x} />
+                        {x}<button type="submit" class="x" title={`Take ${x} away from this player`} aria-label={`Remove ${x}`}>×</button>
+                      </form>
+                    ))}
+                    {e.draw.stage !== 'done' && <span class="soft"> (choosing)</span>}
+                    <form method="post" class="addform">
+                      <input type="hidden" name="action" value="setDraw" /><input type="hidden" name="entry" value={e.id} />
+                      <input class="field" name="add" maxlength="9" required placeholder="Add" title={`Give this player a ${r.draw.kind === 'letters' ? 'letter' : r.draw.kind === 'types' ? 'type' : 'color'} (type it and press Enter)`} style="width:4.5rem" />
+                    </form>
+                  </div>
                 ) : <span class="soft">–</span>}
               </td>}
               <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span style="color:#b3261e" title={e.errors.join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span style="color:#2e8b57">Approved</span>}</td>

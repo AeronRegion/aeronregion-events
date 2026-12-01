@@ -39,3 +39,4 @@
 - 30 NOV 2026: Hosts/admins can edit a player's draw on Manage: × takes a letter/type away, the + box gives one; team re-checked, logged in History.
 - 30 NOV 2026: Event tabs renamed: Info, Players, (Bracket), Battle, Team Submission, Manage.
 - 30 NOV 2026: Draw opens one case per click (the whole draw is saved on the first click; later clicks only reveal it).
+- 30 NOV 2026: Fix: pressing Enter in the draw's Add box removed the first letter (the × was the form's default button). Each letter and the Add box are separate forms now; × asks first.
