@@ -23,8 +23,8 @@ if (Astro.request.method === 'POST') {
 const q = Astro.url.searchParams.get('q') ?? '';
 const users = (await db().prepare("SELECT * FROM users WHERE ? = '' OR name LIKE ? OR ign LIKE ? ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'moderator' THEN 1 WHEN 'host' THEN 2 ELSE 3 END, created_at DESC LIMIT 200").bind(q, `%${q}%`, `%${q}%`).all<User & { created_at: string }>()).results;
 ---
-<Base title="Accounts & roles">
-  <h1>Accounts &amp; roles</h1>
+<Base title="Members">
+  <h1>Members</h1>
   <ul class="soft" style="margin-top:0">
     <li><b>Host</b>: creates events and runs their own.</li>
     <li><b>Moderator</b>: a host who can also make players hosts (or back to players) on this page.</li>

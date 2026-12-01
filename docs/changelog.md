@@ -27,3 +27,4 @@
 - 30 NOV 2026: "Unique letters/types/colors: no two players get the same one" wording; letter override Clear has no confirm.
 - 30 NOV 2026: Restricted list shows every form on its own with ARdex names (Ogerpon (Hearthflame), Zacian (Crowned)…); groups include all their forms; add/remove works per form (base forms saved as "=Name").
 - 30 NOV 2026: Never drawn together is a chip input (type QU, Enter).
+- 30 NOV 2026: "Accounts & roles" renamed "Members".

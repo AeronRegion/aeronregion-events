@@ -45,7 +45,7 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
               <div class="menu left">
                 <a href="/new">New event</a>
                 <a href="/?mine=1">My events</a>
-                {canManageUsers(user) && <a href="/admin/users">Accounts &amp; roles</a>}
+                {canManageUsers(user) && <a href="/admin/users">Members</a>}
               </div>
             </div>
           )}
