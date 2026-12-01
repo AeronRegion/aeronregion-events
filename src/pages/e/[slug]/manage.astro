@@ -332,6 +332,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
               <input class="field pin" id="ovrin" placeholder="Add a Pokémon…" autocomplete="off" style="width:16rem" />
               <span class="soft" style="font-size:.85rem">Add all:</span>
               <button type="button" class="btn sm2" data-ovset="iron">Iron Paradoxes</button>
+              <button type="button" class="btn sm2" data-ovset="tapu">Tapus</button>
               <button type="button" class="btn sm2" data-ovset="Rotom">Rotom forms</button>
               <button type="button" class="btn sm2" data-ovset="Ogerpon">Ogerpon masks</button>
               <button type="button" class="btn sm2" id="ovrclear">Clear</button>
@@ -614,6 +615,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     document.querySelectorAll<HTMLButtonElement>('[data-ovset]').forEach((btn) => btn.addEventListener('click', () => {
       const set = btn.dataset.ovset!;
       const pick = set === 'iron' ? species.filter((m) => /^Iron /.test(m[1]) && m[0] === m[1]).map((m) => [m[0], m[0].slice(5, 6)])
+        : set === 'tapu' ? species.filter((m) => /^Tapu /.test(m[1]) && m[0] === m[1]).map((m) => [m[0], m[0].slice(5, 6)])
         : species.filter((m) => m[1] === set && m[0] !== m[1]).map((m) => [m[0], m[0].slice(set.length + 1, set.length + 2)]);
       pick.forEach(([n, l]) => { const i = rows.findIndex((r) => r[0] === n); if (i >= 0) rows[i][1] = l.toUpperCase(); else rows.push([n, l.toUpperCase()]); });
       drawO(); save();

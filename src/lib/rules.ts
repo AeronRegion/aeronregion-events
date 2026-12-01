@@ -76,7 +76,7 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
     label: 'Letter draw: draw 2 letters (Alphabet Draw)',
     rules: () => {
       const r = defaultRules();
-      r.draw = { kind: 'letters', count: 2, keep: 2, pool: LETTERS.filter((l) => l !== 'X' && l !== 'Y'), unique: false, redraw: [], neverPair: [['Q', 'U']], ironSurname: true };
+      r.draw = { kind: 'letters', count: 2, keep: 2, pool: LETTERS.filter((l) => l !== 'X' && l !== 'Y'), unique: false, redraw: [], neverPair: [['Q', 'U']], ironSurname: true, letterOverrides: { 'Tapu Koko': 'K', 'Tapu Lele': 'L', 'Tapu Bulu': 'B', 'Tapu Fini': 'F' } };
       r.team.restrictedMax = 2;
       r.team.bans = ['Terapagos', 'Necrozma', '=Landorus', 'Deoxys', 'Mewtwo', 'Lugia', 'Ho-Oh', 'Kyogre', 'Groudon', 'Rayquaza', 'Dialga', 'Palkia', 'Giratina', 'Darkrai', 'Shaymin', 'Arceus', 'Reshiram', 'Zekrom', 'Kyurem', 'Genesect', 'Yveltal', 'Xerneas', 'Zygarde', 'Solgaleo', 'Lunala', 'Magearna', 'Marshadow', 'Melmetal', 'Zacian', 'Zamazenta', 'Eternatus', 'Urshifu', 'Calyrex', 'Spectrier', 'Glastrier', 'Chien-Pao', 'Chi-Yu', 'Ogerpon', 'Koraidon', 'Miraidon', 'Roaring Moon', 'Flutter Mane', 'Iron Bundle', 'Gouging Fire', 'Raging Bolt'];
       r.team.banMoves = ['Baton Pass', 'Minimize', 'Double Team'];
