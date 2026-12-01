@@ -6,3 +6,6 @@ export const STATUS: Record<string, string> = { draft: 'Draft', open: 'Registrat
 export const BRACKET_LABEL: Record<string, string> = { single: 'Single elimination', double: 'Double elimination', swiss: 'Swiss', roundrobin: 'Round robin' };
 export const DEX = 'https://dex.aeronregion.net';
 export const dexPoke = (name: string) => `${DEX}/pokemon/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}/`;
+
+/** Minecraft head for an in-game name (mc-heads.net looks the skin up by username). */
+export const mcHead = (ign: string | null | undefined, size = 64) => (ign ? `https://mc-heads.net/avatar/${encodeURIComponent(ign.trim())}/${size}` : '');

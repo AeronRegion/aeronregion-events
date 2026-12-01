@@ -5,6 +5,7 @@ import { PROVIDERS } from '../lib/oauth';
 import { str, msg } from '../lib/page';
 import ProviderIcon from '../components/ProviderIcon.astro';
 import Who from '../components/Who.astro';
+import { mcHead } from '../lib/fmt';
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/login?next=/account');
 const next = Astro.url.searchParams.get('next');
@@ -28,7 +29,8 @@ const welcome = Astro.url.searchParams.get('welcome');
       <input type="hidden" name="next" value={next ?? ''} />
       <label>Nickname <small>optional; what people call you</small><input class="field" name="nickname" value={user.nickname ?? ''} maxlength="32" placeholder="e.g. Grant" /></label>
       <label>In-game name <small>Minecraft / Showdown; used in brackets and sheet rooms</small><input class="field" name="ign" value={user.ign ?? ''} maxlength="32" required autofocus={!!welcome} /></label>
-      <p style="margin:0">Shown as: <b><Who nick={user.nickname} ign={user.ign || 'In-game name'} /></b></p>
+      <p style="margin:0;display:flex;align-items:center;gap:.5rem">Shown as: {user.ign && <img class="mc" src={mcHead(user.ign, 64)} alt="" width="32" height="32" />}<b><Who nick={user.nickname} ign={user.ign || 'In-game name'} /></b></p>
+      <p class="hint" style="margin:0">The head is your Minecraft skin, looked up from your in-game name.</p>
       <div><button class="btn primary">Save</button></div>
     </form>
     <div class="panel">

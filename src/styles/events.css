@@ -469,3 +469,4 @@ html[data-theme='dark'] .btn.signin, html[data-theme='dark'] .btn.signin:hover {
 #restrlist { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
 .chip2.nev { font-family: var(--font-pixel); font-weight: 700; padding-left: .5rem; }
 .ac-i img[src*='cdn.discordapp'], .ac-i img[src*='googleusercontent'] { width: 26px; height: 26px; border-radius: 50%; image-rendering: auto; }
+img.mc, .av-h { image-rendering: pixelated; border-radius: 0 !important; }

@@ -1,4 +1,5 @@
 ---
+import Avatar from '../../components/Avatar.astro';
 import Base from '../../layouts/Base.astro';
 import { db, isAdmin, canManageUsers, log, type User } from '../../lib/server';
 import Who from '../../components/Who.astro';
@@ -35,7 +36,7 @@ const users = (await db().prepare("SELECT * FROM users WHERE ? = '' OR name LIKE
     <thead><tr><th>Name</th><th>Sign-in</th><th>Joined</th><th>Role</th></tr></thead>
     <tbody>{users.map((u) => (
       <tr>
-        <td><span class="who">{u.avatar ? <img class="av" src={u.avatar} alt="" /> : <span class="av" />}<Who nick={u.nickname || u.name} ign={u.ign || '–'} /></span></td>
+        <td><span class="who"><Avatar ign={u.ign} fallback={u.avatar} /><Who nick={u.nickname || u.name} ign={u.ign || '–'} /></span></td>
         <td class="soft">{[u.discord_id && 'Discord', u.google_id && 'Google'].filter(Boolean).join(', ')}</td>
         <td class="soft">{fmtDate(u.created_at.replace(' ', 'T') + 'Z')}</td>
         <td><form method="post" class="row"><input type="hidden" name="id" value={u.id} />

@@ -1,4 +1,5 @@
 ---
+import { mcHead } from '../../../lib/fmt';
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import BracketView from '../../../components/BracketView.astro';
@@ -11,7 +12,7 @@ const base = `/e/${ev.slug}`;
 if (!ev.bracket) return Astro.redirect(base);
 const entries = await getEntries(ev.id);
 const names = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
-const avatars = Object.fromEntries(entries.map((e) => [e.id, e.avatar ?? null]));
+const avatars = Object.fromEntries(entries.map((e) => [e.id, mcHead(e.ign) || e.avatar || null]));
 const me = user ? (await getEntry(ev.id, user.id))?.id ?? null : null;
 const br = ev.bracket;
 const done = br.stage === 'done';

@@ -1,0 +1,7 @@
+---
+// A player's icon: their Minecraft head (from the in-game name), else their Discord/Google picture.
+import { mcHead } from '../lib/fmt';
+const { ign, fallback, cls = 'av' } = Astro.props as { ign?: string | null; fallback?: string | null; cls?: string };
+const src = mcHead(ign) || fallback || '';
+---
+{src ? <img class:list={[cls, { mc: !!ign }]} src={src} alt="" loading="lazy" onerror={fallback && ign ? `this.onerror=null;this.src='${fallback}';this.classList.remove('mc')` : undefined} /> : <span class={cls} />}

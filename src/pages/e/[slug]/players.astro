@@ -1,4 +1,5 @@
 ---
+import Avatar from '../../../components/Avatar.astro';
 import { COLOR_HEX } from '../../../lib/dex';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
@@ -23,7 +24,7 @@ const kind = ev.rules.draw.kind;
         return (
           <tr>
             <td class="n">{i + 1}</td>
-            <td><span class="who">{e.avatar ? <img class="av" src={e.avatar} alt="" loading="lazy" /> : <span class="av" />}<Who nick={e.nick} ign={e.ign} /></span></td>
+            <td><span class="who"><Avatar ign={e.ign} fallback={e.avatar} /><Who nick={e.nick} ign={e.ign} /></span></td>
             {kind !== 'none' && <td>{e.draw?.stage === 'done' ? (kind === 'letters' ? <span class="letters">{e.draw.kept.map((l) => <span class="lt">{l}</span>)}</span> : kind === 'colors' ? e.draw.kept.map((c) => <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span>) : e.draw.kept.map((t) => <span class="chip" data-type={t}>{t}</span>)) : <span class="soft">{e.draw ? 'Choosing…' : 'Not drawn'}</span>}</td>}
             <td>
               {access !== 'none' && e.sets?.length ? <span class="sprites">{e.sets.map((s) => <img src={boxIcon(findMon(s.species))} alt={s.species} title={s.species} loading="lazy" onerror={`this.onerror=null;this.src='${artUrl(findMon(s.species))}'`} />)}</span>

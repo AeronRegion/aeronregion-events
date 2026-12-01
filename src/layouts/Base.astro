@@ -1,4 +1,5 @@
 ---
+import { mcHead } from '../lib/fmt';
 import '../styles/global.css';
 import '../styles/events.css';
 import { canHost, isAdmin, canManageUsers } from '../lib/server';
@@ -54,7 +55,7 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
           <a class="outl two" href="https://aeronregion.net" title="Aeron Region main website"><span class="lbl"><span class="l1">Aeron Region ↗</span><small>Main website</small></span><span class="ar-s" aria-hidden="true">Main site</span></a>
           {user ? (
             <div class="dd acct">
-              <button type="button" aria-haspopup="true" class:list={{ active: on('/account') }}>{user.avatar && <img class="av-h" src={user.avatar} alt="" width="24" height="24" />}<span class="un">{user.nickname || user.ign || user.name}</span><span class="car">▾</span></button>
+              <button type="button" aria-haspopup="true" class:list={{ active: on('/account') }}>{(user.ign || user.avatar) && <img class="av-h" src={mcHead(user.ign) || user.avatar!} alt="" width="24" height="24" />}<span class="un">{user.nickname || user.ign || user.name}</span><span class="car">▾</span></button>
               <div class="menu">
                 <a href="/account">Account</a>
                 <form method="post" action="/logout"><button>Sign out</button></form>

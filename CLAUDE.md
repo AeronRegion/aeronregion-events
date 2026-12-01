@@ -22,7 +22,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - DEV_LOGIN must never be set in production.
 
 ## Locked decisions
-- Accounts: Google (listed first) and Discord sign-in with their logos, one account can link both. Name shows as "Nickname (in-game name)" with the in-game name in italics (components/Who.astro); brackets and sheet rooms use the in-game name. Roles player / host / admin; ADMIN_DISCORD_IDS / ADMIN_EMAILS bootstrap admins.
+- Accounts: Google (listed first) and Discord sign-in with their logos, one account can link both. Name shows as "Nickname (in-game name)" with the in-game name in italics (components/Who.astro); brackets and sheet rooms use the in-game name. Player icons are Minecraft heads from the in-game name (components/Avatar.astro, fmt.ts mcHead via mc-heads.net), Discord/Google picture as fallback. Roles player / host / admin; ADMIN_DISCORD_IDS / ADMIN_EMAILS bootstrap admins.
 - Hosts: an event's creator, its co-hosts and every admin run it.
 - Alphabet Draw preset follows AR_ALPHABET_DRAW_V1.0: draw 2 letters, not unique, X and Y removed, Q and U are never drawn together (draw.neverPair; Grant clarified 30 NOV 2026), Iron Paradoxes use their second word, 2 restricted slots, ban list from the rules PDF.
 - Draft Monotype preset: draw 2 types, keep 1, unique (a kept type is gone for others).

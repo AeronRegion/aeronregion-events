@@ -31,3 +31,4 @@
 - 30 NOV 2026: Rewards typed with their place again ("1st: 150m") show the place once.
 - 30 NOV 2026: Co-hosts is its own panel with a member search ("Nickname (in-game name)", avatars); pick one and they're added.
 - 30 NOV 2026: "Co-host" wording is now "host".
+- 30 NOV 2026: Player icons are Minecraft heads from the in-game name (mc-heads.net), Discord/Google picture as fallback: header, players, manage, hosts, member search, Members, bracket, account.

@@ -1,4 +1,5 @@
 ---
+import Avatar from '../../../components/Avatar.astro';
 // Host controls: status, details, every rule, co-hosts, entries, bracket, log.
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
@@ -176,7 +177,7 @@ const coHosts = ev.hosts.length ? (await db().prepare(`SELECT * FROM users WHERE
 // Members for the co-host search: shown as "Nickname (in-game name)"
 const memberData = JSON.stringify((await db().prepare('SELECT id, name, nickname, ign, avatar FROM users ORDER BY COALESCE(nickname, ign, name)').all<any>()).results
   .filter((u) => u.id !== ev.created_by && !ev.hosts.includes(u.id))
-  .map((u) => { const nick = u.nickname || (u.ign ? null : u.name); return [u.id, nick && u.ign && nick !== u.ign ? `${nick} (${u.ign})` : (u.ign || nick || u.name), u.avatar ?? '']; })).replace(/</g, '\\u003c');
+  .map((u) => { const nick = u.nickname || (u.ign ? null : u.name); return [u.id, nick && u.ign && nick !== u.ign ? `${nick} (${u.ign})` : (u.ign || nick || u.name), (u.ign ? `https://mc-heads.net/avatar/${encodeURIComponent(u.ign)}/64` : u.avatar ?? '')]; })).replace(/</g, '\\u003c');
 const logRows = (await db().prepare('SELECT l.*, u.name, u.ign FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.event_id = ? ORDER BY l.id DESC LIMIT 80').bind(ev.id).all<any>()).results;
 const names = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
 const br = ev.bracket;
@@ -395,7 +396,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           <thead><tr><th>Player</th>{r.draw.kind !== 'none' && <th>Draw</th>}<th>Team</th><th style="width:15rem"></th></tr></thead>
           <tbody>{entries.map((e) => (
             <tr>
-              <td><span class="who">{e.avatar ? <img class="av" src={e.avatar} alt="" /> : <span class="av" />}<Who nick={e.nick} ign={e.ign} /></span></td>
+              <td><span class="who"><Avatar ign={e.ign} fallback={e.avatar} /><Who nick={e.nick} ign={e.ign} /></span></td>
               {r.draw.kind !== 'none' && <td>{e.draw ? `${e.draw.drawn.join(' ')}${e.draw.kept.length && e.draw.kept.length < e.draw.drawn.length ? ` → ${e.draw.kept.join(' ')}` : ''}${e.draw.redrawn ? ` (redrew ${e.draw.redrawn.from})` : ''}${e.draw.stage !== 'done' ? ' (choosing)' : ''}` : <span class="soft">–</span>}</td>}
               <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span style="color:#b3261e" title={e.errors.join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span style="color:#2e8b57">Approved</span>}</td>
               <td><div class="row">
@@ -413,7 +414,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     <section class="panel">
       <h2>Hosts</h2>
       <p class="soft" style="margin-top:0;font-size:.9rem">Hosts can run this event: the creator plus anyone added here. Admins can run every event.</p>
-      {coHosts.length > 0 && <ul>{coHosts.map((h) => <li class="row">{h.ign || h.name}<form method="post"><input type="hidden" name="action" value="removeHost" /><input type="hidden" name="uid" value={h.id} /><button class="btn sm2">Remove</button></form></li>)}</ul>}
+      {coHosts.length > 0 && <ul>{coHosts.map((h) => <li class="row"><span class="who"><Avatar ign={h.ign} fallback={h.avatar} /><Who nick={h.nickname || (h.ign ? null : h.name)} ign={h.ign || h.name} /></span><form method="post"><input type="hidden" name="action" value="removeHost" /><input type="hidden" name="uid" value={h.id} /><button class="btn sm2">Remove</button></form></li>)}</ul>}
       <form method="post" class="row" id="hostform"><input type="hidden" name="action" value="addHost" /><input type="hidden" name="uid" id="hostuid" />
         <input class="field" name="who" id="hostin" placeholder="Search members…" style="width:17rem" autocomplete="off" required /><button class="btn">Add host</button></form>
       <script type="application/json" id="memberdata" set:html={memberData} />
