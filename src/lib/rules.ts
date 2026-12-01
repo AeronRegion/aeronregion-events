@@ -130,7 +130,7 @@ export function describe(r: Rules): [string, string][] {
   const d = r.draw;
   if (d.kind !== 'none') {
     const what = d.kind;
-    out.push(['Draw', `Draw ${d.count} ${what}${d.keep < d.count ? `, keep ${d.keep}` : ''}. ${d.unique ? `Each ${what.slice(0, -1)} goes to one player only.` : 'Other players can get the same ones.'}`]);
+    out.push(['Draw', `Draw ${d.count} ${what}${d.keep < d.count ? `, keep ${d.keep}` : ''}. ${d.unique ? `Unique ${what}: no two players get the same one.` : 'Other players can get the same ones.'}`]);
     const left = d.kind === 'letters' ? LETTERS.filter((l) => !d.pool.includes(l)) : [];
     if (left.length) out.push(['Inactive letters', left.join(', ')]);
     if (d.neverPair?.length) out.push(['Never drawn together', d.neverPair.map((s) => s.join(' + ')).join(', ')]);

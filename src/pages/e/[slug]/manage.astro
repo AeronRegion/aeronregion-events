@@ -291,7 +291,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
             <div class="checks">{TYPES.map((t) => <label class="check"><input type="checkbox" name="dtypes" value={t} checked={r.draw.kind !== 'types' || r.draw.pool.includes(t)} /> <span class="chip" data-type={t}>{t}</span></label>)}</div></div>
           <div data-for="colors"><span class="sublbl">Colors in the draw</span>
             <div class="checks">{COLORS.map((c) => <label class="check"><input type="checkbox" name="dcolors" value={c} checked={r.draw.kind !== 'colors' || r.draw.pool.includes(c)} /> <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span></label>)}</div></div>
-          <label class="check" data-draw><input type="checkbox" name="dunique" checked={r.draw.unique} /> Each pick goes to one player only</label>
+          <label class="check" data-draw><input type="checkbox" name="dunique" checked={r.draw.unique} /> <span><b id="uniqlbl">Unique {r.draw.kind === 'none' ? 'letters' : r.draw.kind}</b>: no two players get the same one</span></label>
           <label data-draw data-notletters>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" id="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
           <div data-for="letters" class="ovr">
             <span class="sublbl">Letter overrides <small class="soft" style="font-weight:400">Pokémon that count under a different letter</small></span>
@@ -427,6 +427,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   const sync = () => {
     document.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => (el.hidden = kind!.value !== el.dataset.for));
     document.querySelectorAll<HTMLElement>('[data-draw]').forEach((el) => (el.hidden = kind!.value === 'none'));
+    const ul = document.getElementById('uniqlbl'); if (ul) ul.textContent = `Unique ${kind!.value === 'none' ? 'letters' : kind!.value}`;
   };
   kind?.addEventListener('change', sync); if (kind) sync();
 
@@ -535,7 +536,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       pick.forEach(([n, l]) => { const i = rows.findIndex((r) => r[0] === n); if (i >= 0) rows[i][1] = l.toUpperCase(); else rows.push([n, l.toUpperCase()]); });
       drawO(); save();
     }));
-    document.getElementById('ovrclear')!.addEventListener('click', () => { if (rows.length && confirm('Remove every letter override?')) { rows = []; drawO(); save(); } });
+    document.getElementById('ovrclear')!.addEventListener('click', () => { if (rows.length) { rows = []; drawO(); save(); } });
     const oin = document.getElementById('ovrin') as HTMLInputElement;
     autocomplete(oin, () => species.map((m) => ({ label: m[6], value: m[0], icon: m[2], fb: m[4], type: m[5] })), (it) => {
       const n = it.value ?? it.label;
