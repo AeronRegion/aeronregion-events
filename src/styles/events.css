@@ -555,3 +555,35 @@ svg.br .dtyp { fill: #fff; font-size: 8px; font-weight: 700; }
 @keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgb(127 255 233 / .65); } 35% { box-shadow: 0 0 0 7px rgb(127 255 233 / 0); } 100% { box-shadow: 0 0 0 0 rgb(127 255 233 / 0); } }
 @keyframes livedot { 0%, 100% { opacity: 1; } 15% { opacity: .35; } 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pill.live, .pill.live::before { animation: none; } }
+/* Hosts: pencil next to a match on hover (Challonge "Edit Scores") */
+svg.br .edit { opacity: 0; cursor: pointer; transition: opacity .12s; }
+svg.br a.m:hover .edit, svg.br a.m:focus-visible .edit, svg.br .edit:focus { opacity: 1; }
+svg.br .edit rect { fill: #2b2b2b; }
+svg.br .edit path { fill: #f37b29; }
+svg.br .edit:hover rect { fill: #3a3a3a; }
+/* score dialog */
+.scoredlg { border: 2px solid var(--ink); background: var(--card); color: var(--ink); padding: 0; width: min(34rem, 94vw); box-shadow: 8px 8px 0 rgb(0 0 0 / .25); }
+.scoredlg::backdrop { background: rgb(0 0 0 / .55); }
+.sdhead { display: flex; justify-content: space-between; align-items: center; padding: .7rem 1rem; background: var(--brick); color: var(--on-brick); margin: 0; }
+.sdhead h3 { margin: 0; color: var(--on-brick); }
+.sdx { font: inherit; font-size: 1.5rem; line-height: 1; background: none; border: 0; color: var(--on-brick); cursor: pointer; }
+.sdx:hover { opacity: .75; }
+.sdtable { width: calc(100% - 2rem); margin: 1rem; border-collapse: collapse; }
+.sdtable th { text-align: left; font-size: .85rem; color: var(--ink-soft); padding: .4rem .5rem; border-bottom: 2px solid var(--ink); }
+.sdtable td { padding: .5rem; border-bottom: 1px solid var(--line); }
+.sdtable .who { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+.sdtable .av { width: 28px; height: 28px; }
+.sdin { width: 5rem; text-align: center; font-size: 1.1rem; }
+.sdverify { text-align: center; font-family: var(--font-pixel); font-style: italic; font-size: 1.3rem; margin: .4rem 0 .5rem; }
+.sdwin { display: flex; justify-content: center; margin: 0 1rem; }
+.sdwin button { font: inherit; font-weight: 700; text-transform: uppercase; font-style: italic; letter-spacing: .03em; padding: .45rem 1.4rem; border: 2px solid var(--ink); background: var(--row); color: var(--ink); cursor: pointer; min-width: 9rem; }
+.sdwin button + button { border-left: 0; }
+.sdwin button.on { background: #f37b29; color: #fff; }
+.sdwin button:hover:not(.on) { background: var(--petal-deep); }
+.sdwin button:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.sdmsg { text-align: center; min-height: 1.2em; margin: .5rem 1rem 0; font-size: .9rem; }
+.sdmsg.bad { color: #b3261e; }
+.sdfoot { display: flex; justify-content: space-between; align-items: center; padding: .8rem 1rem 1rem; }
+.sdfoot #sdsubmit { margin-left: auto; }
+.hostbar { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .6rem .9rem; margin-bottom: 1rem; border-left: 6px solid #f37b29; }
+.hostbar .pen { color: #f37b29; font-weight: 700; }

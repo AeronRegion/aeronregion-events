@@ -3,8 +3,10 @@
 // 244px columns, 200x45 match boxes with seed | name | score rows, elbow connectors, byes not drawn,
 // hovering a player highlights them everywhere. Swiss / round robin: standings + round tables.
 import { BYE, standings, type Bracket, type Match } from '../lib/bracket';
-type Props = { br: Bracket; names: Record<string, string>; base: string; me?: string | null; avatars?: Record<string, string | null>; draws?: Record<string, string[]>; drawKind?: string };
-const { br, names, base, me, avatars = {}, draws = {}, drawKind = 'none' } = Astro.props as Props;
+type Props = { br: Bracket; names: Record<string, string>; base: string; me?: string | null; avatars?: Record<string, string | null>; draws?: Record<string, string[]>; drawKind?: string; host?: boolean };
+const { br, names, base, me, avatars = {}, draws = {}, drawKind = 'none', host = false } = Astro.props as Props;
+// what the hosts' score dialog needs about a match
+const editData = (m: any) => JSON.stringify({ id: m.id, n: num.get(m.id), a: { name: names[m.a], av: avatars[m.a] ?? '', score: m.win ? m.sa : '' }, b: { name: names[m.b], av: avatars[m.b] ?? '', score: m.win ? m.sb : '' }, win: m.win ?? null });
 import { COLOR_HEX } from '../lib/dex';
 import DrawTag from './DrawTag.astro';
 // Draw badges after the name: letters as text, types as small type-colored tags (3 letters), colors as swatches
@@ -128,7 +130,7 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
     {s.title && <h3 class="bsec">{s.title}</h3>}
     <div class="bwrap">
       <div class="rounds" style={`width:${s.width}px`}>{s.labels.map((l) => <span style={`width:${COL}px`}>{l}</span>)}</div>
-      <svg class="br" width={s.width} height={s.height} viewBox={`0 0 ${s.width} ${s.height}`} role="img" aria-label={`${s.title || 'Bracket'}`}>
+      <svg class="br" width={s.width + (host ? 30 : 0)} height={s.height} viewBox={`0 0 ${s.width + (host ? 30 : 0)} ${s.height}`} role="img" aria-label={`${s.title || 'Bracket'}`}>
         {lines(s).map((d) => <path class="ln" d={d} />)}
         {s.pos.map(({ m, x, y }) => {
           const play = real(m.a) && real(m.b);
@@ -168,6 +170,7 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
               <rect class="frame" x="24" y="0" width="204" height={MH} />
               {rowFor('a', 2)}
               {rowFor('b', 25)}
+              {host && play && <g class="edit" data-edit={editData(m)} role="button" aria-label={`Edit scores for match ${num.get(m.id)}`}><title>Edit scores</title><rect x="232" y="12" width="24" height="24" rx="3" /><path d="M238 30v-3.5l8.5-8.5 3.5 3.5-8.5 8.5z M247.5 17l1.5-1.5 3.5 3.5-1.5 1.5z" /></g>}
             </>
           );
           return play
@@ -190,13 +193,25 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
           <td style={m.win === 'a' ? 'font-weight:800' : ''}>{nm(m.a)}{m.a && <DrawTag kept={draws[m.a]} kind={drawKind} />}{me && m.a === me && ' (you)'}</td>
           <td class="n">{m.b === BYE ? '' : m.win ? `${m.sa}–${m.sb}` : '–'}</td>
           <td style={m.win === 'b' ? 'font-weight:800' : ''}>{nm(m.b)}{m.b && <DrawTag kept={draws[m.b]} kind={drawKind} />}{me && m.b === me && ' (you)'}</td>
-          <td>{real(m.a) && real(m.b) && <a class="btn sm2" href={`${base}/m/${m.id}`}>{m.win ? 'View' : 'Open'}</a>}</td>
+          <td><div class="row" style="gap:.3rem;flex-wrap:nowrap">{real(m.a) && real(m.b) && <a class="btn sm2" href={`${base}/m/${m.id}`}>{m.win ? 'View' : 'Open'}</a>}{host && real(m.a) && real(m.b) && <button type="button" class="btn sm2" data-edit={editData(m)}>Scores</button>}</div></td>
         </tr>
       ))}</tbody>
     </table></div>
   </>
 ))}
 
+{host && (
+  <dialog id="scoredlg" class="scoredlg" aria-labelledby="sdtitle">
+    <form method="dialog" class="sdhead"><h3 id="sdtitle">Report scores</h3><button class="sdx" aria-label="Close">×</button></form>
+    <table class="sdtable"><thead><tr><th>Participant</th><th>Score</th></tr></thead>
+      <tbody><tr data-side="a"><td><span class="who"><img class="av mc" alt="" onerror="this.hidden=true" /><span class="nm"></span></span></td><td><input class="field sdin" type="number" min="0" max="99" inputmode="numeric" /></td></tr>
+        <tr data-side="b"><td><span class="who"><img class="av mc" alt="" onerror="this.hidden=true" /><span class="nm"></span></span></td><td><input class="field sdin" type="number" min="0" max="99" inputmode="numeric" /></td></tr></tbody></table>
+    <h4 class="sdverify">Verify the winner</h4>
+    <div class="sdwin" role="radiogroup"><button type="button" data-w="a"></button><button type="button" data-w="b"></button></div>
+    <p class="sdmsg" aria-live="polite"></p>
+    <div class="sdfoot"><button type="button" class="btn danger sm2" id="sdclear">Clear result</button><button type="button" class="btn primary" id="sdsubmit">Submit scores</button></div>
+  </dialog>
+)}
 <script>
   // Hover a player: highlight them in every match (Challonge does this)
   document.querySelectorAll<SVGGElement>('svg.br g.p[data-p]').forEach((g) => {
@@ -205,4 +220,47 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
     g.addEventListener('mouseenter', () => all().forEach((x) => x.classList.add('hl')));
     g.addEventListener('mouseleave', () => all().forEach((x) => x.classList.remove('hl')));
   });
+</script>
+<script>
+  // Hosts: pencil next to a match (or "Scores" in tables) opens the Challonge-style score dialog
+  const dlg = document.getElementById('scoredlg') as HTMLDialogElement | null;
+  if (dlg) {
+    const base = location.pathname.replace(/\/bracket\/?$/, '');
+    let cur: any = null, win: 'a' | 'b' | null = null;
+    const rows = { a: dlg.querySelector<HTMLElement>('tr[data-side=a]')!, b: dlg.querySelector<HTMLElement>('tr[data-side=b]')! };
+    const inp = (s: 'a' | 'b') => rows[s].querySelector<HTMLInputElement>('input')!;
+    const msgEl = dlg.querySelector<HTMLElement>('.sdmsg')!;
+    const setWin = (w: 'a' | 'b' | null) => { win = w; dlg.querySelectorAll<HTMLButtonElement>('.sdwin button').forEach((b) => b.classList.toggle('on', b.dataset.w === w)); };
+    const fromScores = () => { const a = Number(inp('a').value), b = Number(inp('b').value); if (inp('a').value !== '' && inp('b').value !== '' && a !== b) setWin(a > b ? 'a' : 'b'); };
+    (['a', 'b'] as const).forEach((s) => inp(s).addEventListener('input', fromScores));
+    dlg.querySelectorAll<HTMLButtonElement>('.sdwin button').forEach((b) => b.addEventListener('click', () => setWin(b.dataset.w as 'a' | 'b')));
+    document.addEventListener('click', (e) => {
+      const t = (e.target as Element).closest<HTMLElement | SVGElement>('[data-edit]'); if (!t) return;
+      e.preventDefault(); e.stopPropagation();
+      cur = JSON.parse((t as HTMLElement).dataset.edit!);
+      (['a', 'b'] as const).forEach((s) => {
+        rows[s].querySelector('.nm')!.textContent = cur[s].name;
+        const img = rows[s].querySelector<HTMLImageElement>('img')!; img.src = cur[s].av || ''; img.hidden = !cur[s].av;
+        inp(s).value = cur[s].score === '' ? '' : String(cur[s].score);
+        dlg.querySelector<HTMLButtonElement>(`.sdwin [data-w=${s}]`)!.textContent = cur[s].name;
+      });
+      (document.getElementById('sdtitle') as HTMLElement).textContent = `Report scores · Match ${cur.n ?? ''}`;
+      (document.getElementById('sdclear') as HTMLElement).hidden = !cur.win;
+      msgEl.textContent = ''; setWin(cur.win); dlg.showModal(); inp('a').focus();
+    }, true);
+    const send = async (body: Record<string, string>) => {
+      const fd = new FormData(); Object.entries(body).forEach(([k, v]) => fd.append(k, v));
+      const r = await fetch(`${base}/m/${cur.id}`, { method: 'POST', body: fd, headers: { 'x-autosave': '1' } }).then(async (x) => ({ ok: x.ok, ...(await x.json().catch(() => ({ text: x.ok ? 'Saved' : 'Could not save' }))) })).catch(() => ({ ok: false, text: 'Offline: not saved' }));
+      if (r.ok) location.reload(); else { msgEl.textContent = r.text; msgEl.classList.add('bad'); }
+    };
+    document.getElementById('sdsubmit')!.addEventListener('click', () => {
+      let a = inp('a').value === '' ? NaN : Number(inp('a').value), b = inp('b').value === '' ? NaN : Number(inp('b').value);
+      if (!win) { msgEl.textContent = 'Pick the winner.'; return; }
+      // no scores (forfeit) or a tie: the winner gets 1, the other 0
+      if (isNaN(a) || isNaN(b) || a === b) { a = win === 'a' ? 1 : 0; b = win === 'b' ? 1 : 0; }
+      if ((a > b ? 'a' : 'b') !== win) { msgEl.textContent = `The scores say ${a > b ? cur.a.name : cur.b.name} won. Fix the score or the winner.`; return; }
+      send({ action: 'set', sa: String(a), sb: String(b) });
+    });
+    document.getElementById('sdclear')!.addEventListener('click', () => send({ action: 'clear' }));
+  }
 </script>

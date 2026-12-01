@@ -22,6 +22,9 @@ const need = winsNeeded(ev.rules.bracket.bestOf);
 type Rep = { user_id: string; sa: number; sb: number };
 const reports = (await db().prepare('SELECT user_id, sa, sb FROM reports WHERE event_id = ? AND match_id = ?').bind(ev.id, id).all<Rep>()).results;
 
+// The bracket's score dialog posts here with x-autosave: 1 and wants JSON back
+const jsonReply = Astro.request.headers.get('x-autosave') === '1';
+const reply = (text: string, ok: boolean) => jsonReply ? new Response(JSON.stringify({ text, kind: ok ? 'ok' : 'bad' }), { status: ok ? 200 : 400, headers: { 'Content-Type': 'application/json' } }) : Astro.redirect(msg(Astro.url, text, ok ? 'ok' : 'bad'));
 if (Astro.request.method === 'POST' && ev.status === 'live') {
   const f = await Astro.request.formData();
   const action = str(f, 'action');
@@ -31,7 +34,7 @@ if (Astro.request.method === 'POST' && ev.status === 'live') {
       await saveBracket(ev, clearResult(ev.bracket, id));
       await db().prepare('DELETE FROM reports WHERE event_id = ? AND match_id = ?').bind(ev.id, id).run();
       await log(ev.id, user!.id, 'clear', id);
-      return Astro.redirect(msg(Astro.url, 'Result cleared.'));
+      return reply('Result cleared.', true);
     }
     const valid = sa >= 0 && sb >= 0 && sa !== sb && Math.max(sa, sb) === need && Math.min(sa, sb) < need;
     if (action === 'set' && host) {
@@ -39,11 +42,11 @@ if (Astro.request.method === 'POST' && ev.status === 'live') {
       await saveBracket(ev, setResult(ev.bracket, id, sa, sb));
       await db().prepare('DELETE FROM reports WHERE event_id = ? AND match_id = ?').bind(ev.id, id).run();
       await log(ev.id, user!.id, 'set', `${id} ${sa}-${sb}`);
-      return Astro.redirect(msg(Astro.url, 'Result saved.'));
+      return reply('Result saved.', true);
     }
     // players don't report scores: hosts enter them (Grant, 30 NOV 2026)
   } catch (e: any) {
-    return Astro.redirect(msg(Astro.url, e.message, 'bad'));
+    return reply(e.message, false);
   }
   return Astro.redirect(Astro.url.pathname);
 }
