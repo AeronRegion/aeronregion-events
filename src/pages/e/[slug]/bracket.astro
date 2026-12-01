@@ -40,7 +40,7 @@ const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) 
   )}
   {br.type === 'swiss' && br.stage === 'main' && <p class="soft">Swiss round {currentRound(br)} of {br.swissRounds}{br.topCut ? `, then top ${br.topCut}` : ''}.</p>}
   <BracketView br={br} names={names} base={base} me={me} avatars={avatars} draws={draws} drawKind={ev.rules.draw.kind} host={host} />
-  <p class="blegend">Hover a player to follow them through the bracket. Click a match to see both team sheets.<i style="background:var(--teal)"></i>ready to play<i style="background:color-mix(in srgb,#ffd75e 35%,var(--row));border:1px solid var(--line)"></i>you</p>
+  <p class="blegend">Hover a player to follow them through the bracket.<i style="background:var(--teal)"></i>ready to play<i style="background:color-mix(in srgb,#ffd75e 35%,var(--row));border:1px solid var(--line)"></i>you</p>
 </Base>
 <script>
   // Host bracket buttons post to Manage and reload here (bracket managed on its own tab, apart from Battle)

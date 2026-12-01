@@ -87,9 +87,5 @@ const disagree = repA && repB && (repA.sa !== repB.sa || repA.sb !== repB.sb);
     </div>
   )}
 
-  <div class="vs">
-    {accessA !== 'none' && A.sets?.length ? <Sheet sets={A.sets} title={A.ign} names={accessA === 'names'} /> : <p class="empty panel">{A.ign}'s sheet isn't shown.</p>}
-    {accessB !== 'none' && B.sets?.length ? <Sheet sets={B.sets} title={B.ign} names={accessB === 'names'} /> : <p class="empty panel">{B.ign}'s sheet isn't shown.</p>}
-  </div>
-  {ev.rules.sheets === 'closed' && <p class="soft" style="font-size:.85rem;margin-top:.8rem">Closed team sheets: you see each other's six Pokémon. Bring 6, pick 4.</p>}
+  <p class="soft" style="font-size:.9rem">Teams aren't shown here: players see each other's sheets in the <a href={`${base}/room`}>Battle</a> tab when they challenge each other.</p>
 </Base>

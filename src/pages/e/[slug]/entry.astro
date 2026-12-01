@@ -471,7 +471,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         takenNums.add(m[1]); if (restricted.has(m[0])) rCount++;
         const mi = monBy.get(idf(m[0]))!;
         const learn = shuffle(TD.learn[mi].map((k) => TD.moves[k]).filter((mv) => mv[2] !== 'Status' || Math.random() < .35));
-        const item = pickR(TD.items.filter((it) => !usedItems.has(it[0]) && !/ite$|ite [XY]$|Z$|Orb$|Memory|Plate|Drive|Mask|Crystal|Gem|Fossil|Mail|Ball$/.test(it[0])))[0];
+        const item = pickR(TD.items.filter((it) => !usedItems.has(it[0]) && !/ite$|ite [XY]$|Z$|Orb$|Memory|Plate|Drive|Mask|Crystal|Gem|Fossil|Mail|Ball$|^T[MR]\d/.test(it[0])))[0];
         usedItems.add(item);
         slots[i] = { species: m[0], item, ability: pickR(m[4]), tera: tera ? pickR(TYPES.slice(0, 18)) : '', shiny: Math.random() < 1 / 64, moves: [...learn.slice(0, 4).map((x) => x[0]), '', '', '', ''].slice(0, 4) };
       });

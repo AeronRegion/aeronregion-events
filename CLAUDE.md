@@ -41,6 +41,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - Roles: player / host / moderator (host + can switch people between player and host) / admin. Admin menu: New event, My events, Members.
 - Dates: a date box + a typed time tidied to "7:30 PM" (Base.astro); sign-ups close is listed before the event start. Letter draws: per-Pokémon letter overrides as chips (draw.letterOverrides) with an "Iron Paradoxes (second word)" add-all button; ironSurname is only read for old events. Overview shows a big countdown (sign-ups close, then start).
 - Draws: letters, types or Pokédex colors (scripts/data/colors.json from PokeAPI).
+- Tabs stay separate (Grant, 30 NOV 2026): match pages show the matchup and result only, never teams; sheets appear only in Battle.
 - Players tab never shows other players' teams (bring 6 pick 4); bracket and Swiss tables show each player's draw next to their name.
 - Event tabs (Grant, 30 NOV 2026): Info, Players, (Bracket once started), Battle (the sheet room), Team Submission, Manage.
 - Sheet rooms for events live inside the event (/e/<slug>/room tab, entrants and hosts join automatically). The Team sheets menu page is only "Make a sheet" (no room list or room creation). Header menu for hosts is "Admin".
