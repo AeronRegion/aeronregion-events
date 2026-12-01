@@ -549,3 +549,9 @@ svg.br .dtyp { fill: #fff; font-size: 8px; font-weight: 700; }
 .swatch.sm { width: .85rem; height: .85rem; border-width: 1px; }
 .drawtag .chip[data-type] { transform: scale(.85); transform-origin: left center; margin-right: -10px; }
 .sprites.subs img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; opacity: .9; }
+/* "In progress" pill: a glow that pulses every few seconds */
+.pill.live { animation: livepulse 3.2s ease-out infinite; }
+.pill.live::before { display: inline-block; animation: livedot 3.2s ease-out infinite; }
+@keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgb(127 255 233 / .65); } 35% { box-shadow: 0 0 0 7px rgb(127 255 233 / 0); } 100% { box-shadow: 0 0 0 0 rgb(127 255 233 / 0); } }
+@keyframes livedot { 0%, 100% { opacity: 1; } 15% { opacity: .35; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pill.live, .pill.live::before { animation: none; } }
