@@ -60,7 +60,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
       <div class="panel band big-cta">
         {!user && regOpen(ev) && <><p style="margin:0">Registration is open.</p><a class="btn primary" href={`/login?next=${base}/entry`}>Sign in to sign up</a></>}
         {user && !entry && regOpen(ev) && <><p style="margin:0">Registration is open.</p><a class="btn primary" href={`${base}/entry`}>Sign up</a></>}
-        {user && entry && <><p style="margin:0">You're signed up{entry.draw?.kept.length ? <> with <b>{entry.draw.kept.join(' + ')}</b></> : ''}.{entry.submitted_at ? (entry.errors?.length ? ' Your team has problems to fix.' : ' Team submitted.') : ' No team yet.'}</p><a class="btn primary" href={`${base}/entry`}>My entry</a></>}
+        {user && entry && <><p style="margin:0">You're signed up{entry.draw?.kept.length ? <> with <b>{entry.draw.kept.join(' + ')}</b></> : ''}.{entry.submitted_at ? (entry.errors?.length ? ' Your team has problems to fix.' : ' Team submitted.') : ' No team yet.'}</p><a class="btn primary" href={`${base}/entry`}>Team Submission</a></>}
         {!regOpen(ev) && !entry && <p style="margin:0" class="soft">{ev.status === 'draft' ? 'Draft: only hosts can see this event.' : 'Registration is closed.'}</p>}
         {ev.bracket && <a class="btn" href={`${base}/bracket`}>View bracket</a>}
       </div>

@@ -6,11 +6,11 @@ const { ev, tab } = Astro.props as { ev: Ev; tab: string };
 const user = Astro.locals.user;
 const base = `/e/${ev.slug}`;
 const tabs = [
-  ['overview', base, 'Overview'],
+  ['overview', base, 'Info'],
   ['players', `${base}/players`, 'Players'],
   ...(ev.bracket ? [['bracket', `${base}/bracket`, 'Bracket']] : []),
-  ...(ev.status !== 'draft' && ev.rules.sheets !== 'hidden' ? [['room', `${base}/room`, 'Sheet room']] : []),
-  ...(user ? [['entry', `${base}/entry`, 'My entry']] : []),
+  ...(ev.status !== 'draft' && ev.rules.sheets !== 'hidden' ? [['room', `${base}/room`, 'Battle']] : []),
+  ...(user ? [['entry', `${base}/entry`, 'Team Submission']] : []),
   ...(runsEvent(user, ev) ? [['manage', `${base}/manage`, 'Manage']] : []),
 ];
 ---

@@ -37,3 +37,4 @@
 - 30 NOV 2026: No draw farming: draws are remembered per event by account and by in-game name (migration 0005 draw_memory), so leaving and signing up again brings back the same draw; one sign-up per in-game name; an in-game name is required to sign up; host "Reset draw" forgets it. Item box opens a browsable list with descriptions.
 - 30 NOV 2026: A host removing a player also forgets their draw (clean start); a player leaving on their own keeps it.
 - 30 NOV 2026: Hosts/admins can edit a player's draw on Manage: × takes a letter/type away, the + box gives one; team re-checked, logged in History.
+- 30 NOV 2026: Event tabs renamed: Info, Players, (Bracket), Battle, Team Submission, Manage.

@@ -41,6 +41,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - Roles: player / host / moderator (host + can switch people between player and host) / admin. Admin menu: New event, My events, Members.
 - Dates: a date box + a typed time tidied to "7:30 PM" (Base.astro); sign-ups close is listed before the event start. Letter draws: per-Pokémon letter overrides as chips (draw.letterOverrides) with an "Iron Paradoxes (second word)" add-all button; ironSurname is only read for old events. Overview shows a big countdown (sign-ups close, then start).
 - Draws: letters, types or Pokédex colors (scripts/data/colors.json from PokeAPI).
+- Event tabs (Grant, 30 NOV 2026): Info, Players, (Bracket once started), Battle (the sheet room), Team Submission, Manage.
 - Sheet rooms for events live inside the event (/e/<slug>/room tab, entrants and hosts join automatically). The Team sheets menu page is only "Make a sheet" (no room list or room creation). Header menu for hosts is "Admin".
 - Team input: Showdown text, a name list, or a PokéPaste link (pokepast.es/<id>; the Worker fetches /<id>/json and saves the text, so later edits to the paste don't change a locked team).
 - Pokémon list (src/data/dex.json) = ARdex's species.json names exactly (scripts/dex.mjs filters to them when ARdex sits next to this repo); form art ids corrected from PokeAPI pokemon.csv (scripts/data/pokeapi-ids.json) where ARdex reuses the base id.
