@@ -92,24 +92,38 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
       // datetime-local inputs: show stored UTC in local time, send the offset along
       document.querySelectorAll<HTMLInputElement>('input[data-iso]').forEach((i) => { const d = new Date(i.dataset.iso!); if (!isNaN(+d)) i.value = new Date(+d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); });
       document.querySelectorAll<HTMLInputElement>('input[name=tz]').forEach((i) => (i.value = String(new Date().getTimezoneOffset())));
-      // Easier date + time: a date box and a time list (every 15 minutes) instead of the scrolling datetime picker.
+      // Easier date + time: a date box and a typed time ("7", "730", "7:30p", "19:30") that's tidied to "7:30 PM".
+      const parseTime = (raw: string): string | null => {
+        const t = raw.trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, '');
+        if (!t) return null;
+        const m = t.match(/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/);
+        if (!m) return null;
+        let h = Number(m[1]); const min = Number(m[2] ?? 0); const ap = m[3]?.[0];
+        if (min > 59 || h > 23 || (ap && (h < 1 || h > 12))) return null;
+        if (ap === 'p' && h < 12) h += 12;
+        if (ap === 'a' && h === 12) h = 0;
+        return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+      };
+      const showTime = (v: string) => { const [h, mm] = v.split(':').map(Number); return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
       document.querySelectorAll<HTMLInputElement>('input[type=datetime-local]').forEach((dt) => {
         const wrap = document.createElement('span'); wrap.className = 'dtpick';
         const day = document.createElement('input'); day.type = 'date'; day.className = 'field';
-        const time = document.createElement('select'); time.className = 'field';
-        const opts = ['<option value="">Time…</option>'];
-        for (let m = 0; m < 1440; m += 15) {
-          const h = Math.floor(m / 60), mm = m % 60, v = `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-          opts.push(`<option value="${v}">${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}</option>`);
-        }
-        time.innerHTML = opts.join('');
+        const time = document.createElement('input'); time.type = 'text'; time.className = 'field'; time.placeholder = 'e.g. 7:30 PM'; time.inputMode = 'text'; time.autocomplete = 'off';
         const [d0, t0] = dt.value.split('T');
         day.value = d0 ?? '';
-        if (t0) { const v = t0.slice(0, 5); if (![...time.options].some((o) => o.value === v)) time.insertAdjacentHTML('beforeend', `<option value="${v}">${v}</option>`); time.value = v; }
-        const sync = () => { dt.value = day.value ? `${day.value}T${time.value || '12:00'}` : ''; dt.dispatchEvent(new Event('change', { bubbles: true })); };
-        day.addEventListener('change', (e) => { e.stopPropagation(); if (day.value && !time.value) time.value = '12:00'; sync(); });
-        time.addEventListener('change', (e) => { e.stopPropagation(); sync(); });
+        let tv = t0 ? t0.slice(0, 5) : '';
+        if (tv) time.value = showTime(tv);
+        const sync = () => { dt.value = day.value ? `${day.value}T${tv || '12:00'}` : ''; dt.dispatchEvent(new Event('change', { bubbles: true })); };
+        day.addEventListener('change', (e) => { e.stopPropagation(); if (day.value && !tv) { tv = '12:00'; time.value = showTime(tv); } sync(); });
         day.addEventListener('input', (e) => e.stopPropagation());
+        time.addEventListener('input', (e) => { e.stopPropagation(); time.classList.remove('bad'); });
+        const fix = () => {
+          const p = parseTime(time.value);
+          if (p) { tv = p; time.value = showTime(p); time.classList.remove('bad'); sync(); }
+          else if (time.value.trim()) { time.classList.add('bad'); time.title = 'Type a time like 7:30 PM'; }
+        };
+        time.addEventListener('change', (e) => { e.stopPropagation(); fix(); });
+        time.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fix(); } });
         dt.type = 'hidden';
         wrap.append(day, time);
         dt.after(wrap);

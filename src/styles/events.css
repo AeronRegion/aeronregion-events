@@ -439,3 +439,7 @@ html[data-theme='dark'] .btn.signin, html[data-theme='dark'] .btn.signin:hover {
 .setcard .blankchip { width: 80px; height: 16px; display: inline-block; border: 1px dashed var(--line); border-radius: 8px; }
 .setcard .clr { position: absolute; left: .7rem; bottom: .7rem; width: 96px; }
 @media (max-width: 700px) { .setcard { grid-template-columns: 64px minmax(0, 1fr); } .setcard .art { width: 64px; height: 64px; } .setcard .art img { width: 64px; height: 64px; } .setcard .moves { grid-column: 1 / -1; } }
+.field.bad { border-color: #b3261e !important; outline: 2px solid #b3261e; }
+.ovr { display: grid; gap: .45rem; margin-top: .5rem; }
+.ovrow { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.ovrow select { width: 4.5rem; }

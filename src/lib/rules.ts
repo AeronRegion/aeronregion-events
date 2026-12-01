@@ -8,6 +8,7 @@ export type DrawRules = {
   unique: boolean;        // true: a letter/type someone kept is gone for everyone else
   redraw: string[][];     // drawing all of a set lets the player redraw one of them (e.g. [["U","Q"]])
   ironSurname: boolean;   // Iron Paradoxes count under their second word
+  letterOverrides?: Record<string, string>; // species -> letter it counts under (host's choice)
 };
 
 export type TeamRules = {
@@ -129,7 +130,8 @@ export function describe(r: Rules): [string, string][] {
     const left = d.kind === 'letters' ? LETTERS.filter((l) => !d.pool.includes(l)) : [];
     if (left.length) out.push(['Not in the draw', left.join(', ')]);
     if (d.redraw.length) out.push(['Redraw', d.redraw.map((s) => `drawing ${s.join(' and ')} together lets you redraw one`).join('; ')]);
-    if (d.kind === 'letters' && d.ironSurname) out.push(['Prefix names', 'count under their second word (Iron Hands is H)']);
+    if (d.kind === 'letters' && d.ironSurname) out.push(['Iron Paradoxes', 'count under their second word (Iron Hands is H)']);
+    if (d.kind === 'letters' && Object.keys(d.letterOverrides ?? {}).length) out.push(['Letter overrides', Object.entries(d.letterOverrides!).map(([k, v]) => `${k} = ${v}`).join(', ')]);
     if (d.kind === 'colors') out.push(['Colors', 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia)']);
   }
   const t = r.team;

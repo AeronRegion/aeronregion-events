@@ -34,8 +34,8 @@ if (f0) {
     <label>Format <select class="field" name="preset">{['vgc', 'alphabet', 'monotype'].map((k) => <option value={k}>{PRESETS[k].label}</option>)}</select><small>A starting point. Every setting can be changed after.</small></label>
     <label>Rules link <small>optional: PDF, Google Doc or Discord post</small><input class="field" name="rules_url" type="url" value={f0 ? str(f0, 'rules_url') : ''} placeholder="https://…" /></label>
     <div class="two">
-      <label>Starts <small>your local time</small><input class="field" type="datetime-local" name="starts" /></label>
-      <label>Registration closes <small>teams lock then</small><input class="field" type="datetime-local" name="closes" /></label>
+      <label>Sign-ups close <small>teams lock then</small><input class="field" type="datetime-local" name="closes" /></label>
+      <label>Event starts <small>your local time</small><input class="field" type="datetime-local" name="starts" /></label>
     </div>
     <div><button class="btn primary">Create draft</button></div>
   </form>

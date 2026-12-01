@@ -39,6 +39,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - Restricted slots: a number per team + which groups count (Legendaries, Mythicals, Paradoxes, Ultra Beasts) + an "Also restricted" list; the shown restricted list leaves out banned Pokémon. OHKO moves are one checkbox. "Players must fill in": item / ability / moves / Tera checkboxes; EVs and natures are never asked for.
 - Entry page team input: a builder (ARdex set-card style: Pokémon, item, ability, Tera, 4 moves from the Pokémon's learnset; public/teamdata.json from scripts/teamdata.mjs) with a "Paste Showdown text or PokéPaste" tab.
 - Roles: player / host / moderator (host + can switch people between player and host) / admin. Admin menu: New event, My events, Accounts & roles.
+- Dates: a date box + a typed time tidied to "7:30 PM" (Base.astro); sign-ups close is listed before the event start. Letter draws: Iron Paradox checkbox + per-Pokémon letter overrides (draw.letterOverrides).
 - Draws: letters, types or Pokédex colors (scripts/data/colors.json from PokeAPI).
 - Sheet rooms for events live inside the event (/e/<slug>/room tab, entrants and hosts join automatically). The Team sheets menu page is only "Make a sheet" (no room list or room creation). Header menu for hosts is "Admin".
 - Team input: Showdown text, a name list, or a PokéPaste link (pokepast.es/<id>; the Worker fetches /<id>/json and saves the text, so later edits to the paste don't change a locked team).

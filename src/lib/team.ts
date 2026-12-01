@@ -87,7 +87,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (req.tera && !set.tera) errors.push(`${m.n}: add its Tera type.`);
     if (set.moves.length > 4) errors.push(`${m.n} has more than 4 moves.`);
     // Draw restriction
-    if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname))) errors.push(`${m.n} doesn't start with ${kept.join(' or ')}.`);
+    if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname, rules.draw.letterOverrides))) errors.push(`${m.n} doesn't start with ${kept.join(' or ')}.`);
     if (rules.draw.kind === 'types' && kept.length && !kept.some((ty) => m.t.includes(ty))) errors.push(`${m.n} isn't ${kept.join(' or ')} type.`);
     if (rules.draw.kind === 'colors' && kept.length && !kept.includes(m.c)) errors.push(`${m.n} is ${m.c} in the Pokédex, not ${kept.join(' or ')}.`);
     sets.push(set);
