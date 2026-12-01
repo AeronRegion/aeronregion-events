@@ -58,7 +58,7 @@ if (Astro.request.method === 'POST') {
         const pool = kind === 'types' ? TYPES.filter((t) => f.getAll('dtypes').includes(t))
           : kind === 'colors' ? COLORS.filter((c) => f.getAll('dcolors').includes(c))
           : lines(str(f, 'dpool').toUpperCase().replace(/[^A-Z,\n ]/g, '').replace(/ +/g, ',')).filter((l) => LETTERS.includes(l));
-        r.draw = { kind, count: Math.max(1, num(f, 'dcount', 2)), keep: Math.max(1, num(f, 'dkeep', 2)), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: str(f, 'dredraw').split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), ironSurname: bool(f, 'diron'), letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
+        r.draw = { kind, count: Math.max(1, num(f, 'dcount', 2)), keep: Math.max(1, num(f, 'dkeep', 2)), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: str(f, 'dredraw').split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), ironSurname: false, letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
         if (r.draw.keep > r.draw.count) r.draw.keep = r.draw.count;
         if (kind !== 'none' && r.draw.pool.length < r.draw.count) return back('The draw pool needs at least as many entries as are drawn.', 'bad');
         const require = { item: bool(f, 'req_item'), ability: bool(f, 'req_ability'), moves: bool(f, 'req_moves'), tera: bool(f, 'req_tera') };
@@ -160,6 +160,9 @@ if (Astro.request.method === 'POST') {
 const entries = await getEntries(ev.id);
 const legal = entries.filter((e) => e.sets?.length && !e.errors?.length).length;
 const r = ev.rules;
+// Letter overrides shown in the editor; the old "Iron Paradoxes use their second word" switch becomes explicit rows
+const ironRows = Object.fromEntries([...new Set(mons.filter((m) => /^Iron /.test(m.b)).map((m) => m.b))].map((b) => [b, b.slice(5, 6).toUpperCase()]));
+const ovr = { ...(r.draw.ironSurname ? ironRows : {}), ...(r.draw.letterOverrides ?? {}) };
 // Lists for the ban pickers (same names and icons as ARdex)
 const pickData = JSON.stringify({
   mons: mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m), m.t.join('/'), formLabel(m), exactLabel(m), m.bf ?? '']),
@@ -282,12 +285,15 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
             <div class="checks">{COLORS.map((c) => <label class="check"><input type="checkbox" name="dcolors" value={c} checked={r.draw.kind !== 'colors' || r.draw.pool.includes(c)} /> <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span></label>)}</div></div>
           <label class="check" data-draw><input type="checkbox" name="dunique" checked={r.draw.unique} /> Each pick goes to one player only</label>
           <label data-draw>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
-          <label class="check" data-for="letters"><input type="checkbox" name="diron" checked={r.draw.ironSurname} /> Iron Paradoxes count by their second word (Iron Hands = H)</label>
           <div data-for="letters" class="ovr">
-            <span class="sublbl">Letter overrides <small class="soft" style="font-weight:400">a Pokémon that counts under a different letter</small></span>
-            <div id="ovrrows"></div>
-            <div class="row"><input class="field pin" id="ovrin" placeholder="Add a Pokémon…" autocomplete="off" style="width:16rem" /></div>
-            <textarea name="dovr" id="dovr" hidden>{Object.entries(r.draw.letterOverrides ?? {}).map(([k, v]) => `${k}=${v}`).join('\n')}</textarea>
+            <span class="sublbl">Letter overrides <small class="soft" style="font-weight:400">Pokémon that count under a different letter</small></span>
+            <div class="chips" id="ovrrows"></div>
+            <div class="row">
+              <input class="field pin" id="ovrin" placeholder="Add a Pokémon…" autocomplete="off" style="width:16rem" />
+              <span class="soft" style="font-size:.85rem">Add all:</span>
+              <button type="button" class="btn sm2" id="ovriron">Iron Paradoxes (second word)</button>
+            </div>
+            <textarea name="dovr" id="dovr" hidden>{Object.entries(ovr).map(([k, v]) => `${k}=${v}`).join('\n')}</textarea>
           </div>
           {entries.some((e) => e.draw) && <p class="hint">Players who already drew keep their draw; reset it in the players list if needed.</p>}
         </fieldset>
@@ -488,10 +494,14 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     const save = () => { ovTa.value = rows.map(([k, v]) => `${k}=${v}`).join('\n'); ovTa.dispatchEvent(new Event('change', { bubbles: true })); };
     const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     const drawO = () => {
-      box.innerHTML = rows.map(([k, v], i) => { const m = byName.get(k); return `<div class="ovrow"><span class="chip2">${m ? `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">` : ''}${k}</span><span class="soft">counts as</span><select class="field" data-o="${i}">${L.map((x) => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select><button type="button" class="btn sm2" data-od="${i}" aria-label="Remove">×</button></div>`; }).join('');
+      box.innerHTML = rows.length ? rows.map(([k, v], i) => { const m = byName.get(k); return `<span class="chip2 ovchip">${m ? `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">` : ''}${k}<span class="arrow" aria-hidden="true">→</span><select class="letter" data-o="${i}" aria-label="Letter for ${k}">${L.map((x) => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select><button type="button" class="x" data-od="${i}" aria-label="Remove ${k}">×</button></span>`; }).join('') : '<span class="soft">None.</span>';
     };
     box.addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.dataset.o) { e.stopPropagation(); rows[+t.dataset.o][1] = t.value; save(); } });
     box.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.dataset.od) { rows.splice(+t.dataset.od, 1); drawO(); save(); } });
+    document.getElementById('ovriron')!.addEventListener('click', () => {
+      species.filter((m) => /^Iron /.test(m[1])).forEach((m) => { if (!rows.some((r) => r[0] === m[1])) rows.push([m[1], m[1].slice(5, 6).toUpperCase()]); });
+      drawO(); save();
+    });
     const oin = document.getElementById('ovrin') as HTMLInputElement;
     autocomplete(oin, () => species.map((m) => ({ label: m[1], icon: m[2], fb: m[4], type: m[5] })), (it) => {
       if (!rows.some((r) => r[0] === it.label)) { rows.push([it.label, it.label[0].toUpperCase()]); drawO(); save(); }

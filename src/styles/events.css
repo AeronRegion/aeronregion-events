@@ -443,3 +443,15 @@ html[data-theme='dark'] .btn.signin, html[data-theme='dark'] .btn.signin:hover {
 .ovr { display: grid; gap: .45rem; margin-top: .5rem; }
 .ovrow { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .ovrow select { width: 4.5rem; }
+.ovchip .arrow { color: var(--ink-soft); margin: 0 .1rem 0 .2rem; }
+.ovchip select.letter { font: inherit; font-weight: 700; width: auto; padding: 0 .15rem; border: 1px solid var(--line); background: var(--petal); color: var(--ink); cursor: pointer; }
+.ovchip select.letter:hover { border-color: var(--brick); }
+.ovchip select.letter:focus-visible { outline: 2px solid var(--ink); }
+/* Event overview countdown */
+.countdown { text-align: center; padding: 1.2rem 1rem 1rem; margin: 0 0 1.8rem; background: var(--brick); color: var(--on-brick); border: 2px solid var(--ink); }
+.countdown .cdlabel { margin: 0 0 .4rem; font-family: var(--font-ui); font-weight: 600; font-size: 1.05rem; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
+.cdnums { display: flex; justify-content: center; gap: clamp(.6rem, 3vw, 2.2rem); }
+.cdnums span { display: grid; min-width: 4.5rem; }
+.cdnums b { font-family: var(--font-pixel); font-weight: 700; font-size: clamp(2.4rem, 8vw, 4.6rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.cdnums small { font-size: .8rem; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
+.countdown .cdwhen { margin: .6rem 0 0; color: var(--on-brick); opacity: .75; font-size: .9rem; }

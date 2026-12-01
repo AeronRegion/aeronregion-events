@@ -21,9 +21,25 @@ const banned = (ev?.rules.team.bans ?? []).map((b) => {
   const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
   return { label: m ? (exact && forms > 1 ? exactLabel(m) : formLabel(m)) : b.replace(/^=/, ''), icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' };
 });
+// Big countdown: to sign-ups closing while they're open, then to the start
+const now = Date.now();
+const future = (iso: string | null) => !!iso && +new Date(iso) > now;
+const cd = ev && ev.status !== 'done' && ev.status !== 'live'
+  ? (ev.status === 'open' && future(ev.reg_closes_at) ? { label: 'Sign-ups close in', at: ev.reg_closes_at!, next: future(ev.starts_at) ? ev.starts_at : null, nextLabel: 'Event starts in' }
+    : future(ev.starts_at) ? { label: 'Event starts in', at: ev.starts_at!, next: null, nextLabel: null } : null)
+  : null;
 ---
 <Base title={ev.name} description={ev.description.slice(0, 160) || `${ev.name}: Aeron Region event`}>
   <EvHead ev={ev} tab="overview" />
+  {cd && (
+    <section class="countdown" data-to={cd.at} data-next={cd.next ?? ''} data-nextlabel={cd.nextLabel ?? ''} aria-live="off">
+      <p class="cdlabel">{cd.label}</p>
+      <div class="cdnums" role="timer">
+        <span><b data-u="d">–</b><small>days</small></span><span><b data-u="h">–</b><small>hours</small></span><span><b data-u="m">–</b><small>minutes</small></span><span><b data-u="s">–</b><small>seconds</small></span>
+      </div>
+      <p class="cdwhen soft"><When iso={cd.at} /></p>
+    </section>
+  )}
   <div class="grid2">
     <div class="stack">
       {ev.description && <section><h2>About</h2><p class="desc">{ev.description}</p></section>}
@@ -48,8 +64,8 @@ const banned = (ev?.rules.team.bans ?? []).map((b) => {
       </div>
       <div class="panel band" style="background:var(--brick-deep)">
         <dl class="kv2" style="grid-template-columns:1fr">
-          <dt>Starts</dt><dd><When iso={ev.starts_at} /></dd>
-          <dt>Registration closes</dt><dd><When iso={ev.reg_closes_at} /></dd>
+          <dt>Sign-ups close</dt><dd><When iso={ev.reg_closes_at} /></dd>
+          <dt>Event starts</dt><dd><When iso={ev.starts_at} /></dd>
           <dt>Players</dt><dd>{count}</dd>
           {hosts.length > 0 && <><dt>Hosts</dt><dd>{hosts.map((h) => h.ign || h.name).join(', ')}</dd></>}
         </dl>
@@ -57,3 +73,19 @@ const banned = (ev?.rules.team.bans ?? []).map((b) => {
     </aside>
   </div>
 </Base>
+<script>
+  // Ticks every second; when sign-ups close it moves on to the start time.
+  const cdEl = document.querySelector<HTMLElement>('.countdown');
+  if (cdEl) {
+    let to = +new Date(cdEl.dataset.to!);
+    const set = (u: string, v: number) => { const b = cdEl.querySelector(`[data-u=${u}]`); if (b) b.textContent = String(v).padStart(2, '0'); };
+    const tick = () => {
+      let ms = to - Date.now();
+      if (ms <= 0 && cdEl.dataset.next) { to = +new Date(cdEl.dataset.next); cdEl.querySelector('.cdlabel')!.textContent = cdEl.dataset.nextlabel!; cdEl.dataset.next = ''; ms = to - Date.now(); }
+      if (ms <= 0) { cdEl.querySelector('.cdlabel')!.textContent = 'Starting now'; ms = 0; }
+      const t = Math.floor(ms / 1000);
+      set('d', Math.floor(t / 86400)); set('h', Math.floor(t / 3600) % 24); set('m', Math.floor(t / 60) % 60); set('s', t % 60);
+    };
+    tick(); setInterval(tick, 1000);
+  }
+</script>
