@@ -54,7 +54,7 @@ export function exportTeam(sets: PokeSet[], namesOnly = false): string {
 export const isBanned = (m: Mon, bans: string[]) => bans.some((b) => b.startsWith('=') ? toId(b.slice(1)) === toId(m.n) : toId(b) === toId(m.b) || toId(b) === toId(m.n));
 
 /** Counts as restricted under this event's rules (its groups, plus the extra list). */
-export const restrictedBy = (m: Mon, t: Rules['team']) => (!!m.g && t.restrictedGroups.some((g) => m.g!.includes(g))) || isBanned(m, t.restrictedExtra);
+export const restrictedBy = (m: Mon, t: Rules['team']) => ((!!m.g && t.restrictedGroups.some((g) => m.g!.includes(g))) || isBanned(m, t.restrictedExtra)) && !isBanned(m, t.restrictedExclude ?? []);
 
 /**
  * Checks a team. `kept` is what the player drew and kept (letters or a type).

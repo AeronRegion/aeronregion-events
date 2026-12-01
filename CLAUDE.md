@@ -43,4 +43,6 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - Draws: letters, types or Pokédex colors (scripts/data/colors.json from PokeAPI).
 - Sheet rooms for events live inside the event (/e/<slug>/room tab, entrants and hosts join automatically). The Team sheets menu page is only "Make a sheet" (no room list or room creation). Header menu for hosts is "Admin".
 - Team input: Showdown text, a name list, or a PokéPaste link (pokepast.es/<id>; the Worker fetches /<id>/json and saves the text, so later edits to the paste don't change a locked team).
+- Pokémon list (src/data/dex.json) = ARdex's species.json names exactly (scripts/dex.mjs filters to them when ARdex sits next to this repo); form art ids corrected from PokeAPI pokemon.csv (scripts/data/pokeapi-ids.json) where ARdex reuses the base id.
+- Letter pool editor: one row of 26 letter buttons, click cycles white (in) -> red (out) -> blue (redraw set) (Grant, 30 NOV 2026).
 - Sprites: PokéAPI HOME artwork, box icons, SV type icons (same as ARdex). Pokémon names link to ARdex.

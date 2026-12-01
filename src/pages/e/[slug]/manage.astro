@@ -67,6 +67,7 @@ if (Astro.request.method === 'POST') {
           fullSets: require.item && require.ability && require.moves, require,
           restrictedGroups: ['L', 'M', 'P', 'U'].filter((g) => f.getAll('rgroups').includes(g)),
           restrictedExtra: lines(str(f, 'trextra')).filter((x) => !bans.includes(x)),
+          restrictedExclude: lines(str(f, 'trexcl')),
           banOHKO: bool(f, 'tohko'),
           bans, banMoves: lines(str(f, 'tbanmoves')), banAbilities: lines(str(f, 'tbanabilities')), banItems: lines(str(f, 'tbanitems')) };
         await set('rules_json = ?', JSON.stringify(r));
@@ -278,20 +279,28 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
             <label data-draw>Keep how many <input class="field" type="number" min="1" max="6" name="dkeep" value={r.draw.keep} /></label>
           </div>
           <p class="hint" data-for="colors">Each Pokémon's color is its Pokédex color (the one ARdex and Bulbapedia list).</p>
-          <label data-for="letters">Letters in the draw <input class="field" name="dpool" value={r.draw.kind === 'letters' ? r.draw.pool.join(' ') : LETTERS.join(' ')} /></label>
+          <div data-for="letters">
+            <span class="sublbl">Letters in the draw <small class="soft" style="font-weight:400">click a letter to switch it: in the draw → out → redraw</small></span>
+            <div class="lrow" id="lrow" role="group" aria-label="Letters in the draw"></div>
+            <p class="hint lkey"><span class="lk in"></span> in the draw <span class="lk out"></span> left out <span class="lk rd"></span> redraw: drawing all the blue letters together lets the player redraw one</p>
+            <input type="hidden" name="dpool" id="dpool" value={r.draw.kind === 'letters' ? r.draw.pool.join(' ') : LETTERS.join(' ')} />
+          </div>
           <div data-for="types"><span class="sublbl">Types in the draw</span>
             <div class="checks">{TYPES.map((t) => <label class="check"><input type="checkbox" name="dtypes" value={t} checked={r.draw.kind !== 'types' || r.draw.pool.includes(t)} /> <span class="chip" data-type={t}>{t}</span></label>)}</div></div>
           <div data-for="colors"><span class="sublbl">Colors in the draw</span>
             <div class="checks">{COLORS.map((c) => <label class="check"><input type="checkbox" name="dcolors" value={c} checked={r.draw.kind !== 'colors' || r.draw.pool.includes(c)} /> <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span></label>)}</div></div>
           <label class="check" data-draw><input type="checkbox" name="dunique" checked={r.draw.unique} /> Each pick goes to one player only</label>
-          <label data-draw>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
+          <label data-draw data-notletters>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" id="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
           <div data-for="letters" class="ovr">
             <span class="sublbl">Letter overrides <small class="soft" style="font-weight:400">Pokémon that count under a different letter</small></span>
             <div class="chips" id="ovrrows"></div>
             <div class="row">
               <input class="field pin" id="ovrin" placeholder="Add a Pokémon…" autocomplete="off" style="width:16rem" />
               <span class="soft" style="font-size:.85rem">Add all:</span>
-              <button type="button" class="btn sm2" id="ovriron">Iron Paradoxes (second word)</button>
+              <button type="button" class="btn sm2" data-ovset="iron">Iron Paradoxes</button>
+              <button type="button" class="btn sm2" data-ovset="Rotom">Rotom forms</button>
+              <button type="button" class="btn sm2" data-ovset="Ogerpon">Ogerpon masks</button>
+              <button type="button" class="btn sm2" id="ovrclear">Clear</button>
             </div>
             <textarea name="dovr" id="dovr" hidden>{Object.entries(ovr).map(([k, v]) => `${k}=${v}`).join('\n')}</textarea>
           </div>
@@ -321,13 +330,12 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           <div data-restr>
             <span class="sublbl">Counts as restricted</span>
             <div class="checks">{RESTRICT_GROUPS.map(([g, l]) => <label class="check"><input type="checkbox" name="rgroups" value={g} checked={r.team.restrictedGroups.includes(g)} /> {l}</label>)}</div>
-            <div class="picker" data-kind="mons" data-name="trextra" style="margin-top:.6rem">
-              <span class="lbl">Also restricted <small>other Pokémon that use a restricted slot</small></span>
-              <div class="chips"></div>
-              <div class="row"><input class="field pin" placeholder="Add a Pokémon…" autocomplete="off" /></div>
-              <textarea name="trextra" hidden>{r.team.restrictedExtra.join('\n')}</textarea>
-            </div>
-            <details class="more"><summary id="restrcount">Restricted Pokémon</summary><div class="banicons" id="restrlist" style="margin-top:.5rem"></div><p class="hint">Banned Pokémon aren't listed here.</p></details>
+            <div class="row" style="margin-top:.6rem"><input class="field pin" id="rin" placeholder="Add a Pokémon to the list…" autocomplete="off" style="width:16rem" /></div>
+            <details class="more" open><summary id="restrcount">Restricted Pokémon</summary>
+              <div class="banicons" id="restrlist" style="margin-top:.5rem"></div>
+              <p class="hint">× takes a Pokémon off the list. Banned Pokémon aren't listed.</p></details>
+            <textarea name="trextra" hidden>{r.team.restrictedExtra.join('\n')}</textarea>
+            <textarea name="trexcl" hidden>{(r.team.restrictedExclude ?? []).join('\n')}</textarea>
           </div>
         </fieldset>
       </section>
@@ -483,53 +491,103 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   const syncBt = () => document.querySelectorAll<HTMLElement>('[data-bt]').forEach((el) => (el.hidden = bt!.value !== el.dataset.bt));
   bt?.addEventListener('change', syncBt); if (bt) syncBt();
 
+  // Letters in the draw: one row; click cycles green (in) → red (out) → blue (redraw set) → green
+  const lrow = document.getElementById('lrow');
+  if (lrow) {
+    const pIn = document.getElementById('dpool') as HTMLInputElement, rTa = document.getElementById('dredraw') as HTMLTextAreaElement;
+    const AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const pool = new Set(pIn.value.toUpperCase().split(/[^A-Z]+/).filter(Boolean));
+    const red = new Set(rTa.value.toUpperCase().split(/[^A-Z]+/).filter(Boolean));
+    const drawL = () => { lrow.innerHTML = AZ.map((l) => { const st = !pool.has(l) ? 'out' : red.has(l) ? 'rd' : 'in'; return `<button type="button" class="lt2 ${st}" data-l="${l}" aria-label="${l}: ${st === 'out' ? 'left out' : st === 'rd' ? 'redraw' : 'in the draw'}">${l}</button>`; }).join(''); };
+    const saveL = () => {
+      pIn.value = AZ.filter((l) => pool.has(l)).join(' ');
+      const rs = AZ.filter((l) => red.has(l) && pool.has(l));
+      rTa.value = rs.length > 1 ? rs.join(' ') : '';
+      pIn.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    lrow.addEventListener('click', (e) => {
+      const l = (e.target as HTMLElement).dataset.l; if (!l) return;
+      if (pool.has(l) && !red.has(l)) pool.delete(l); else if (!pool.has(l)) { pool.add(l); red.add(l); } else red.delete(l);
+      drawL(); saveL();
+    });
+    drawL();
+    // the redraw text box is only for type/color draws now
+    const syncR = () => document.querySelectorAll<HTMLElement>('[data-notletters]').forEach((el) => (el.hidden = (document.getElementById('dkind') as HTMLSelectElement).value !== 'types' && (document.getElementById('dkind') as HTMLSelectElement).value !== 'colors'));
+    document.getElementById('dkind')?.addEventListener('change', syncR); syncR();
+  }
+
   // Letter overrides: pick a Pokémon, choose its letter. Saved as "Name=L" lines.
   const ovTa = document.getElementById('dovr') as HTMLTextAreaElement | null;
   if (ovTa) {
     const PDo: Record<string, string[][]> = JSON.parse(document.getElementById('pickdata')?.textContent || '{}');
-    const species = [...new Map((PDo.mons ?? []).map((m) => [m[1], m])).values()]; // one per species
-    const byName = new Map(species.map((m) => [m[1], m]));
+    const species = (PDo.mons ?? []).filter((m) => !/-(Mega|Gmax|Totem|Primal|Tera)/.test(m[0])); // species and their forms
+    const byName = new Map(species.map((m) => [m[0], m]));
     let rows: [string, string][] = ovTa.value.split('\n').map((l) => l.split('=')).filter((p) => p[0] && p[1]).map((p) => [p[0].trim(), p[1].trim()]);
     const box = document.getElementById('ovrrows')!;
     const save = () => { ovTa.value = rows.map(([k, v]) => `${k}=${v}`).join('\n'); ovTa.dispatchEvent(new Event('change', { bubbles: true })); };
     const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     const drawO = () => {
-      box.innerHTML = rows.length ? rows.map(([k, v], i) => { const m = byName.get(k); return `<span class="chip2 ovchip">${m ? `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">` : ''}${k}<span class="arrow" aria-hidden="true">→</span><select class="letter" data-o="${i}" aria-label="Letter for ${k}">${L.map((x) => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select><button type="button" class="x" data-od="${i}" aria-label="Remove ${k}">×</button></span>`; }).join('') : '<span class="soft">None.</span>';
+      box.innerHTML = rows.length ? rows.map(([k, v], i) => { const m = byName.get(k); return `<span class="chip2 ovchip">${m ? `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">` : ''}${m ? m[6] : k}<span class="arrow" aria-hidden="true">→</span><select class="letter" data-o="${i}" aria-label="Letter for ${k}">${L.map((x) => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('')}</select><button type="button" class="x" data-od="${i}" aria-label="Remove ${k}">×</button></span>`; }).join('') : '<span class="soft">None.</span>';
     };
     box.addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.dataset.o) { e.stopPropagation(); rows[+t.dataset.o][1] = t.value; save(); } });
     box.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.dataset.od) { rows.splice(+t.dataset.od, 1); drawO(); save(); } });
-    document.getElementById('ovriron')!.addEventListener('click', () => {
-      species.filter((m) => /^Iron /.test(m[1])).forEach((m) => { if (!rows.some((r) => r[0] === m[1])) rows.push([m[1], m[1].slice(5, 6).toUpperCase()]); });
+    // Sets: Irons by their second word; forms (Rotom, Ogerpon masks) by their form name
+    document.querySelectorAll<HTMLButtonElement>('[data-ovset]').forEach((btn) => btn.addEventListener('click', () => {
+      const set = btn.dataset.ovset!;
+      const pick = set === 'iron' ? species.filter((m) => /^Iron /.test(m[1]) && m[0] === m[1]).map((m) => [m[0], m[0].slice(5, 6)])
+        : species.filter((m) => m[1] === set && m[0] !== m[1]).map((m) => [m[0], m[0].slice(set.length + 1, set.length + 2)]);
+      pick.forEach(([n, l]) => { const i = rows.findIndex((r) => r[0] === n); if (i >= 0) rows[i][1] = l.toUpperCase(); else rows.push([n, l.toUpperCase()]); });
       drawO(); save();
-    });
+    }));
+    document.getElementById('ovrclear')!.addEventListener('click', () => { if (rows.length && confirm('Remove every letter override?')) { rows = []; drawO(); save(); } });
     const oin = document.getElementById('ovrin') as HTMLInputElement;
-    autocomplete(oin, () => species.map((m) => ({ label: m[1], icon: m[2], fb: m[4], type: m[5] })), (it) => {
-      if (!rows.some((r) => r[0] === it.label)) { rows.push([it.label, it.label[0].toUpperCase()]); drawO(); save(); }
+    autocomplete(oin, () => species.map((m) => ({ label: m[6], value: m[0], icon: m[2], fb: m[4], type: m[5] })), (it) => {
+      const n = it.value ?? it.label;
+      if (!rows.some((r) => r[0] === n)) { rows.push([n, n[0].toUpperCase()]); drawO(); save(); }
       oin.value = '';
     });
     oin.addEventListener('input', (e) => e.stopPropagation()); oin.addEventListener('change', (e) => e.stopPropagation());
     drawO();
   }
 
-  // Restricted slots: show the settings only with a limit, and list who counts (minus banned Pokémon)
+  // Restricted slots: one list (the ticked groups + added Pokémon − removed − banned); × takes one off, the box adds one.
   const rsel = document.getElementById('trestricted') as HTMLSelectElement | null;
   const restrBox = document.querySelector<HTMLElement>('[data-restr]');
+  const taOf = (n: string) => document.querySelector(`textarea[name=${n}]`) as HTMLTextAreaElement;
+  const linesOf = (n: string) => (taOf(n)?.value ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const setLines = (n: string, v: string[]) => { const t = taOf(n); t.value = [...new Set(v)].join('\n'); t.dispatchEvent(new Event('change', { bubbles: true })); };
+  const allMons: string[][] = (JSON.parse(document.getElementById('pickdata')?.textContent || '{}').mons) ?? [];
+  const idf = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hit = (m: string[], list: string[]) => list.some((b) => b.startsWith('=') ? idf(b.slice(1)) === idf(m[0]) : idf(b) === idf(m[1]) || idf(b) === idf(m[0]));
   const restrList = () => {
     if (!rsel || !restrBox) return;
     restrBox.hidden = rsel.value === '-1';
-    const all: string[][] = (JSON.parse(document.getElementById('pickdata')?.textContent || '{}').mons) ?? [];
-    const lines = (n: string) => ((document.querySelector(`textarea[name=${n}]`) as HTMLTextAreaElement)?.value ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
-    const idf = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const hit = (m: string[], list: string[]) => list.some((b) => b.startsWith('=') ? idf(b.slice(1)) === idf(m[0]) : idf(b) === idf(m[1]) || idf(b) === idf(m[0]));
     const groups = [...document.querySelectorAll<HTMLInputElement>('input[name=rgroups]:checked')].map((c) => c.value);
-    const bans = lines('tbans'), extra = lines('trextra');
+    const bans = linesOf('tbans'), extra = linesOf('trextra'), excl = linesOf('trexcl');
     const seen = new Set<string>();
-    const list = all.filter((m) => (m[3] && groups.some((g) => m[3].includes(g))) || hit(m, extra)).filter((m) => !hit(m, bans) && !/-(Mega|Gmax|Totem)/.test(m[0]))
-      .filter((m) => !seen.has(m[1]) && !!seen.add(m[1])); // one entry per species (forms count the same)
-    document.getElementById('restrcount')!.textContent = `${list.length} Pokémon count as restricted (show)`;
-    document.getElementById('restrlist')!.innerHTML = list.map((m) => `<span class="banicon"><img src="${m[2]}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')"><span>${m[1]}</span></span>`).join('');
+    const list = allMons.filter((m) => ((m[3] && groups.some((g) => m[3].includes(g))) || hit(m, extra)) && !hit(m, excl) && !hit(m, bans) && !/-(Mega|Gmax|Totem|Primal)|^(Necrozma-Ultra)$/.test(m[0]))
+      .filter((m) => !seen.has(m[1]) && !!seen.add(m[1])); // one per species: forms share the slot
+    document.getElementById('restrcount')!.textContent = `${list.length} Pokémon count as restricted`;
+    document.getElementById('restrlist')!.innerHTML = list.map((m) => `<span class="banicon rtile"><img src="${m[2]}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')"><span>${m[1]}</span><button type="button" class="x" data-rx="${m[1]}" aria-label="Take ${m[1]} off the list">×</button></span>`).join('');
   };
-  document.addEventListener('change', (e) => { const t = e.target as HTMLElement; if (t.matches('#trestricted, input[name=rgroups], textarea[name=tbans], textarea[name=trextra]')) restrList(); });
+  document.getElementById('restrlist')?.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement; const n = t.dataset.rx; if (!n) return;
+    const extra = linesOf('trextra');
+    if (extra.some((x) => idf(x.replace(/^=/, '')) === idf(n))) setLines('trextra', extra.filter((x) => idf(x.replace(/^=/, '')) !== idf(n)));
+    else setLines('trexcl', [...linesOf('trexcl'), n]);
+    restrList();
+  });
+  const rin = document.getElementById('rin') as HTMLInputElement | null;
+  if (rin) {
+    const species = [...new Map(allMons.map((m) => [m[1], m])).values()];
+    autocomplete(rin, () => species.map((m) => ({ label: m[1], icon: m[2], fb: m[4], type: m[5] })), (it) => {
+      setLines('trexcl', linesOf('trexcl').filter((x) => idf(x) !== idf(it.label)));
+      if (!rsel || ![...document.getElementById('restrlist')!.querySelectorAll('[data-rx]')].some((b) => (b as HTMLElement).dataset.rx === it.label)) setLines('trextra', [...linesOf('trextra'), it.label]);
+      rin.value = ''; restrList();
+    });
+    rin.addEventListener('input', (e) => e.stopPropagation()); rin.addEventListener('change', (e) => e.stopPropagation());
+  }
+  document.addEventListener('change', (e) => { const t = e.target as HTMLElement; if (t.matches('#trestricted, input[name=rgroups], textarea[name=tbans]')) restrList(); });
 
   // Ban pickers (ARdex style): chips with icons, autocomplete from the full lists.
   // Pokémon: "Kyogre" = every form, "=Landorus" = only that exact form.

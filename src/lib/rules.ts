@@ -25,6 +25,7 @@ export type TeamRules = {
   require: { item: boolean; ability: boolean; moves: boolean; tera: boolean }; // what players must fill in for each Pokémon
   restrictedGroups: string[]; // which groups count as restricted: L Legendary, M Mythical, P Paradox, U Ultra Beast
   restrictedExtra: string[];  // more Pokémon that count as restricted (same syntax as bans)
+  restrictedExclude?: string[]; // Pokémon taken off the restricted list even though their group counts
   banOHKO: boolean;       // Fissure, Guillotine, Horn Drill, Sheer Cold
 };
 

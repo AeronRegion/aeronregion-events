@@ -9,13 +9,25 @@ if (existsSync(ardex)) for (const s of JSON.parse(readFileSync(ardex, 'utf8'))) 
 
 // Pokédex color per species number, from PokeAPI's pokemon_species.csv (forms share their species' color)
 const COLORS = JSON.parse(readFileSync('scripts/data/colors.json', 'utf8'));
+// PokeAPI's own ids for forms (pokemon.csv identifier -> id), so form icons/art are the right picture
+// (ARdex reuses the base id for some forms, e.g. Ogerpon's masks; those get corrected here).
+const PIDS = JSON.parse(readFileSync('scripts/data/pokeapi-ids.json', 'utf8'));
+const slug = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const formArt = (s, fallback) => {
+  if (!s.forme) return fallback;
+  if (fallback && fallback !== String(s.num)) return fallback; // ARdex already has a form id
+  const b = slug(s.baseSpecies), f = slug(s.forme), first = f.split('-')[0];
+  for (const c of [`${b}-${f}`, `${b}-${f}-mask`, `${b}-${first}`, `${b}-${f}-forme`, `${b}-${f}-form`]) if (PIDS[c]) return String(PIDS[c]);
+  return fallback;
+};
 const TAGS = { 'Restricted Legendary': 'L', 'Sub-Legendary': 'L', 'Mythical': 'M', 'Ultra Beast': 'U', 'Paradox': 'P' };
 const mons = [];
 for (const s of Dex.species.all()) {
   if (s.num <= 0 || s.isNonstandard === 'CAP' || s.isNonstandard === 'Custom' || s.isNonstandard === 'LGPE') continue;
-  if (s.battleOnly && !/Mega/.test(s.forme)) continue;
+  if (/Gmax|Totem/.test(s.forme)) continue;
+  if (art.size && !art.has(s.name)) continue; // same Pokémon and forms as ARdex // battle-only forms (Crowned, Primal, Mega…) stay so form toggles match ARdex
   const tags = [...new Set(s.tags.map((t) => TAGS[t]).filter(Boolean))].join('');
-  mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: art.get(s.name) ?? String(s.num), ab: Object.values(s.abilities), c: COLORS[s.num] ?? 'Gray', ...(s.forme && { fo: s.forme }), ...(s.baseForme && { bf: s.baseForme }) });
+  mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: formArt(s, art.get(s.name) ?? String(s.num)), ab: Object.values(s.abilities), c: COLORS[s.num] ?? 'Gray', ...(s.forme && { fo: s.forme }), ...(s.baseForme && { bf: s.baseForme }) });
 }
 const items = Dex.items.all().filter((i) => i.isNonstandard !== 'CAP').map((i) => i.name);
 const moves = Dex.moves.all().filter((m) => !m.isZ && !m.isMax && m.isNonstandard !== 'CAP').map((m) => [m.name, m.type]);

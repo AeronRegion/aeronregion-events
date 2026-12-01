@@ -41,6 +41,7 @@ export const isRestricted = (m: Mon) => !!m.g;
 /** The letter a Pokémon counts under. Iron Paradoxes use their second word (Iron Hands -> H) when ironSurname is on. */
 export const letterOf = (m: Mon, ironSurname = true, overrides: Record<string, string> = {}) => {
   const base = m.b;
+  if (overrides[m.n]) return overrides[m.n]; // a form's own letter (Rotom-Wash = W)
   if (overrides[base]) return overrides[base];
   if (ironSurname && /^Iron /.test(base)) return base.slice(5, 6).toUpperCase();
   return base.slice(0, 1).toUpperCase();
