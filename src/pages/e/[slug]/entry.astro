@@ -138,6 +138,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
                 <button type="button" class="mt on" data-mode="build" role="tab">Build it here</button>
                 <button type="button" class="mt" data-mode="paste" role="tab">Paste Showdown text or a PokéPaste link</button>
                 <button type="button" class="btn sm2 randbtn" id="randomize" title="Roll a whole new random team from the Pokémon you can use">🎲 Random team</button>
+                <a class="btn sm2 dexbtn" href={`https://dex.aeronregion.net/team/${d.kind === 'letters' && st?.kept?.length ? `?letters=${st.kept.join('')}` : ''}`} target="_blank" rel="noopener" title="Open the ARdex Teambuilder in a new tab">ARdex Teambuilder ↗</a>
               </div>
               <div id="builder" data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify(ev.rules.team.banItems ?? [])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])}>
                 <p class="empty">Loading the team builder…</p>
@@ -146,7 +147,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
                 <textarea class="field" name="team" id="teamtext" rows="16" spellcheck="false" placeholder={'Iron Hands @ Assault Vest\nAbility: Quark Drive\nTera Type: Grass\n- Fake Out\n- Drain Punch\n- Wild Charge\n- Heavy Slam'}>{entry.team_text ?? ''}</textarea>
               </label>
               <div id="live" class="soft" style="font-size:.88rem" aria-live="polite"></div>
-              <div class="row"><button class="btn primary">Submit team</button><a class="btn" href={`https://dex.aeronregion.net/team/${d.kind === 'letters' && st?.kept?.length ? `?letters=${st.kept.join('')}` : ''}`} target="_blank" rel="noopener">Build it in the ARdex Teambuilder ↗</a></div>
+              <div class="row"><button class="btn primary">Submit team</button></div>
             </form>
           ) : !entry.sets && <p class="soft">No team was submitted.</p>}
           {entry.sets && entry.sets.length > 0 && <div style="margin-top:1rem"><Sheet sets={entry.sets} title={`${entry.ign}'s team`} extra="What hosts see. Opponents see what the event's sheet rule allows." /></div>}

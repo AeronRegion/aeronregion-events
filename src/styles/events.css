@@ -519,6 +519,7 @@ html[data-theme='dark'] .pl-row.on { background: rgb(255 255 255 / .08); }
 .setcard .mv { grid-template-columns: 80px minmax(0, 1fr); }
 .setcards { gap: .5rem; }
 .randbtn { margin-left: auto; align-self: center; }
+.dexbtn { margin-left: .4rem; align-self: center; }
 /* Tera grid popup */
 .teragrid { position: absolute; z-index: 40; top: 100%; left: 0; width: min(25rem, 92vw); display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 4px; background: var(--card); border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgb(0 0 0 / .18); }
 .teragrid button { font: inherit; font-size: .78rem; display: flex; align-items: center; gap: .3rem; padding: .2rem .3rem; background: none; border: 1px solid transparent; color: var(--ink); cursor: pointer; text-align: left; }
