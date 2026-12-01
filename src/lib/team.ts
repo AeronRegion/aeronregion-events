@@ -51,7 +51,17 @@ export function exportTeam(sets: PokeSet[], namesOnly = false): string {
 }
 
 /** Ban entry matches: "Kyogre" = every Kyogre form; "=Landorus" = only that exact form. */
-export const isBanned = (m: Mon, bans: string[]) => bans.some((b) => b.startsWith('=') ? toId(b.slice(1)) === toId(m.n) : toId(b) === toId(m.b) || toId(b) === toId(m.n));
+// Cached: pages check 1,000+ Pokémon against the ban list, and the Worker has a small CPU budget (Error 1102 otherwise)
+const banSets = new WeakMap<string[], { exact: Set<string>; any: Set<string> }>();
+const monIds = new WeakMap<Mon, [string, string]>();
+const idsOf = (m: Mon) => { let v = monIds.get(m); if (!v) { v = [toId(m.n), toId(m.b)]; monIds.set(m, v); } return v; };
+export const isBanned = (m: Mon, bans: string[]) => {
+  if (!bans.length) return false;
+  let sets = banSets.get(bans);
+  if (!sets) { sets = { exact: new Set(), any: new Set() }; for (const b of bans) (b.startsWith('=') ? sets.exact.add(toId(b.slice(1))) : sets.any.add(toId(b))); banSets.set(bans, sets); }
+  const [n, base] = idsOf(m);
+  return sets.exact.has(n) || sets.any.has(n) || sets.any.has(base);
+};
 
 /** Counts as restricted under this event's rules (its groups, plus the extra list). */
 export const restrictedBy = (m: Mon, t: Rules['team']) => ((!!m.g && t.restrictedGroups.some((g) => m.g!.includes(g))) || isBanned(m, t.restrictedExtra)) && !isBanned(m, t.restrictedExclude ?? []);
