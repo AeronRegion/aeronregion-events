@@ -1,5 +1,5 @@
 // Showdown team text -> sets, and checks against an event's rules and the player's draw.
-import { findMon, findItem, findMove, toId, letterOf, type Mon } from './dex.ts';
+import { findMon, findItem, findMove, toId, letterOf, isMegaStone, type Mon } from './dex.ts';
 import { OHKO_MOVES, type Rules } from './rules.ts';
 
 export type PokeSet = { species: string; nickname?: string; item?: string; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; moves: string[] };
@@ -94,7 +94,8 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (req.item && !set.item) errors.push(`${m.n}: add its item.`);
     if (req.ability && !set.ability) errors.push(`${m.n}: add its ability.`);
     if (req.moves && !set.moves.length) errors.push(`${m.n}: add its moves.`);
-    if (req.tera && !set.tera) errors.push(`${m.n}: add its Tera type.`);
+    if (isMegaStone(set.item)) delete set.tera; // a Mega Stone holder can't Terastallize
+    else if (req.tera && !set.tera) errors.push(`${m.n}: add its Tera type.`);
     if (set.moves.length > 4) errors.push(`${m.n} has more than 4 moves.`);
     // Draw restriction
     if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname, rules.draw.letterOverrides))) errors.push(`${m.n} doesn't start with ${kept.join(' or ')}.`);

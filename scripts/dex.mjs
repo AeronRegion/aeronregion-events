@@ -32,5 +32,6 @@ for (const s of Dex.species.all()) {
 const items = Dex.items.all().filter((i) => i.isNonstandard !== 'CAP').map((i) => i.name);
 const moves = Dex.moves.all().filter((m) => !m.isZ && !m.isMax && m.isNonstandard !== 'CAP').map((m) => [m.name, m.type]);
 const abilities = Dex.abilities.all().filter((a) => a.num > 0 && a.isNonstandard !== 'CAP').map((a) => a.name).sort();
-writeFileSync('src/data/dex.json', JSON.stringify({ mons, items, moves, abilities }));
+const megaStones = Dex.items.all().filter((i) => i.megaStone).map((i) => i.name);
+writeFileSync('src/data/dex.json', JSON.stringify({ mons, items, moves, abilities, megaStones }));
 console.log(`${mons.length} Pokémon, ${items.length} items, ${moves.length} moves`);

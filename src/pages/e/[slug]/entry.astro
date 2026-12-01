@@ -343,7 +343,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
   const bEl = document.getElementById('builder');
   if (bEl) (async () => {
     const { autocomplete } = await import('../../../scripts/ac');
-    const TD: { mons: [string, string, string, string, string[], string, number[], string][]; items: [string, string, string][]; moves: [string, string, string, number | null, number | null, number, string][]; learn: number[][]; abilities: Record<string, string> } = await fetch('/teamdata.json').then((r) => r.json());
+    const TD: { mons: [string, string, string, string, string[], string, number[], string][]; items: [string, string, string, number][]; moves: [string, string, string, number | null, number | null, number, string][]; learn: number[][]; abilities: Record<string, string> } = await fetch('/teamdata.json').then((r) => r.json());
     const size = Number(bEl.dataset.size), tera = !!bEl.dataset.tera, req = JSON.parse(bEl.dataset.req!);
     // banned moves, items and abilities never show up in the builder's lists
     const idb = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -357,6 +357,8 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const monBy = new Map(TD.mons.map((m, i) => [idf(m[0]), i]));
     TD.mons.forEach((m, i) => { if (!monBy.has(idf(m[5]))) monBy.set(idf(m[5]), i); });
     const itemBy = new Map(TD.items.map((m) => [idf(m[0]), m]));
+    // Mega Stones and Terastallization don't mix: a Mega Stone clears and locks the Tera box (same size, no layout jump)
+    const isMegaStone = (item: string) => !!itemBy.get(idf(item))?.[3];
     const moveBy = new Map(TD.moves.map((m) => [idf(m[0]), m]));
     const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy', 'Stellar'];
     const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -379,7 +381,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     while (slots.length < size) slots.push(blank());
     slots = slots.slice(0, size);
     const toText = () => slots.filter((s) => s.species).map((s) => [
-      s.species + (s.item ? ` @ ${s.item}` : ''), ...(s.ability ? [`Ability: ${s.ability}`] : []), ...(s.shiny ? ['Shiny: Yes'] : []), ...(s.tera ? [`Tera Type: ${s.tera}`] : []),
+      s.species + (s.item ? ` @ ${s.item}` : ''), ...(s.ability ? [`Ability: ${s.ability}`] : []), ...(s.shiny ? ['Shiny: Yes'] : []), ...(s.tera && !isMegaStone(s.item) ? [`Tera Type: ${s.tera}`] : []),
       ...s.moves.filter(Boolean).map((m) => `- ${m}`)].join('\n')).join('\n\n');
     const sync = () => { ta.value = toText(); ta.dispatchEvent(new Event('input')); };
     const monItems = TD.mons.filter((m) => allowed.has(m[0])).map((m) => ({ label: m[5], value: m[0], icon: m[1], fb: m[2], type: m[3] }));
@@ -393,7 +395,9 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
           <label>Pokémon<input class="field" data-f="species" value="${esc(m ? m[5] : s.species)}" placeholder="Pick a Pokémon…"></label>
           <label>Item${req.item ? '' : ' <small>optional</small>'}<span class="withicon">${s.item && itemBy.get(idf(s.item)) ? `<img src="${itemBy.get(idf(s.item))![1]}" alt="">` : ''}<input class="field" data-f="item" value="${esc(s.item)}" placeholder="Item…"></span></label>
           <label>Ability<input class="field" data-f="ability" value="${esc(s.ability)}" placeholder="${m ? 'Pick an ability…' : '–'}" readonly ${m ? '' : 'disabled'}></label>
-          ${tera ? `<label>Tera type<span class="withicon">${s.tera ? `<i class="tsym tera" data-type="${s.tera}"></i>` : '<i class="tsym tera blank"></i>'}<input class="field" data-f="tera" value="${esc(s.tera)}" placeholder="${m ? 'Pick a Tera type…' : '–'}" readonly ${m ? '' : 'disabled'}></span></label>` : ''}
+          ${tera ? (isMegaStone(s.item)
+            ? `<label>Tera type<span class="withicon"><i class="tsym tera blank"></i><input class="field" value="" placeholder="No Tera with a Mega Stone" disabled></span></label>`
+            : `<label>Tera type<span class="withicon">${s.tera ? `<i class="tsym tera" data-type="${s.tera}"></i>` : '<i class="tsym tera blank"></i>'}<input class="field" data-f="tera" value="${esc(s.tera)}" placeholder="${m ? 'Pick a Tera type…' : '–'}" readonly ${m ? '' : 'disabled'}></span></label>`) : ''}
         </div>
         <div class="moves">${s.moves.map((mv, k) => { const mt = moveBy.get(idf(mv)); return `<label class="mv">${mt ? `<span class="chip" data-type="${mt[1]}">${mt[1]}</span>` : '<span class="chip blankchip"></span>'}<input class="field" data-f="move" data-k="${k}" value="${esc(mv)}" placeholder="Move ${k + 1}"></label>`; }).join('')}</div>
         ${s.species ? `<button type="button" class="btn sm2 clr" data-clear="${i}" aria-label="Clear this slot">Clear</button>` : ''}
@@ -410,7 +414,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         const rows = TD.items.filter((x) => !t || x[0].toLowerCase().includes(t));
         return `<div class="pl-head itl"><span></span><span>Item</span><span>What it does</span></div>` +
           (rows.length ? rows.map((x) => `<div class="pl-row itl${x[0] === s.item ? ' on' : ''}" data-n="${esc(x[0])}" role="option"><span class="pl-i"><img src="${x[1]}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></span><span class="pl-n">${esc(x[0])}</span><span class="pl-a">${esc(x[2])}</span></div>`).join('') : '<p class="empty" style="padding:.6rem">No item matches that.</p>');
-      }, (v) => { s.item = v; redraw(i); sync(); }, true);
+      }, (v) => { s.item = v; if (isMegaStone(v)) s.tera = ''; redraw(i); sync(); }, true);
       it.addEventListener('change', () => { if (!it.value.trim()) { s.item = ''; redraw(i); sync(); } });
       const ab = el.querySelector<HTMLInputElement>('[data-f=ability]')!;
       const monRow = monBy.get(idf(s.species)) !== undefined ? TD.mons[monBy.get(idf(s.species))!] : null;
@@ -535,7 +539,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         const learn = shuffle(TD.learn[mi].map((k) => TD.moves[k]).filter((mv) => mv[2] !== 'Status' || Math.random() < .35));
         const item = pickR(TD.items.filter((it) => !usedItems.has(it[0]) && !/ite$|ite [XY]$|Z$|Orb$|Memory|Plate|Drive|Mask|Crystal|Gem|Fossil|Mail|Ball$|^T[MR]\d/.test(it[0])))[0];
         usedItems.add(item);
-        slots[i] = { species: m[0], item, ability: pickR(m[4]), tera: tera ? pickR(TYPES.slice(0, 18)) : '', shiny: Math.random() < 1 / 64, moves: [...learn.slice(0, 4).map((x) => x[0]), '', '', '', ''].slice(0, 4) };
+        slots[i] = { species: m[0], item, ability: pickR(m[4]), tera: tera && !isMegaStone(item) ? pickR(TYPES.slice(0, 18)) : '', shiny: Math.random() < 1 / 64, moves: [...learn.slice(0, 4).map((x) => x[0]), '', '', '', ''].slice(0, 4) };
       });
       cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); sync();
     });

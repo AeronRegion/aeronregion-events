@@ -5,6 +5,9 @@ export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; 
 export const mons = data.mons as Mon[];
 export const items: string[] = data.items;
 export const abilities: string[] = data.abilities;
+const megaStoneIds = new Set((data.megaStones as string[]).map((n) => n.toLowerCase().replace(/[^a-z0-9]/g, '')));
+/** Mega Stones can't be used with Terastallization. */
+export const isMegaStone = (item: string | undefined) => !!item && megaStoneIds.has(item.toLowerCase().replace(/[^a-z0-9]/g, ''));
 export const moveList = data.moves as [string, string][];
 /** Pokédex colors (the draw pool for color draws) and a swatch for each. */
 export const COLORS = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'Brown', 'Purple', 'Gray', 'White', 'Pink'];

@@ -43,7 +43,7 @@ for (const m of data.mons) {
   mons.push([m.n, `${SPR}/pokemon/versions/generation-vii/icons/${m.a}.png`, `${SPR}/pokemon/other/home/${m.a}.png`, m.t.join('/'), m.ab, formLabel(m), Object.values(Dex.species.get(m.n).baseStats), Dex.species.get(m.n).abilities.H ?? '']);
   learnsets.push(await learn(m.n));
 }
-const items = data.items.map((n) => [n, `${SPR}/items/${n.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`, Dex.items.get(n).shortDesc || Dex.items.get(n).desc || '']);
+const items = data.items.map((n) => [n, `${SPR}/items/${n.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`, Dex.items.get(n).shortDesc || Dex.items.get(n).desc || '', Dex.items.get(n).megaStone ? 1 : 0]);
 // moves with what the Showdown/ARdex move lists show: [name, type, category, power, accuracy, pp, short description]
 const moveInfo = moves.map(([n, t]) => { const m = Dex.moves.get(n); return [n, t, m.category, m.basePower || null, m.accuracy === true ? null : m.accuracy, m.pp, m.shortDesc || m.desc || '']; });
 const abilityText = Object.fromEntries(Dex.abilities.all().filter((a) => a.num > 0).map((a) => [a.name, a.shortDesc || a.desc || '']));
