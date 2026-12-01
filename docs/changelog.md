@@ -42,3 +42,4 @@
 - 30 NOV 2026: Fix: pressing Enter in the draw's Add box removed the first letter (the × was the form's default button). Each letter and the Add box are separate forms now; × asks first.
 - 30 NOV 2026: Hosts enter all scores (players no longer report). Battle: sheets shown for 15 minutes, 5 s countdown, "Close, back to lobby"; sheets always use each player's current submitted team (empty sheets fixed). Bracket and Swiss tables show each player's draw (letters, types, colors). Players tab no longer shows teams to other players (hosts and the owner still do). Moderators run every event like admins.
 - 30 NOV 2026: Players tab shows Substitute dolls instead of team icons for everyone (hosts too), so teams can't be spoiled by accident; the Sheet button still opens a team for hosts/owner.
+- 30 NOV 2026: Team sheet page has Close buttons (top and bottom; back to where it was opened from).

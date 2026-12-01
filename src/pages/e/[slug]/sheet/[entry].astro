@@ -15,11 +15,18 @@ const errors: string[] = row.team_errors ? JSON.parse(row.team_errors) : [];
 ---
 <Base title={`${row.ign}: ${ev.name}`}>
   <EvHead ev={ev} tab="players" />
+  <div class="row end" style="margin:-.8rem 0 .8rem"><a class="btn" id="closesheet" href={`/e/${ev.slug}/players`}>Close</a></div>
   {access === 'none' || !sets.length ? <p class="empty">This team isn't public yet.</p> : (
     <div class="stack">
       {access === 'full' && errors.length > 0 && runsEvent(user, ev) && <div class="notice bad"><b>Problems:</b><ul>{errors.map((e) => <li>{e}</li>)}</ul></div>}
       <Sheet sets={sets} title={row.ign} names={access === 'names'} extra={access === 'names' ? 'Closed team sheet' : 'Open team sheet'} />
-      {access === 'full' && <details><summary style="cursor:pointer;font-weight:600">Showdown text</summary><pre class="mono">{exportTeam(sets)}</pre></details>}
+      <div class="row" style="justify-content:space-between">{access === 'full' ? <details><summary style="cursor:pointer;font-weight:600">Showdown text</summary><pre class="mono">{exportTeam(sets)}</pre></details> : <span></span>}<a class="btn" href={`/e/${ev.slug}/players`} data-close>Close</a></div>
     </div>
   )}
 </Base>
+<script>
+  // Close goes back to wherever the sheet was opened from (Players, Manage, a match), else to Players
+  document.querySelectorAll<HTMLAnchorElement>('#closesheet, [data-close]').forEach((a) => a.addEventListener('click', (e) => {
+    if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); }
+  }));
+</script>
