@@ -9,7 +9,7 @@ import { createBracket, nextSwiss, shuffle, currentRound, roundDone } from '../.
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
 import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
-import { str, num, bool, lines, msg, localToIso } from '../../../lib/page';
+import { str, num, bool, lines, msg, localToIso, safeUrl } from '../../../lib/page';
 import { fmtDateTime } from '../../../lib/fmt';
 
 const ev = await getEvent(Astro.params.slug!);
@@ -44,7 +44,7 @@ if (Astro.request.method === 'POST') {
       case 'details': {
         const tz = num(f, 'tz');
         await set('name = ?, description = ?, rewards = ?, rules_url = ?, private_note = ?, starts_at = ?, reg_closes_at = ?',
-          str(f, 'name') || ev.name, str(f, 'description'), str(f, 'rewards'), str(f, 'rules_url'), str(f, 'private_note'), localToIso(str(f, 'starts'), tz), localToIso(str(f, 'closes'), tz));
+          str(f, 'name').slice(0, 80) || ev.name, str(f, 'description'), str(f, 'rewards'), safeUrl(str(f, 'rules_url')), str(f, 'private_note'), localToIso(str(f, 'starts'), tz), localToIso(str(f, 'closes'), tz));
         await log(ev.id, user!.id, 'details');
         return back('Details saved.');
       }
@@ -407,7 +407,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           <div class="row"><input class="field pin" placeholder="Add an item…" autocomplete="off" /></div>
           <textarea name="tbanitems" hidden>{(r.team.banItems ?? []).join('\n')}</textarea>
         </div>
-        <script type="application/json" id="pickdata" set:html={pickData} />
+        <script type="application/json" id="pickdata" set:html={pickData.replace(/</g, "\\u003c")} />
       </section>
       <noscript><div><button class="btn primary">Save format</button></div></noscript>
     </form>
@@ -456,7 +456,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       {coHosts.length > 0 && <ul>{coHosts.map((h) => <li class="row"><span class="who"><Avatar ign={h.ign} fallback={h.avatar} /><Who nick={h.nickname || (h.ign ? null : h.name)} ign={h.ign || h.name} /></span><form method="post"><input type="hidden" name="action" value="removeHost" /><input type="hidden" name="uid" value={h.id} /><button class="btn sm2">Remove</button></form></li>)}</ul>}
       <form method="post" class="row" id="hostform"><input type="hidden" name="action" value="addHost" /><input type="hidden" name="uid" id="hostuid" />
         <input class="field" name="who" id="hostin" placeholder="Search members…" style="width:17rem" autocomplete="off" required /><button class="btn">Add host</button></form>
-      <script type="application/json" id="memberdata" set:html={memberData} />
+      <script type="application/json" id="memberdata" set:html={memberData.replace(/</g, "\\u003c")} />
     </section>
 
     <details class="panel more">

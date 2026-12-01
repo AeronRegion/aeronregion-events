@@ -16,6 +16,7 @@ export type Bracket = {
   dropped: string[];
   swissRounds?: number;
   topCut?: number;
+  cutOrder?: string[];      // Swiss top cut: players in their Swiss finish order (seeds shown in the cut)
   stage: 'main' | 'cut' | 'done';
 };
 
@@ -284,6 +285,7 @@ export function nextSwiss(br: Bracket): Bracket {
   const cut = Math.min(br.topCut ?? 0, br.players.length - br.dropped.length);
   if (cut >= 2) {
     const top = standings(br).filter((s) => !s.dropped).slice(0, cut).map((s) => s.id);
+    br.cutOrder = top;
     br.matches.push(...elimination(top, 'C', false));
     br.stage = 'cut';
   } else br.stage = 'done';

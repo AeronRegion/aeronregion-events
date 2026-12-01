@@ -127,7 +127,7 @@ h2 { font-size: clamp(1.3rem, 2.2vw, 1.6rem); }
 
 /* ── Event page ── */
 .evhead { margin-bottom: .2rem; }
-.evhead h1 { margin: 0 0 .35rem; }
+.evhead h1 { margin: 0 0 .35rem; overflow-wrap: anywhere; }
 .tabs2 { display: flex; gap: 1.4rem; border-bottom: 2px solid var(--ink); margin: 1rem 0 1.8rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .tabs2::-webkit-scrollbar { display: none; }
 .tabs2 a { font-family: var(--font-ui); font-weight: 600; font-size: 1.02rem; padding: .5rem .1rem; color: var(--ink-soft); text-decoration: none; border-bottom: 4px solid transparent; margin-bottom: -2px; white-space: nowrap; }

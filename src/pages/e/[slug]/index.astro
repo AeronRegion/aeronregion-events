@@ -6,6 +6,7 @@ import { getEvent, getEntry, db, regOpen, runsEvent, type User } from '../../../
 import { describe } from '../../../lib/rules';
 import { mons, findMon, boxIcon, artUrl, formLabel, exactLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
+import { safeUrl } from '../../../lib/page';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
 if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
@@ -53,7 +54,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
           <h3 style="margin-top:1.2rem">Banned Pokémon</h3>
           <div class="banicons">{banned.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
         </>}
-        {ev.rules_url && <p style="margin-top:1rem"><a class="btn sm2" href={ev.rules_url} target="_blank" rel="noopener">Full rules document ↗</a></p>}
+        {safeUrl(ev.rules_url) && <p style="margin-top:1rem"><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">Full rules document ↗</a></p>}
       </section>
     </div>
     <aside class="stack">

@@ -96,3 +96,12 @@ test('monotype draft: draw 2, keep 1, kept types are gone for others', () => {
   assert.deepEqual(pick(mono.draw, st, ['Fire'], taken).kept, ['Fire']);
   assert.throws(() => pick(mono.draw, st, ['Fire'], [...taken, 'Fire']), /took that one/);
 });
+
+test('names with accents and colons are found (site test 01 DEC 2026)', () => {
+  assert.equal(findMon('Flabébé')?.n, findMon('Flabebe')?.n);
+  assert.ok(findMon('Flabébé'));
+  const list = parseTeam('Type: Null\nIncineroar\nAmoonguss\nRillaboom\nTornadus\nFarigiraf');
+  assert.equal(list.length, 6);
+  assert.equal(list[0].species, 'Type: Null');
+  assert.equal(parseTeam('Incineroar @ Sitrus Berry\nAbility: Intimidate\n- Fake Out')[0].ability, 'Intimidate');
+});

@@ -14,7 +14,8 @@ const TCOL: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829', Water
 const badgeW = (id: string) => { const d = draws[id] ?? []; if (!d.length || drawKind === 'none') return 0; return drawKind === 'letters' ? 6 + d.length * 9 : drawKind === 'types' ? d.length * 27 : d.length * 12; };
 
 const COL = 244, PITCH = 54, MH = 49, TOP = 14;
-const seedOf = (id: string) => br.players.indexOf(id) + 1;
+// in a Swiss top cut the seed is the Swiss finish (1v4, 2v3), not the sign-up order
+const seedOf = (id: string, side?: string) => (side === 'C' && br.cutOrder?.includes(id) ? br.cutOrder.indexOf(id) : br.players.indexOf(id)) + 1;
 const isBye = (m: Match) => m.a === BYE || m.b === BYE;
 const real = (s: string | null) => !!s && s !== BYE;
 
@@ -147,7 +148,7 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
                 <clipPath id={clip}><rect x={av ? 76 : 52} y="0" width={(av ? 117 : 141) - (real(who) ? badgeW(who!) : 0)} height="22" /></clipPath>
                 <rect class="prow" x="26" y="0" width="200" height="22" />
                 <rect class="seedbg" x="26" y="0" width="24" height="22" />
-                <text class="seed" x="38" y="15" text-anchor="middle">{real(who) ? seedOf(who!) : ''}</text>
+                <text class="seed" x="38" y="15" text-anchor="middle">{real(who) ? seedOf(who!, m.side) : ''}</text>
                 {av && <image href={av} x="54" y="2" width="18" height="18" />}
                 <text class:list={['pname', { w: won, tbd: !real(who) }]} x={av ? 77 : 56} y="15" clip-path={`url(#${clip})`}>{real(who) ? names[who!] : feederText(m.id, slot)}</text>
                 {real(who) && badgeW(who!) > 0 && (() => {

@@ -17,7 +17,8 @@ const moveTypes = new Map((data.moves as [string, string][]).map(([n, t]) => [n.
 /** A move's type (for the type badge on team sheets). */
 export const moveType = (name: string) => moveTypes.get(name.toLowerCase().replace(/[^a-z0-9]/g, '')) ?? null;
 
-export const toId = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+// accents folded first so "Flabébé" -> "flabebe" (dropping é made it "flabb", which matched nothing)
+export const toId = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const byId = new Map(mons.map((m) => [toId(m.n), m]));
 const itemIds = new Map(items.map((i) => [toId(i), i]));
 const moveIds = new Map(moves.map((m) => [toId(m), m]));

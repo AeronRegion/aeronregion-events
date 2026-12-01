@@ -8,7 +8,8 @@ export type PokeSet = { species: string; nickname?: string; item?: string; abili
 export function parseTeam(text: string): PokeSet[] {
   const blocks = text.replace(/\r/g, '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
   // A bare name list: one block whose lines have no Showdown markers
-  if (blocks.length === 1 && !/[@:]|^- /m.test(blocks[0])) {
+  // (a colon alone isn't a marker: "Type: Null" is a Pokémon; only Showdown's own keys count)
+  if (blocks.length === 1 && !/@|^- |^(Ability|Tera Type|Level|EVs|IVs|Shiny|Happiness|Gigantamax|Dynamax Level|Hidden Power|Pok[eé] ?Ball):| Nature$/im.test(blocks[0])) {
     return blocks[0].split(/[\n,]/).map((s) => s.trim()).filter(Boolean).map((species) => ({ species: clean(species), moves: [] }));
   }
   return blocks.map((block) => {

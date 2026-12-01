@@ -2,13 +2,13 @@
 import Base from '../layouts/Base.astro';
 import { db, canHost, uid, log } from '../lib/server';
 import { PRESETS } from '../lib/rules';
-import { str, msg, localToIso, num } from '../lib/page';
+import { str, msg, localToIso, num, safeUrl } from '../lib/page';
 const user = Astro.locals.user;
 if (!canHost(user)) return Astro.redirect('/login?next=/new');
 let error = '';
 const f0 = Astro.request.method === 'POST' ? await Astro.request.formData() : null;
 if (f0) {
-  const name = str(f0, 'name');
+  const name = str(f0, 'name').slice(0, 80);
   const slug = (str(f0, 'slug') || name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
   const preset = PRESETS[str(f0, 'preset')] ?? PRESETS.vgc;
   const tz = num(f0, 'tz');
@@ -19,7 +19,7 @@ if (f0) {
     while (await db().prepare('SELECT 1 FROM events WHERE slug = ?').bind(free).first()) free = `${slug.slice(0, 44)}-${++n}`;
     const id = uid();
     await db().prepare('INSERT INTO events (id, slug, name, rules_json, rules_url, starts_at, reg_closes_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, free, name, JSON.stringify(preset.rules()), str(f0, 'rules_url'), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
+      .bind(id, free, name, JSON.stringify(preset.rules()), safeUrl(str(f0, 'rules_url')), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
     await log(id, user!.id, 'create', name);
     return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), 'Event created as a draft. Open registration when it looks right.'));
   }

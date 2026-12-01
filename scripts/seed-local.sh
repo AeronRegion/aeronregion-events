@@ -21,7 +21,7 @@ post Grant /new -d "name=Draft+Monotype&slug=draft-monotype&preset=monotype&tz=3
 post Grant /e/draft-monotype/manage -d "action=rules&format=Monotype+singles&sheets=open&btype=swiss&bestOf=3&seeding=random&swissRounds=3&topCut=4&dkind=types&dcount=2&dkeep=1&dunique=on&tsize=6&trestricted=-1&tlevel=100&tspecies=on&titem=on&tbans=&tbanmoves=&tbanabilities=&dredraw=&dpool=$(python3 -c "print('&'.join('dtypes='+t for t in 'Normal Fire Water Electric Grass Ice Fighting Poison Ground Flying Psychic Bug Rock Ghost Dragon Dark Steel Fairy'.split()))")"
 post Grant /e/draft-monotype/manage -d "action=status&to=open"
 for p in Ash Misty Brock Dawn Iris Cilan Serena; do login $p; post $p /e/draft-monotype/entry -d action=join
-  d=$(draw $p '{"slug":"draft-monotype","action":"roll"}'); t=$(echo "$d" | python3 -c "import json,sys;print(json.load(sys.stdin)['draw']['drawn'][0])")
+  draw $p '{"slug":"draft-monotype","action":"roll"}' >/dev/null; d=$(draw $p '{"slug":"draft-monotype","action":"reveal"}'); t=$(echo "$d" | python3 -c "import json,sys;print(json.load(sys.stdin)['draw']['drawn'][0])")
   draw $p "{\"slug\":\"draft-monotype\",\"action\":\"pick\",\"chosen\":[\"$t\"]}" >/dev/null
   node scripts/mkteam-type.mjs $t > $C/team.txt; post $p /e/draft-monotype/entry -d action=team --data-urlencode team@$C/team.txt; done
 post Grant /e/draft-monotype/manage -d "action=status&to=closed"

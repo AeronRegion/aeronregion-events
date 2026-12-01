@@ -98,3 +98,14 @@ test('swiss: no rematches in small events, byes rotate', () => {
     assert.equal(standings(br).length, 7);
   }
 });
+
+test('Swiss top cut keeps the Swiss finish order for its seeds', () => {
+  let br = createBracket('swiss', players(7), { swissRounds: 3, topCut: 4 });
+  for (let r = 0; r < 3; r++) {
+    for (const m of br.matches) if (!m.win && m.a && m.b && m.a !== BYE && m.b !== BYE) br = setResult(br, m.id, 2, 0);
+    br = nextSwiss(br);
+  }
+  assert.equal(br.stage, 'cut');
+  const top = standings(br).slice(0, 4).map((s) => s.id);
+  assert.deepEqual(br.cutOrder, top);
+});
