@@ -146,7 +146,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
                 <textarea class="field" name="team" id="teamtext" rows="16" spellcheck="false" placeholder={'Iron Hands @ Assault Vest\nAbility: Quark Drive\nTera Type: Grass\n- Fake Out\n- Drain Punch\n- Wild Charge\n- Heavy Slam'}>{entry.team_text ?? ''}</textarea>
               </label>
               <div id="live" class="soft" style="font-size:.88rem" aria-live="polite"></div>
-              <div class="row"><button class="btn primary">Submit team</button><a class="btn" href="https://dex.aeronregion.net/team/" target="_blank" rel="noopener">Build it in the ARdex Teambuilder ↗</a></div>
+              <div class="row"><button class="btn primary">Submit team</button><a class="btn" href={`https://dex.aeronregion.net/team/${d.kind === 'letters' && st?.kept?.length ? `?letters=${st.kept.join('')}` : ''}`} target="_blank" rel="noopener">Build it in the ARdex Teambuilder ↗</a></div>
             </form>
           ) : !entry.sets && <p class="soft">No team was submitted.</p>}
           {entry.sets && entry.sets.length > 0 && <div style="margin-top:1rem"><Sheet sets={entry.sets} title={`${entry.ign}'s team`} extra="What hosts see. Opponents see what the event's sheet rule allows." /></div>}

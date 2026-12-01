@@ -58,3 +58,4 @@
 - 30 NOV 2026: No peeking or replaying the 2nd letter: unopened letters never leave the server (publicDraw), and each click records the opening before the strip spins.
 - 30 NOV 2026: Mega Stones and Tera don't mix: picking a Mega Stone clears the Tera type and locks the box in place ("No Tera with a Mega Stone", same size), the team text drops it, random teams skip it, and the server ignores Tera on a Mega Stone holder (never asks for it).
 - 30 NOV 2026: "Tapus" button in Letter overrides (Tapu Koko = K, Lele = L, Bulu = B, Fini = F); the Alphabet Draw preset includes them.
+- 30 NOV 2026: "Build it in the ARdex Teambuilder" opens with your drawn letters as a filter (?letters=).
