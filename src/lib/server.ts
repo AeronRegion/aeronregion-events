@@ -117,3 +117,18 @@ export function sheetAccess(ev: Ev, viewer: User | null, ownerId: string): 'full
 
 /** Kept letters/types by everyone except this user (for unique draws). */
 export const takenByOthers = (entries: Entry[], userId: string) => entries.filter((e) => e.user_id !== userId).flatMap((e) => e.draw?.kept ?? []);
+
+/** Remember a player's draw for this event (by account and by in-game name), so leaving and rejoining can't reroll it. */
+export async function rememberDraw(eventId: string, userId: string, ign: string | null, drawJson: string) {
+  const keys = [`u:${userId}`, ...(ign ? [`n:${ign.trim().toLowerCase()}`] : [])];
+  for (const k of keys) await db().prepare("INSERT INTO draw_memory (event_id, key, draw_json) VALUES (?, ?, ?) ON CONFLICT(event_id, key) DO UPDATE SET draw_json = excluded.draw_json, at = datetime('now')").bind(eventId, k, drawJson).run();
+}
+/** A draw this account or in-game name already had in this event, if any. */
+export async function recalledDraw(eventId: string, userId: string, ign: string | null) {
+  const r = await db().prepare('SELECT draw_json FROM draw_memory WHERE event_id = ? AND key IN (?, ?) ORDER BY at DESC LIMIT 1').bind(eventId, `u:${userId}`, `n:${(ign ?? '').trim().toLowerCase()}`).first<{ draw_json: string }>();
+  return r?.draw_json ?? null;
+}
+/** Host reset: forget the remembered draw too. */
+export async function forgetDraw(eventId: string, userId: string, ign: string | null) {
+  await db().prepare('DELETE FROM draw_memory WHERE event_id = ? AND key IN (?, ?)').bind(eventId, `u:${userId}`, `n:${(ign ?? '').trim().toLowerCase()}`).run();
+}

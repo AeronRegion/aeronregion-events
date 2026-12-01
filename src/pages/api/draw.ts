@@ -1,6 +1,6 @@
 // Draw actions: roll, redraw one, keep/pick. All randomness happens here and is saved straight away.
 import type { APIRoute } from 'astro';
-import { getEvent, getEntry, getEntries, db, regOpen, takenByOthers, log } from '../../lib/server';
+import { getEvent, getEntry, getEntries, db, regOpen, takenByOthers, log, rememberDraw } from '../../lib/server';
 import { roll, redraw, pick } from '../../lib/draw';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -27,6 +27,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const res = await db().prepare('UPDATE entries SET draw_json = ? WHERE id = ? AND COALESCE(draw_json, \'\') = ?')
       .bind(JSON.stringify(st), entry.id, entry.draw ? JSON.stringify(entry.draw) : '').run();
     if (!res.meta.changes) return json({ error: 'Your draw changed in another tab. Reload the page.' }, 409);
+    await rememberDraw(ev.id, user.id, entry.ign, JSON.stringify(st));
     await log(ev.id, user.id, `draw:${body.action}`, `${st.drawn.join(' ')}${st.redrawn ? ` (redrew ${st.redrawn.from} -> ${st.redrawn.to})` : ''}${st.kept.length ? ` kept ${st.kept.join(' ')}` : ''}`);
     return json({ draw: st });
   } catch (e: any) {

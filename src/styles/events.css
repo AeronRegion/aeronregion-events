@@ -536,3 +536,6 @@ html[data-theme='dark'] .pl-row.mvl .cat image { filter: drop-shadow(0 0 1px rgb
 .ac-row .ac-s { flex-basis: 100%; }
 .ac-row { flex-wrap: wrap; }
 .ac-row .ac-s { padding-left: calc(40px + .5rem); font-size: .75rem; line-height: 1.2; margin-top: -.15rem; }
+.pl-head.itl, .pl-row.itl { grid-template-columns: 30px minmax(9rem, 13rem) 1fr; }
+.pl-row.itl .pl-i img { width: 24px; height: 24px; }
+.pl-row.itl .pl-a { font-size: .8rem; color: var(--ink); }

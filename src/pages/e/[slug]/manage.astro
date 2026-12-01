@@ -4,7 +4,7 @@ import Avatar from '../../../components/Avatar.astro';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, type User } from '../../../lib/server';
+import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
@@ -123,7 +123,9 @@ if (Astro.request.method === 'POST') {
         return back('Bracket deleted. Registration is closed; start a new bracket when ready.');
       }
       case 'resetDraw': {
+        const en = await db().prepare('SELECT user_id, ign FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).first<{ user_id: string; ign: string }>();
         await db().prepare('UPDATE entries SET draw_json = NULL WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).run();
+        if (en) await forgetDraw(ev.id, en.user_id, en.ign); // the host allowed a new draw
         await log(ev.id, user!.id, 'reset-draw', str(f, 'entry'));
         return back('Draw reset: that player can spin again.');
       }

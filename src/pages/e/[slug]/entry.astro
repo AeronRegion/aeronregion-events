@@ -4,7 +4,7 @@ import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
-import { getEvent, getEntry, db, regOpen, uid, log, runsEvent } from '../../../lib/server';
+import { getEvent, getEntry, db, regOpen, uid, log, runsEvent, recalledDraw } from '../../../lib/server';
 import { checkTeam, isBanned, restrictedBy } from '../../../lib/team';
 import { OHKO_MOVES } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
@@ -27,9 +27,15 @@ if (Astro.request.method === 'POST') {
   const action = str(f, 'action');
   if (!open) return Astro.redirect(msg(Astro.url, 'Registration is closed, so entries are locked.', 'bad'));
   if (action === 'join' && !entry) {
-    await db().prepare('INSERT INTO entries (id, event_id, user_id, ign, nick) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(uid(), ev.id, user.id, user.ign, user.nickname ?? null).run();
-    await log(ev.id, user.id, 'join');
-    return Astro.redirect(msg(Astro.url, hasDraw ? "You're in! Now spin for your draw." : "You're in! Now submit your team."));
+    if (!user.ign) return Astro.redirect(`/account?next=${encodeURIComponent(Astro.url.pathname)}&welcome=1`); // the in-game name is needed to sign up
+    // one sign-up per in-game name (stops a second account from entering as the same player)
+    if (user.ign && await db().prepare('SELECT 1 FROM entries WHERE event_id = ? AND lower(ign) = lower(?) AND user_id != ?').bind(ev.id, user.ign, user.id).first())
+      return Astro.redirect(msg(Astro.url, `${user.ign} is already signed up for this event.`, 'bad'));
+    // a draw this account (or in-game name) already had comes back: leaving and rejoining can't reroll
+    const old = hasDraw ? await recalledDraw(ev.id, user.id, user.ign) : null;
+    await db().prepare('INSERT INTO entries (id, event_id, user_id, ign, nick, draw_json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(uid(), ev.id, user.id, user.ign, user.nickname ?? null, old).run();
+    await log(ev.id, user.id, old ? 'rejoin (earlier draw kept)' : 'join');
+    return Astro.redirect(msg(Astro.url, old ? "You're back in. Your earlier draw is kept: draws can't be rerolled by leaving." : hasDraw ? "You're in! Now spin for your draw." : "You're in! Now submit your team."));
   }
   if (action === 'team' && entry) {
     if (hasDraw && entry.draw?.stage !== 'done') return Astro.redirect(msg(Astro.url, 'Finish your draw first.', 'bad'));
@@ -120,7 +126,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       )}
 
       {open && (
-        <form method="post" class="row end" onsubmit="return confirm('Leave this event? Your draw and team will be deleted.')">
+        <form method="post" class="row end" onsubmit="return confirm('Leave this event? Your team will be deleted. Your draw is kept: if you sign up again you get the same draw.')">
           <input type="hidden" name="action" value="leave" /><button class="btn danger">Leave event</button>
         </form>
       )}
@@ -328,7 +334,13 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       const sp = el.querySelector<HTMLInputElement>('[data-f=species]')!;
       openPick(sp, el, (name) => { slots[i] = { ...blank(), species: name }; redraw(i); sync(); setTimeout(() => (cards.children[i] as HTMLElement).querySelector<HTMLInputElement>('[data-f=item]')?.focus(), 0); });
       const it = el.querySelector<HTMLInputElement>('[data-f=item]')!;
-      autocomplete(it, () => itemItems, (x) => { s.item = x.label; redraw(i); sync(); });
+      // items: browse the whole list (icon, name, what it does) or type to narrow
+      openList(it, el, (q) => {
+        const t = q.trim().toLowerCase();
+        const rows = TD.items.filter((x) => !t || x[0].toLowerCase().includes(t));
+        return `<div class="pl-head itl"><span></span><span>Item</span><span>What it does</span></div>` +
+          (rows.length ? rows.map((x) => `<div class="pl-row itl${x[0] === s.item ? ' on' : ''}" data-n="${esc(x[0])}" role="option"><span class="pl-i"><img src="${x[1]}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></span><span class="pl-n">${esc(x[0])}</span><span class="pl-a">${esc(x[2])}</span></div>`).join('') : '<p class="empty" style="padding:.6rem">No item matches that.</p>');
+      }, (v) => { s.item = v; redraw(i); sync(); }, true);
       it.addEventListener('change', () => { if (!it.value.trim()) { s.item = ''; redraw(i); sync(); } });
       const ab = el.querySelector<HTMLInputElement>('[data-f=ability]')!;
       const monRow = monBy.get(idf(s.species)) !== undefined ? TD.mons[monBy.get(idf(s.species))!] : null;
