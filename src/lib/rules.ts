@@ -7,6 +7,7 @@ export type DrawRules = {
   pool: string[];         // letters or types on the wheel
   unique: boolean;        // true: a letter/type someone kept is gone for everyone else
   redraw: string[][];     // drawing all of a set lets the player redraw one of them (e.g. [["U","Q"]])
+  neverPair?: string[][]; // never drawn together: once one comes out, the others cannot (e.g. [["Q","U"]])
   ironSurname: boolean;   // Iron Paradoxes count under their second word
   letterOverrides?: Record<string, string>; // species -> letter it counts under (host's choice)
 };
@@ -75,7 +76,7 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
     label: 'Letter draw: draw 2 letters (Alphabet Draw)',
     rules: () => {
       const r = defaultRules();
-      r.draw = { kind: 'letters', count: 2, keep: 2, pool: LETTERS.filter((l) => l !== 'X' && l !== 'Y'), unique: false, redraw: [['U', 'Q']], ironSurname: true };
+      r.draw = { kind: 'letters', count: 2, keep: 2, pool: LETTERS.filter((l) => l !== 'X' && l !== 'Y'), unique: false, redraw: [], neverPair: [['Q', 'U']], ironSurname: true };
       r.team.restrictedMax = 2;
       r.team.bans = ['Terapagos', 'Necrozma', '=Landorus', 'Deoxys', 'Mewtwo', 'Lugia', 'Ho-Oh', 'Kyogre', 'Groudon', 'Rayquaza', 'Dialga', 'Palkia', 'Giratina', 'Darkrai', 'Shaymin', 'Arceus', 'Reshiram', 'Zekrom', 'Kyurem', 'Genesect', 'Yveltal', 'Xerneas', 'Zygarde', 'Solgaleo', 'Lunala', 'Magearna', 'Marshadow', 'Melmetal', 'Zacian', 'Zamazenta', 'Eternatus', 'Urshifu', 'Calyrex', 'Spectrier', 'Glastrier', 'Chien-Pao', 'Chi-Yu', 'Ogerpon', 'Koraidon', 'Miraidon', 'Roaring Moon', 'Flutter Mane', 'Iron Bundle', 'Gouging Fire', 'Raging Bolt'];
       r.team.banMoves = ['Baton Pass', 'Minimize', 'Double Team'];
@@ -100,6 +101,8 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
 export const normalizeRules = (r: any): Rules => {
   const d = defaultRules();
   const out = { ...d, ...r, draw: { ...d.draw, ...r?.draw }, team: { ...d.team, ...r?.team }, bracket: { ...d.bracket, ...r?.bracket } };
+  if (out.draw.kind === 'letters' && out.draw.neverPair === undefined) { out.draw.neverPair = out.draw.redraw; out.draw.redraw = []; } // Grant: U+Q means "never drawn together"
+  out.draw.neverPair ??= [];
   if (!r?.team?.require) { const fs = r?.team?.fullSets ?? true; out.team.require = { item: fs, ability: fs, moves: fs, tera: false }; }
   if (!r?.team?.restrictedGroups) out.team.restrictedGroups = ['L', 'M', 'P', 'U'];
   if (!r?.team?.restrictedExtra) out.team.restrictedExtra = [];
@@ -129,7 +132,8 @@ export function describe(r: Rules): [string, string][] {
     const what = d.kind;
     out.push(['Draw', `Draw ${d.count} ${what}${d.keep < d.count ? `, keep ${d.keep}` : ''}. ${d.unique ? `Each ${what.slice(0, -1)} goes to one player only.` : 'Other players can get the same ones.'}`]);
     const left = d.kind === 'letters' ? LETTERS.filter((l) => !d.pool.includes(l)) : [];
-    if (left.length) out.push(['Not in the draw', left.join(', ')]);
+    if (left.length) out.push(['Inactive letters', left.join(', ')]);
+    if (d.neverPair?.length) out.push(['Never drawn together', d.neverPair.map((s) => s.join(' + ')).join(', ')]);
     if (d.redraw.length) out.push(['Redraw', d.redraw.map((s) => `drawing ${s.join(' and ')} together lets you redraw one`).join('; ')]);
     if (d.kind === 'letters' && d.ironSurname) out.push(['Iron Paradoxes', 'count under their second word (Iron Hands is H)']);
     if (d.kind === 'letters' && Object.keys(d.letterOverrides ?? {}).length) out.push(['Letter overrides', Object.entries(d.letterOverrides!).map(([k, v]) => `${k} = ${v}`).join(', ')]);

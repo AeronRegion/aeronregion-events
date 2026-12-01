@@ -58,7 +58,7 @@ if (Astro.request.method === 'POST') {
         const pool = kind === 'types' ? TYPES.filter((t) => f.getAll('dtypes').includes(t))
           : kind === 'colors' ? COLORS.filter((c) => f.getAll('dcolors').includes(c))
           : lines(str(f, 'dpool').toUpperCase().replace(/[^A-Z,\n ]/g, '').replace(/ +/g, ',')).filter((l) => LETTERS.includes(l));
-        r.draw = { kind, count: Math.max(1, num(f, 'dcount', 2)), keep: Math.max(1, num(f, 'dkeep', 2)), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: str(f, 'dredraw').split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), ironSurname: false, letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
+        r.draw = { kind, count: Math.max(1, num(f, 'dcount', 2)), keep: Math.max(1, num(f, 'dkeep', 2)), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: str(f, 'dredraw').split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), neverPair: kind === 'letters' ? str(f, 'dnever').toUpperCase().split(/[^A-Z]+/).map((p) => [...new Set(p.split(''))]).filter((p) => p.length > 1) : [], ironSurname: false, letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
         if (r.draw.keep > r.draw.count) r.draw.keep = r.draw.count;
         if (kind !== 'none' && r.draw.pool.length < r.draw.count) return back('The draw pool needs at least as many entries as are drawn.', 'bad');
         const require = { item: bool(f, 'req_item'), ability: bool(f, 'req_ability'), moves: bool(f, 'req_moves'), tera: bool(f, 'req_tera') };
@@ -280,9 +280,11 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           </div>
           <p class="hint" data-for="colors">Each Pokémon's color is its Pokédex color (the one ARdex and Bulbapedia list).</p>
           <div data-for="letters">
-            <span class="sublbl">Letters in the draw <small class="soft" style="font-weight:400">click a letter to switch it: in the draw → out → redraw</small></span>
-            <div class="lrow" id="lrow" role="group" aria-label="Letters in the draw"></div>
-            <p class="hint lkey"><span class="lk in"></span> in the draw <span class="lk out"></span> left out <span class="lk rd"></span> redraw: drawing all the blue letters together lets the player redraw one</p>
+            <span class="sublbl">Letters <small class="soft" style="font-weight:400">click a letter to make it active or inactive</small></span>
+            <div class="lrow" id="lrow" role="group" aria-label="Active letters"></div>
+            <p class="hint lkey"><span class="lk in"></span> active <span class="lk out"></span> inactive</p>
+            <label>Never drawn together <small>pairs like "QU" (separate several with commas): once one is drawn, the other can't come out in the same draw</small>
+              <input class="field" name="dnever" value={(r.draw.neverPair ?? []).map((p) => p.join('')).join(', ')} placeholder="QU" style="max-width:16rem" /></label>
             <input type="hidden" name="dpool" id="dpool" value={r.draw.kind === 'letters' ? r.draw.pool.join(' ') : LETTERS.join(' ')} />
           </div>
           <div data-for="types"><span class="sublbl">Types in the draw</span>
@@ -494,20 +496,14 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   // Letters in the draw: one row; click cycles green (in) → red (out) → blue (redraw set) → green
   const lrow = document.getElementById('lrow');
   if (lrow) {
-    const pIn = document.getElementById('dpool') as HTMLInputElement, rTa = document.getElementById('dredraw') as HTMLTextAreaElement;
+    const pIn = document.getElementById('dpool') as HTMLInputElement;
     const AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
     const pool = new Set(pIn.value.toUpperCase().split(/[^A-Z]+/).filter(Boolean));
-    const red = new Set(rTa.value.toUpperCase().split(/[^A-Z]+/).filter(Boolean));
-    const drawL = () => { lrow.innerHTML = AZ.map((l) => { const st = !pool.has(l) ? 'out' : red.has(l) ? 'rd' : 'in'; return `<button type="button" class="lt2 ${st}" data-l="${l}" aria-label="${l}: ${st === 'out' ? 'left out' : st === 'rd' ? 'redraw' : 'in the draw'}">${l}</button>`; }).join(''); };
-    const saveL = () => {
-      pIn.value = AZ.filter((l) => pool.has(l)).join(' ');
-      const rs = AZ.filter((l) => red.has(l) && pool.has(l));
-      rTa.value = rs.length > 1 ? rs.join(' ') : '';
-      pIn.dispatchEvent(new Event('change', { bubbles: true }));
-    };
+    const drawL = () => { lrow.innerHTML = AZ.map((l) => { const st = pool.has(l) ? 'in' : 'out'; return `<button type="button" class="lt2 ${st}" data-l="${l}" aria-pressed="${st === 'in'}" aria-label="${l}: ${st === 'in' ? 'active' : 'inactive'}">${l}</button>`; }).join(''); };
+    const saveL = () => { pIn.value = AZ.filter((l) => pool.has(l)).join(' '); pIn.dispatchEvent(new Event('change', { bubbles: true })); };
     lrow.addEventListener('click', (e) => {
       const l = (e.target as HTMLElement).dataset.l; if (!l) return;
-      if (pool.has(l) && !red.has(l)) pool.delete(l); else if (!pool.has(l)) { pool.add(l); red.add(l); } else red.delete(l);
+      if (pool.has(l)) pool.delete(l); else pool.add(l);
       drawL(); saveL();
     });
     drawL();

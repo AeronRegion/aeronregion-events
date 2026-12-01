@@ -24,7 +24,14 @@ export function roll(r: DrawRules, takenByOthers: string[]): DrawState {
   const left = [...available(r, takenByOthers)];
   if (left.length < r.count) throw new Error('Not enough left in the pool to draw.');
   const drawn: string[] = [];
-  for (let i = 0; i < r.count; i++) drawn.push(left.splice(randInt(left.length), 1)[0]);
+  for (let i = 0; i < r.count; i++) {
+    if (!left.length) throw new Error('Not enough left in the pool to draw.');
+    const x = left.splice(randInt(left.length), 1)[0];
+    drawn.push(x);
+    // Never-paired letters (e.g. Q and U): once one is drawn, its partners are off the wheel for this draw
+    const partners = new Set((r.neverPair ?? []).filter((set) => set.includes(x)).flat());
+    for (let j = left.length - 1; j >= 0; j--) if (partners.has(left[j])) left.splice(j, 1);
+  }
   const st: DrawState = { drawn, kept: [], at: new Date().toISOString(), stage: 'pick' };
   if (canRedraw(r, drawn)) st.stage = 'redraw';
   else if (r.keep >= r.count) { st.kept = [...drawn]; st.stage = 'done'; }

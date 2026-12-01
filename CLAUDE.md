@@ -24,7 +24,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 ## Locked decisions
 - Accounts: Google (listed first) and Discord sign-in with their logos, one account can link both. Name shows as "Nickname (in-game name)" with the in-game name in italics (components/Who.astro); brackets and sheet rooms use the in-game name. Roles player / host / admin; ADMIN_DISCORD_IDS / ADMIN_EMAILS bootstrap admins.
 - Hosts: an event's creator, its co-hosts and every admin run it.
-- Alphabet Draw preset follows AR_ALPHABET_DRAW_V1.0: draw 2 letters, not unique, X and Y removed, drawing U+Q together lets the player redraw one (or keep both), Iron Paradoxes use their second word, 2 restricted slots, ban list from the rules PDF.
+- Alphabet Draw preset follows AR_ALPHABET_DRAW_V1.0: draw 2 letters, not unique, X and Y removed, Q and U are never drawn together (draw.neverPair; Grant clarified 30 NOV 2026), Iron Paradoxes use their second word, 2 restricted slots, ban list from the rules PDF.
 - Draft Monotype preset: draw 2 types, keep 1, unique (a kept type is gone for others).
 - Ban list syntax: "Kyogre" bans every form; "=Landorus" bans only that exact form.
 - Score reports: both players report; matching reports apply, mismatches wait for a host. Hosts can set/fix/clear results while later matches are unplayed.
@@ -44,5 +44,5 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - Sheet rooms for events live inside the event (/e/<slug>/room tab, entrants and hosts join automatically). The Team sheets menu page is only "Make a sheet" (no room list or room creation). Header menu for hosts is "Admin".
 - Team input: Showdown text, a name list, or a PokéPaste link (pokepast.es/<id>; the Worker fetches /<id>/json and saves the text, so later edits to the paste don't change a locked team).
 - Pokémon list (src/data/dex.json) = ARdex's species.json names exactly (scripts/dex.mjs filters to them when ARdex sits next to this repo); form art ids corrected from PokeAPI pokemon.csv (scripts/data/pokeapi-ids.json) where ARdex reuses the base id.
-- Letter pool editor: one row of 26 letter buttons, click cycles white (in) -> red (out) -> blue (redraw set) (Grant, 30 NOV 2026).
+- Letter pool editor: one row of 26 letter buttons, click toggles active (white) / inactive (red); "Never drawn together" input ("QU"): once one is drawn the other can't be (draw.neverPair) (Grant, 30 NOV 2026).
 - Sprites: PokéAPI HOME artwork, box icons, SV type icons (same as ARdex). Pokémon names link to ARdex.
