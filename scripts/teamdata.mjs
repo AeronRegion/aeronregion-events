@@ -40,9 +40,10 @@ const formLabel = (m) => {
 };
 const mons = [], learnsets = [];
 for (const m of data.mons) {
-  mons.push([m.n, `${SPR}/pokemon/versions/generation-vii/icons/${m.a}.png`, `${SPR}/pokemon/other/home/${m.a}.png`, m.t.join('/'), m.ab, formLabel(m)]);
+  mons.push([m.n, `${SPR}/pokemon/versions/generation-vii/icons/${m.a}.png`, `${SPR}/pokemon/other/home/${m.a}.png`, m.t.join('/'), m.ab, formLabel(m), Object.values(Dex.species.get(m.n).baseStats), Dex.species.get(m.n).abilities.H ?? '']);
   learnsets.push(await learn(m.n));
 }
 const items = data.items.map((n) => [n, `${SPR}/items/${n.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`]);
-writeFileSync('public/teamdata.json', JSON.stringify({ mons, items, moves, learn: learnsets }));
+const abilityText = Object.fromEntries(Dex.abilities.all().filter((a) => a.num > 0).map((a) => [a.name, a.shortDesc || a.desc || '']));
+writeFileSync('public/teamdata.json', JSON.stringify({ mons, items, moves, learn: learnsets, abilities: abilityText }));
 console.log(`teamdata: ${mons.length} Pokémon, ${learnsets.filter((l) => !l.length).length} without moves`);

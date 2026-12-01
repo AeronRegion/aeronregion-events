@@ -34,6 +34,8 @@ for (const path of paths) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: dev === 'phone' });
       await send('Page.navigate', { url: base + path });
       await new Promise((r) => setTimeout(r, Number(process.env.WAIT || 1800)));
+      // EVAL="js" runs on the page before the shot (e.g. focus a box to open its list)
+      if (process.env.EVAL) { await send('Runtime.evaluate', { expression: process.env.EVAL }); await new Promise((r) => setTimeout(r, 900)); }
       const { result } = await send('Runtime.evaluate', { expression: 'JSON.stringify({sw: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight})', returnByValue: true }).then((m) => m.result);
       const { sw, h: full } = JSON.parse(result.value);
       if (dev === 'phone' && sw > w + 1) { bad++; console.log(`WIDE ${path} phone: ${sw}px`); }

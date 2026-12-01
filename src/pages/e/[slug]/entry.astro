@@ -7,7 +7,8 @@ import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent } from '../../../lib/server';
 import { checkTeam, isBanned, restrictedBy } from '../../../lib/team';
 import { resolveTeamText } from '../../../lib/pokepaste';
-import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX } from '../../../lib/dex';
+import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel } from '../../../lib/dex';
+import { dexPoke } from '../../../lib/fmt';
 import { str, msg } from '../../../lib/page';
 
 const ev = await getEvent(Astro.params.slug!);
@@ -81,7 +82,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
             <details>
               <summary style="cursor:pointer;font-weight:600">{legal.length} Pokémon you can use</summary>
               <div style="display:flex;flex-wrap:wrap;gap:.15rem .9rem;margin-top:.6rem;font-size:.85rem">
-                {legal.map((m) => <span style="display:inline-flex;align-items:center;gap:.2rem;min-width:11rem"><img class="box" src={boxIcon(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${artUrl(m)}'`} />{m.n}{ev.rules.team.restrictedMax >= 0 && restrictedBy(m, ev.rules.team) && <small class="soft" title="Counts as restricted"> (R)</small>}</span>)}
+                {legal.map((m) => <a class="canuse" href={dexPoke(m.b)} target="_blank" rel="noopener"><img class="box" src={boxIcon(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${artUrl(m)}'`} /><span>{formLabel(m)}</span>{ev.rules.team.restrictedMax >= 0 && restrictedBy(m, ev.rules.team) && <small class="soft" title="Counts as restricted"> (R)</small>}</a>)}
               </div>
               <p class="soft" style="font-size:.82rem">(R) = counts as restricted. Banned Pokémon are left out. Check the full rules for anything else.</p>
             </details>
@@ -264,7 +265,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
   const bEl = document.getElementById('builder');
   if (bEl) (async () => {
     const { autocomplete } = await import('../../../scripts/ac');
-    const TD: { mons: [string, string, string, string, string[], string][]; items: [string, string][]; moves: [string, string][]; learn: number[][] } = await fetch('/teamdata.json').then((r) => r.json());
+    const TD: { mons: [string, string, string, string, string[], string, number[], string][]; items: [string, string][]; moves: [string, string][]; learn: number[][]; abilities: Record<string, string> } = await fetch('/teamdata.json').then((r) => r.json());
     const size = Number(bEl.dataset.size), tera = !!bEl.dataset.tera, req = JSON.parse(bEl.dataset.req!);
     const allowed = new Set<string>(JSON.parse(bEl.dataset.allowed!));
     const idf = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -274,8 +275,8 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const moveBy = new Map(TD.moves.map((m) => [idf(m[0]), m]));
     const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy', 'Stellar'];
     const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-    type Slot = { species: string; item: string; ability: string; tera: string; moves: string[] };
-    const blank = (): Slot => ({ species: '', item: '', ability: '', tera: '', moves: ['', '', '', ''] });
+    type Slot = { species: string; item: string; ability: string; tera: string; shiny: boolean; moves: string[] };
+    const blank = (): Slot => ({ species: '', item: '', ability: '', tera: '', shiny: false, moves: ['', '', '', ''] });
     const parse = (text: string): Slot[] => text.replace(/\r/g, '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean).flatMap((b) => {
       const lines = b.split('\n').map((l) => l.trim()).filter(Boolean);
       if (lines.length > 1 || /@|:/.test(lines[0])) {
@@ -283,7 +284,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         if (at >= 0) { s.item = first.slice(at + 3).trim(); first = first.slice(0, at); }
         first = first.replace(/\s*\((M|F)\)\s*$/, ''); const nk = first.match(/\(([^()]+)\)\s*$/); s.species = (nk ? nk[1] : first).trim();
         const mv: string[] = [];
-        for (const l of lines) { if (l.startsWith('- ')) mv.push(l.slice(2).trim()); else if (/^Ability:/i.test(l)) s.ability = l.slice(8).trim(); else if (/^Tera Type:/i.test(l)) s.tera = l.slice(10).trim(); }
+        for (const l of lines) { if (l.startsWith('- ')) mv.push(l.slice(2).trim()); else if (/^Ability:/i.test(l)) s.ability = l.slice(8).trim(); else if (/^Shiny:\s*y/i.test(l)) s.shiny = true; else if (/^Tera Type:/i.test(l)) s.tera = l.slice(10).trim(); }
         s.moves = [...mv, '', '', '', ''].slice(0, 4); return [s];
       }
       return lines[0].split(/[\n,]/).map((n) => ({ ...blank(), species: n.trim() }));
@@ -293,7 +294,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     while (slots.length < size) slots.push(blank());
     slots = slots.slice(0, size);
     const toText = () => slots.filter((s) => s.species).map((s) => [
-      s.species + (s.item ? ` @ ${s.item}` : ''), ...(s.ability ? [`Ability: ${s.ability}`] : []), ...(s.tera ? [`Tera Type: ${s.tera}`] : []),
+      s.species + (s.item ? ` @ ${s.item}` : ''), ...(s.ability ? [`Ability: ${s.ability}`] : []), ...(s.shiny ? ['Shiny: Yes'] : []), ...(s.tera ? [`Tera Type: ${s.tera}`] : []),
       ...s.moves.filter(Boolean).map((m) => `- ${m}`)].join('\n')).join('\n\n');
     const sync = () => { ta.value = toText(); ta.dispatchEvent(new Event('input')); };
     const monItems = TD.mons.filter((m) => allowed.has(m[0])).map((m) => ({ label: m[5], value: m[0], icon: m[1], fb: m[2], type: m[3] }));
@@ -301,12 +302,13 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const card = (i: number) => {
       const s = slots[i]; const mi = monBy.get(idf(s.species)); const m = mi !== undefined ? TD.mons[mi] : null;
       return `<div class="setcard" data-i="${i}">
-        <div class="art">${m ? `<img src="${m[2]}" alt="">` : `<span class="soft">${i + 1}</span>`}</div>
+        <div class="art">${m ? `<img src="${s.shiny ? m[2].replace('/home/', '/home/shiny/') : m[2]}" alt="${s.shiny ? 'Shiny ' : ''}${esc(m[5])}">${s.shiny ? '<span class="shinytag" title="Shiny">★</span>' : ''}` : `<span class="soft">${i + 1}</span>`}
+          ${m ? `<label class="check shiny"><input type="checkbox" data-f="shiny"${s.shiny ? ' checked' : ''}> Shiny</label>` : ''}</div>
         <div class="fields">
           <label>Pokémon<input class="field" data-f="species" value="${esc(m ? m[5] : s.species)}" placeholder="Pick a Pokémon…"></label>
           <label>Item${req.item ? '' : ' <small>optional</small>'}<span class="withicon">${s.item && itemBy.get(idf(s.item)) ? `<img src="${itemBy.get(idf(s.item))![1]}" alt="">` : ''}<input class="field" data-f="item" value="${esc(s.item)}" placeholder="Item…"></span></label>
-          <label>Ability<select class="field" data-f="ability"><option value="">${m ? 'Pick…' : '–'}</option>${(m?.[4] ?? []).map((a) => `<option${a === s.ability ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
-          ${tera ? `<label>Tera type<select class="field" data-f="tera"><option value="">–</option>${TYPES.map((t) => `<option${t === s.tera ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+          <label>Ability<input class="field" data-f="ability" value="${esc(s.ability)}" placeholder="${m ? 'Pick an ability…' : '–'}" readonly ${m ? '' : 'disabled'}></label>
+          ${tera ? `<label>Tera type<span class="withicon">${s.tera ? `<i class="tsym tera" data-type="${s.tera}"></i>` : '<i class="tsym tera blank"></i>'}<input class="field" data-f="tera" value="${esc(s.tera)}" placeholder="${m ? 'Pick a Tera type…' : '–'}" readonly ${m ? '' : 'disabled'}></span></label>` : ''}
         </div>
         <div class="moves">${s.moves.map((mv, k) => { const mt = moveBy.get(idf(mv)); return `<label class="mv">${mt ? `<span class="chip" data-type="${mt[1]}">${mt[1]}</span>` : '<span class="chip blankchip"></span>'}<input class="field" data-f="move" data-k="${k}" value="${esc(mv)}" placeholder="Move ${k + 1}"></label>`; }).join('')}</div>
         ${s.species ? `<button type="button" class="btn sm2 clr" data-clear="${i}" aria-label="Clear this slot">Clear</button>` : ''}
@@ -315,21 +317,89 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const wire = (el: HTMLElement) => {
       const i = Number(el.dataset.i), s = slots[i];
       const sp = el.querySelector<HTMLInputElement>('[data-f=species]')!;
-      autocomplete(sp, () => monItems, (it) => { slots[i] = { ...blank(), species: it.value ?? it.label }; redraw(i); sync(); setTimeout(() => (cards.children[i] as HTMLElement).querySelector<HTMLInputElement>('[data-f=item]')?.focus(), 0); }, 14);
+      openPick(sp, el, (name) => { slots[i] = { ...blank(), species: name }; redraw(i); sync(); setTimeout(() => (cards.children[i] as HTMLElement).querySelector<HTMLInputElement>('[data-f=item]')?.focus(), 0); });
       const it = el.querySelector<HTMLInputElement>('[data-f=item]')!;
       autocomplete(it, () => itemItems, (x) => { s.item = x.label; redraw(i); sync(); });
       it.addEventListener('change', () => { if (!it.value.trim()) { s.item = ''; redraw(i); sync(); } });
-      el.querySelector<HTMLSelectElement>('[data-f=ability]')!.addEventListener('change', (e) => { s.ability = (e.target as HTMLSelectElement).value; sync(); });
-      el.querySelector<HTMLSelectElement>('[data-f=tera]')?.addEventListener('change', (e) => { s.tera = (e.target as HTMLSelectElement).value; sync(); });
+      const ab = el.querySelector<HTMLInputElement>('[data-f=ability]')!;
+      const monRow = monBy.get(idf(s.species)) !== undefined ? TD.mons[monBy.get(idf(s.species))!] : null;
+      if (monRow) openAbil(ab, el, monRow, (a) => { s.ability = a; ab.value = a; sync(); });
+      el.querySelector<HTMLInputElement>('[data-f=shiny]')?.addEventListener('change', (e) => { s.shiny = (e.target as HTMLInputElement).checked; redraw(i); sync(); });
+      const te = el.querySelector<HTMLInputElement>('[data-f=tera]');
+      if (te && monRow) openList(te, el, () => `<div class="pl-head tl"><span>Tera type</span></div>` + TYPES.map((t) => `<div class="pl-row tl${t === s.tera ? ' on' : ''}" data-n="${t}" role="option"><i class="tsym tera" data-type="${t}"></i><span class="chip" data-type="${t}">${t}</span><span class="pl-n">${t}</span></div>`).join(''), (t) => { s.tera = t; redraw(i); sync(); }, false);
       const mi = monBy.get(idf(s.species));
       const pool = mi !== undefined ? TD.learn[mi].map((k) => TD.moves[k]) : TD.moves;
-      const moveItems = pool.map((m) => ({ label: m[0], type: m[1] })).sort((a, b) => a.label.localeCompare(b.label));
+      const movesSorted = [...pool].sort((a, b) => a[0].localeCompare(b[0]));
       el.querySelectorAll<HTMLInputElement>('[data-f=move]').forEach((inp) => {
         const k = Number(inp.dataset.k);
-        autocomplete(inp, () => moveItems.filter((x) => !s.moves.includes(x.label) || s.moves[k] === x.label), (x) => { s.moves[k] = x.label; redraw(i); sync(); });
-        inp.addEventListener('change', () => { if (!inp.value.trim()) { s.moves[k] = ''; redraw(i); sync(); } });
+        // the moves this Pokémon can learn, with their type (ARdex Teambuilder style); type to narrow
+        openList(inp, el, (q) => {
+          const t = q.trim().toLowerCase();
+          const rows = movesSorted.filter((m) => (!s.moves.includes(m[0]) || s.moves[k] === m[0]) && (!t || m[0].toLowerCase().includes(t)));
+          return `<div class="pl-head mvl"><span>Type</span><span>Move${monRow ? ` <small>(${rows.length} ${monRow[5]} can learn)</small>` : ''}</span></div>` +
+            (rows.length ? rows.map((m) => `<div class="pl-row mvl${m[0] === s.moves[k] ? ' on' : ''}" data-n="${esc(m[0])}" role="option"><span class="chip" data-type="${m[1]}">${m[1]}</span><span class="pl-n">${esc(m[0])}</span></div>`).join('') : '<p class="empty" style="padding:.6rem">No move matches that.</p>');
+        }, (mv) => { s.moves[k] = mv; redraw(i); sync(); setTimeout(() => (cards.children[i] as HTMLElement).querySelectorAll<HTMLInputElement>('[data-f=move]')[k + 1]?.focus(), 0); }, true);
+        inp.addEventListener('change', () => { if (!inp.value.trim() && s.moves[k]) { s.moves[k] = ''; redraw(i); sync(); } });
       });
       el.querySelector('[data-clear]')?.addEventListener('click', () => { slots[i] = blank(); redraw(i); sync(); });
+    };
+    // ARdex Teambuilder-style pick list: focus a Pokémon box to see every Pokémon you can use (icon, types, abilities, stats); type to narrow, click to pick
+    const usable = TD.mons.filter((m) => allowed.has(m[0])).sort((a, b) => a[5].localeCompare(b[5]));
+    const pl = document.createElement('div'); pl.className = 'picklist'; pl.hidden = true;
+    const SL = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
+    const nameHTML = (m: typeof usable[number]) => { const f = m[5].match(/^(.*?) \((.*)\)$/); return f ? `${esc(f[1])}<small> (${esc(f[2])})</small>` : esc(m[5]); };
+    const rowHTML = (m: typeof usable[number]) => `<div class="pl-row" data-n="${esc(m[0])}" role="option">
+      <span class="pl-i"><img src="${m[1]}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${m[2]}';this.classList.add('art')"></span>
+      <span class="pl-n">${nameHTML(m)}</span>
+      <span class="pl-t">${m[3].split('/').map((t) => `<span class="chip" data-type="${t}">${t}</span>`).join('')}</span>
+      <span class="pl-a">${m[4].map(esc).join('<br>')}</span>
+      <span class="pl-s">${m[6].map((v, k) => `<span><small>${SL[k]}</small>${v}</span>`).join('')}<span><small>BST</small>${m[6].reduce((a, b) => a + b, 0)}</span></span>
+    </div>`;
+    let pickCb: ((n: string) => void) | null = null, pickIn: HTMLInputElement | null = null;
+    const fillPick = (q: string) => {
+      const t = q.trim().toLowerCase();
+      const list = t ? usable.filter((m) => m[5].toLowerCase().includes(t) || m[0].toLowerCase().includes(t)) : usable;
+      pl.innerHTML = `<div class="pl-head"><span></span><span>Name</span><span>Types</span><span>Abilities</span><span class="pl-s">${SL.map((x) => `<span>${x}</span>`).join('')}<span>BST</span></span></div>` +
+        (list.length ? list.map(rowHTML).join('') : '<p class="empty" style="padding:.6rem">No Pokémon you can use match that.</p>');
+    };
+    const openPick = (inp: HTMLInputElement, card: HTMLElement, cb: (n: string) => void) => {
+      const show = () => { pickCb = cb; pickIn = inp; card.after(pl); fillPick(inp.value === inp.defaultValue ? '' : inp.value); pl.hidden = false; };
+      inp.addEventListener('focus', () => { inp.select(); show(); });
+      inp.addEventListener('click', () => { if (pl.hidden || pickIn !== inp) show(); });
+      inp.addEventListener('input', () => { if (pickIn !== inp) show(); fillPick(inp.value); });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') pl.hidden = true;
+        if (e.key === 'Enter') { e.preventDefault(); const first = pl.querySelector<HTMLElement>('.pl-row'); if (first) { pl.hidden = true; cb(first.dataset.n!); } }
+      });
+      inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) pl.hidden = true; }, 150));
+    };
+    pl.addEventListener('mousedown', (e) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>('.pl-row'); if (!row) return;
+      e.preventDefault(); pl.hidden = true; pickCb?.(row.dataset.n!);
+    });
+    // Ability list like the ARdex Teambuilder: the Pokémon's abilities with what they do (hidden one marked)
+    const openAbil = (inp: HTMLInputElement, card: HTMLElement, m: typeof usable[number], cb: (a: string) => void) => {
+      const show = () => {
+        pickCb = cb; pickIn = inp; card.after(pl);
+        pl.innerHTML = `<div class="pl-head ab"><span>Ability</span><span>What it does</span></div>` + m[4].map((a) => `<div class="pl-row ab${a === inp.value ? ' on' : ''}" data-n="${esc(a)}" role="option"><span class="pl-n">${esc(a)}${a === m[7] ? ' <small>(hidden)</small>' : ''}</span><span class="pl-a">${esc(TD.abilities[a] ?? '')}</span></div>`).join('');
+        pl.hidden = false;
+      };
+      inp.addEventListener('focus', show);
+      inp.addEventListener('click', () => { if (pl.hidden || pickIn !== inp) show(); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') pl.hidden = true; });
+      inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) pl.hidden = true; }, 150));
+    };
+    // Generic list under a card: html(query) draws it, typing filters when `typing` is on, click/Enter picks
+    const openList = (inp: HTMLInputElement, card: HTMLElement, html: (q: string) => string, cb: (v: string) => void, typing: boolean) => {
+      const show = (q = '') => { pickCb = cb; pickIn = inp; card.after(pl); pl.innerHTML = html(q); pl.hidden = false; };
+      inp.addEventListener('focus', () => { if (typing) inp.select(); show(); });
+      inp.addEventListener('click', () => { if (pl.hidden || pickIn !== inp) show(); });
+      if (typing) inp.addEventListener('input', () => show(inp.value));
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') pl.hidden = true;
+        if (e.key === 'Enter') { e.preventDefault(); const first = pl.querySelector<HTMLElement>('.pl-row'); if (first) { pl.hidden = true; cb(first.dataset.n!); } }
+      });
+      inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) pl.hidden = true; }, 150));
     };
     const cards = document.createElement('div'); cards.className = 'setcards';
     const redraw = (i: number) => { const tmp = document.createElement('div'); tmp.innerHTML = card(i); const el = tmp.firstElementChild as HTMLElement; cards.children[i].replaceWith(el); wire(el); };

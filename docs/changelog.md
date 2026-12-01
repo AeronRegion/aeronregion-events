@@ -32,3 +32,4 @@
 - 30 NOV 2026: Co-hosts is its own panel with a member search ("Nickname (in-game name)", avatars); pick one and they're added.
 - 30 NOV 2026: "Co-host" wording is now "host".
 - 30 NOV 2026: Player icons are Minecraft heads from the in-game name (mc-heads.net), Discord/Google picture as fallback: header, players, manage, hosts, member search, Members, bracket, account.
+- 30 NOV 2026: Team builder works like the ARdex Teambuilder: Pokémon box opens a list of the Pokémon you can use (icon, types, abilities, stats; type to narrow); ability list with descriptions (hidden marked); Tera type list with Tera hexagons; move list of what that Pokémon learns (type + name); shiny toggle (shiny art, "Shiny: Yes"). "Pokémon you can use" names are ARdex names linking to ARdex. shots.mjs takes EVAL to open a list before the screenshot.
