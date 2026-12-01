@@ -1,0 +1,5 @@
+---
+// A player's name: "Nickname (in-game name)" with the in-game name in italics, or just the in-game name.
+const { nick, ign } = Astro.props as { nick?: string | null; ign?: string | null };
+---
+{nick && nick !== ign ? <span class="who-n">{nick} <i class="soft">({ign})</i></span> : <span class="who-n">{ign}</span>}

@@ -10,6 +10,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
   Before building UI modeled on another site, read aeron-server-notes/design-references.md and study the reference in a browser first.
 
 ## Working rules (READ FIRST)
+- REUSE ARDEX FIRST (Grant, 30 NOV 2026: "utilize what we've already built in ardex"): before building any picker, list, search box, icon, type label or Pokémon/move/item display, look at how aeronregion-dex does it and port that (e.g. src/scripts/ac.ts = ARdex's src/lib/ac.ts autocomplete; box icons with sprite fallback; SV type icons). Never use the browser's <datalist> popup.
 - git pull before any change. Edit files; never rewrite a whole file from scratch.
 - Schema changes: add a NEW numbered file in migrations/ (never edit an applied one). `npm run deploy` applies them.
 - After a change: `npm test`, `npm run build`, run it locally (`npm run preview` + `npm run seed`) and look at screenshots
@@ -21,7 +22,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - DEV_LOGIN must never be set in production.
 
 ## Locked decisions
-- Accounts: Discord and Google sign-in, one account can link both. Roles player / host / admin; ADMIN_DISCORD_IDS / ADMIN_EMAILS bootstrap admins.
+- Accounts: Google (listed first) and Discord sign-in with their logos, one account can link both. Name shows as "Nickname (in-game name)" with the in-game name in italics (components/Who.astro); brackets and sheet rooms use the in-game name. Roles player / host / admin; ADMIN_DISCORD_IDS / ADMIN_EMAILS bootstrap admins.
 - Hosts: an event's creator, its co-hosts and every admin run it.
 - Alphabet Draw preset follows AR_ALPHABET_DRAW_V1.0: draw 2 letters, not unique, X and Y removed, drawing U+Q together lets the player redraw one (or keep both), Iron Paradoxes use their second word, 2 restricted slots, ban list from the rules PDF.
 - Draft Monotype preset: draw 2 types, keep 1, unique (a kept type is gone for others).

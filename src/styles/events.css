@@ -280,26 +280,26 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
 .blegend i { display: inline-block; width: .85rem; height: .85rem; vertical-align: -1px; margin: 0 .25rem 0 .8rem; }
 
 /* Type labels: PokéAPI's Scarlet & Violet icons (same as ARdex), via data-type */
-.chip[data-type] { display: inline-block !important; min-width: 0 !important; max-width: none !important; margin-block: 0 !important; width: 80px !important; height: 16px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background-color: transparent !important; background-size: contain !important; background-position: center !important; background-repeat: no-repeat !important; color: transparent !important; text-shadow: none !important; font-size: 0 !important; line-height: 16px !important; vertical-align: middle; overflow: hidden; text-decoration: none !important; }
-:is(.chip, .tsym)[data-type='Normal'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/1.png) !important; }
-:is(.chip, .tsym)[data-type='Fighting'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/2.png) !important; }
-:is(.chip, .tsym)[data-type='Flying'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/3.png) !important; }
-:is(.chip, .tsym)[data-type='Poison'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/4.png) !important; }
-:is(.chip, .tsym)[data-type='Ground'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/5.png) !important; }
-:is(.chip, .tsym)[data-type='Rock'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/6.png) !important; }
-:is(.chip, .tsym)[data-type='Bug'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/7.png) !important; }
-:is(.chip, .tsym)[data-type='Ghost'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/8.png) !important; }
-:is(.chip, .tsym)[data-type='Steel'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/9.png) !important; }
-:is(.chip, .tsym)[data-type='Fire'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/10.png) !important; }
-:is(.chip, .tsym)[data-type='Water'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/11.png) !important; }
-:is(.chip, .tsym)[data-type='Grass'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/12.png) !important; }
-:is(.chip, .tsym)[data-type='Electric'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/13.png) !important; }
-:is(.chip, .tsym)[data-type='Psychic'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/14.png) !important; }
-:is(.chip, .tsym)[data-type='Ice'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/15.png) !important; }
-:is(.chip, .tsym)[data-type='Dragon'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/16.png) !important; }
-:is(.chip, .tsym)[data-type='Dark'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/17.png) !important; }
-:is(.chip, .tsym)[data-type='Fairy'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/18.png) !important; }
-:is(.chip, .tsym)[data-type='Stellar'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/19.png) !important; }
+:is(.chip, .ac-t)[data-type] { display: inline-block !important; min-width: 0 !important; max-width: none !important; margin-block: 0 !important; width: 80px !important; height: 16px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background-color: transparent !important; background-size: contain !important; background-position: center !important; background-repeat: no-repeat !important; color: transparent !important; text-shadow: none !important; font-size: 0 !important; line-height: 16px !important; vertical-align: middle; overflow: hidden; text-decoration: none !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Normal'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/1.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Fighting'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/2.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Flying'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/3.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Poison'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/4.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Ground'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/5.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Rock'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/6.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Bug'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/7.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Ghost'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/8.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Steel'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/9.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Fire'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/10.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Water'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/11.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Grass'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/12.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Electric'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/13.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Psychic'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/14.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Ice'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/15.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Dragon'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/16.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Dark'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/17.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Fairy'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/18.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Stellar'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/19.png) !important; }
 .chip.small[data-type] { width: 64px !important; height: 13px !important; }
 .panel.band .kv2[style] dd { margin-bottom: .55rem; }
 .prose ul { padding-left: 1.2rem; } .prose li { margin-bottom: .4rem; }
@@ -395,3 +395,24 @@ details.more > summary:focus-visible { outline: 3px solid var(--ink); outline-of
 .chip2 img.item { width: 24px; height: 24px; margin: 0 .1rem 0 0; image-rendering: pixelated; }
 .chip2 img.mtype { width: 64px; height: 13px; margin: 0 .15rem 0 .1rem; image-rendering: auto; }
 [hidden] { display: none !important; }
+
+/* Autocomplete list (ported from ARdex: same look as its search and Teambuilder pickers) */
+.ac { position: absolute; z-index: 60; background: var(--card); border: 2px solid var(--ink); border-top: 0; max-height: 420px; overflow-y: auto; box-shadow: 4px 4px 0 rgb(0 0 0 / .18); text-align: left; }
+.ac-row { display: flex; align-items: center; gap: .5rem; padding: .3rem .7rem; cursor: pointer; color: var(--ink); font-size: .95rem; border-bottom: 1px solid var(--line); }
+.ac-row.on, .ac-row:hover { background: var(--petal-deep); }
+html[data-theme='dark'] .ac-row.on, html[data-theme='dark'] .ac-row:hover { background: rgb(255 255 255 / .06); }
+.ac-i { width: 40px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.ac-i img { max-width: 40px; max-height: 30px; image-rendering: pixelated; }
+.ac-i img.art { width: 28px; height: 28px; image-rendering: auto; }
+.ac-l { font-weight: 600; flex: 1; }
+.ac-s { color: var(--ink-soft); font-size: .8rem; }
+.ac-ts { display: inline-flex; gap: 4px; width: 80px; justify-content: center; flex: none; }
+html body .ac-t.sym[data-type] { width: 18px !important; height: 18px !important; border-radius: 50% !important; background-size: auto 18px !important; background-position: -4.3px center !important; }
+.chip2 .chip[data-type] { margin: 0 .15rem 0 .1rem; }
+.signins { display: grid; gap: .5rem; max-width: 18rem; }
+.btn.signin { justify-content: flex-start; gap: .6rem; background: var(--card); color: var(--ink); }
+.btn.signin:hover { background: var(--row); }
+html[data-theme='dark'] .btn.signin, html[data-theme='dark'] .btn.signin:hover { color: var(--ink); }
+.picon { flex: none; vertical-align: -4px; }
+.linked { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.who-n i { font-weight: 400; }

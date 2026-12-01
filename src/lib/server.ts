@@ -13,14 +13,14 @@ export type Env = {
 export const E = env as unknown as Env;
 export const db = () => E.DB;
 
-export type User = { id: string; name: string; avatar: string | null; discord_id: string | null; google_id: string | null; email: string | null; ign: string | null; role: 'player' | 'host' | 'admin' };
+export type User = { id: string; name: string; avatar: string | null; discord_id: string | null; google_id: string | null; email: string | null; ign: string | null; nickname?: string | null; role: 'player' | 'host' | 'admin' };
 export type EventRow = {
   id: string; slug: string; name: string; description: string; rewards: string; rules_url: string; private_note: string; rules_json: string;
   status: 'draft' | 'open' | 'closed' | 'live' | 'done'; starts_at: string | null; reg_closes_at: string | null;
   bracket_json: string | null; bracket_version: number; created_by: string | null;
 };
 export type Ev = EventRow & { rules: Rules; bracket: Bracket | null; hosts: string[] };
-export type Entry = { id: string; event_id: string; user_id: string; ign: string; draw: DrawState | null; team_text: string | null; sets: PokeSet[] | null; errors: string[] | null; submitted_at: string | null; avatar?: string | null; name?: string };
+export type Entry = { id: string; event_id: string; user_id: string; ign: string; nick?: string | null; draw: DrawState | null; team_text: string | null; sets: PokeSet[] | null; errors: string[] | null; submitted_at: string | null; avatar?: string | null; name?: string };
 
 export const uid = () => crypto.randomUUID();
 export const shortId = (n = 8) => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; const b = new Uint8Array(n); crypto.getRandomValues(b); return [...b].map((x) => a[x % a.length]).join(''); };

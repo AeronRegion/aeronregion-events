@@ -1,6 +1,7 @@
 ---
 // Host controls: status, details, every rule, co-hosts, entries, bracket, log.
 import Base from '../../../layouts/Base.astro';
+import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
 import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone } from '../../../lib/bracket';
@@ -154,8 +155,8 @@ const legal = entries.filter((e) => e.sets?.length && !e.errors?.length).length;
 const r = ev.rules;
 // Lists for the ban pickers (same names and icons as ARdex)
 const pickData = JSON.stringify({
-  mons: mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m)]),
-  moves: moveList.map(([n, t]) => [n, typeIcon(t)]),
+  mons: mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m), m.t.join('/')]),
+  moves: moveList.map(([n, t]) => [n, t]),
   abilities: abilities.map((n) => [n]),
   items: items.map((n) => [n, itemIcon(n)]),
 }).replace(/</g, '\\u003c');
@@ -297,7 +298,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           <span class="lbl">Pokémon <small>type a name and press Enter; click "all forms" to switch to just that form</small></span>
           <div class="chips"></div>
           <div class="row">
-            <input class="field pin" list="dl-mons" placeholder="Add a Pokémon…" autocomplete="off" />
+            <input class="field pin" placeholder="Add a Pokémon…" autocomplete="off" />
             <span class="soft" style="font-size:.85rem">Add all:</span>
             {[['L', 'Legendaries'], ['M', 'Mythicals'], ['P', 'Paradoxes'], ['U', 'Ultra Beasts']].map(([g, l]) => <button type="button" class="btn sm2" data-group={g}>{l}</button>)}
             <button type="button" class="btn sm2" data-clear>Clear</button>
@@ -307,22 +308,21 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         <div class="picker" data-kind="moves" data-name="tbanmoves">
           <span class="lbl">Moves</span>
           <div class="chips"></div>
-          <div class="row"><input class="field pin" list="dl-moves" placeholder="Add a move…" autocomplete="off" /></div>
+          <div class="row"><input class="field pin" placeholder="Add a move…" autocomplete="off" /></div>
           <textarea name="tbanmoves" hidden>{r.team.banMoves.join('\n')}</textarea>
         </div>
         <div class="picker" data-kind="abilities" data-name="tbanabilities">
           <span class="lbl">Abilities</span>
           <div class="chips"></div>
-          <div class="row"><input class="field pin" list="dl-abilities" placeholder="Add an ability…" autocomplete="off" /></div>
+          <div class="row"><input class="field pin" placeholder="Add an ability…" autocomplete="off" /></div>
           <textarea name="tbanabilities" hidden>{r.team.banAbilities.join('\n')}</textarea>
         </div>
         <div class="picker" data-kind="items" data-name="tbanitems">
           <span class="lbl">Items</span>
           <div class="chips"></div>
-          <div class="row"><input class="field pin" list="dl-items" placeholder="Add an item…" autocomplete="off" /></div>
+          <div class="row"><input class="field pin" placeholder="Add an item…" autocomplete="off" /></div>
           <textarea name="tbanitems" hidden>{(r.team.banItems ?? []).join('\n')}</textarea>
         </div>
-        <datalist id="dl-mons"></datalist><datalist id="dl-moves"></datalist><datalist id="dl-abilities"></datalist><datalist id="dl-items"></datalist>
         <script type="application/json" id="pickdata" set:html={pickData} />
       </section>
       <noscript><div><button class="btn primary">Save format</button></div></noscript>
@@ -335,7 +335,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           <thead><tr><th>Player</th>{r.draw.kind !== 'none' && <th>Draw</th>}<th>Team</th><th style="width:15rem"></th></tr></thead>
           <tbody>{entries.map((e) => (
             <tr>
-              <td><span class="who">{e.avatar ? <img class="av" src={e.avatar} alt="" /> : <span class="av" />}{e.ign}</span></td>
+              <td><span class="who">{e.avatar ? <img class="av" src={e.avatar} alt="" /> : <span class="av" />}<Who nick={e.nick} ign={e.ign} /></span></td>
               {r.draw.kind !== 'none' && <td>{e.draw ? `${e.draw.drawn.join(' ')}${e.draw.kept.length && e.draw.kept.length < e.draw.drawn.length ? ` → ${e.draw.kept.join(' ')}` : ''}${e.draw.redrawn ? ` (redrew ${e.draw.redrawn.from})` : ''}${e.draw.stage !== 'done' ? ' (choosing)' : ''}` : <span class="soft">–</span>}</td>}
               <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span style="color:#b3261e" title={e.errors.join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span style="color:#2e8b57">Approved</span>}</td>
               <td><div class="row">
@@ -370,6 +370,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   </div>
 </Base>
 <script>
+  import { autocomplete, type AcItem } from '../../../scripts/ac';
   // Show the letters or the types box depending on what's drawn
   const kind = document.getElementById('dkind') as HTMLSelectElement | null;
   const sync = () => {
@@ -449,7 +450,8 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   document.querySelectorAll<HTMLElement>('.picker').forEach((pk) => {
     const kind = pk.dataset.kind!; const list = PD[kind] ?? [];
     const ta = pk.querySelector('textarea')!; const chips = pk.querySelector('.chips')!; const inp = pk.querySelector<HTMLInputElement>('.pin')!;
-    const dl = document.getElementById(`dl-${kind}`)!; dl.innerHTML = list.map((m) => `<option value="${esc(m[0])}">`).join('');
+    const acItems: AcItem[] = list.map((m) => kind === 'mons' ? { label: m[0], icon: m[2], fb: m[4], type: m[5] }
+      : kind === 'moves' ? { label: m[0], type: m[1] } : kind === 'items' ? { label: m[0], icon: m[1] } : { label: m[0] });
     const byId = new Map(list.map((m) => [id(m[0]), m]));
     const forms = new Map<string, number>(); if (kind === 'mons') list.forEach((m) => forms.set(m[1], (forms.get(m[1]) ?? 0) + 1));
     let vals = ta.value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
@@ -463,16 +465,15 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         let icon = '';
         if (kind === 'mons' && m) icon = `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">`;
         else if (kind === 'items' && m) icon = `<img class="item" src="${m[1]}" alt="" onerror="this.style.display='none'">`;
-        else if (kind === 'moves' && m) icon = `<img class="mtype" src="${m[1]}" alt="">`;
+        else if (kind === 'moves' && m) icon = `<span class="chip" data-type="${m[1]}">${m[1]}</span>`;
         const many = kind === 'mons' && m && (forms.get(m[1]) ?? 1) > 1 && m[0] === m[1];
         const scope = many ? `<button type="button" class="scope" data-i="${i}" title="Switch between every form and only this form">${exact ? 'this form only' : 'all forms'}</button>` : '';
         return `<span class="chip2">${icon}${esc(name)}${scope}<button type="button" class="x" data-x="${i}" aria-label="Remove ${esc(name)}">×</button></span>`;
       }).join('') : '<span class="soft">None.</span>';
     };
     const add = (name: string) => { const m = byId.get(id(name)); if (!m) return false; if (!vals.some((v) => id(v.replace(/^=/, '')) === id(m[0]))) vals.push(m[0]); return true; };
-    const addTyped = () => { if (!inp.value.trim()) return; if (add(inp.value)) { inp.value = ''; draw(); } else { inp.setCustomValidity('Pick one from the list'); inp.reportValidity(); inp.setCustomValidity(''); } };
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
-    inp.addEventListener('change', (e) => { e.stopPropagation(); if (byId.has(id(inp.value))) addTyped(); });
+    autocomplete(inp, () => acItems, (it) => { add(it.label); draw(); inp.focus(); });
+    inp.addEventListener('change', (e) => e.stopPropagation());
     inp.addEventListener('input', (e) => e.stopPropagation());
     pk.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((btn) => btn.addEventListener('click', () => { list.filter((m) => m[3] === btn.dataset.group && m[0] === m[1]).forEach((m) => add(m[0])); draw(); }));
     pk.querySelector('[data-clear]')?.addEventListener('click', () => { if (confirm('Remove every banned Pokémon?')) { vals = []; draw(); } });

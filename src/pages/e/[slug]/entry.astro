@@ -25,7 +25,7 @@ if (Astro.request.method === 'POST') {
   const action = str(f, 'action');
   if (!open) return Astro.redirect(msg(Astro.url, 'Registration is closed, so entries are locked.', 'bad'));
   if (action === 'join' && !entry) {
-    await db().prepare('INSERT INTO entries (id, event_id, user_id, ign) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(uid(), ev.id, user.id, user.ign).run();
+    await db().prepare('INSERT INTO entries (id, event_id, user_id, ign, nick) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(uid(), ev.id, user.id, user.ign, user.nickname ?? null).run();
     await log(ev.id, user.id, 'join');
     return Astro.redirect(msg(Astro.url, hasDraw ? "You're in! Now spin for your draw." : "You're in! Now submit your team."));
   }

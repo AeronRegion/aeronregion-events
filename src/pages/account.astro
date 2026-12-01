@@ -3,15 +3,17 @@ import Base from '../layouts/Base.astro';
 import { db } from '../lib/server';
 import { PROVIDERS } from '../lib/oauth';
 import { str, msg } from '../lib/page';
+import ProviderIcon from '../components/ProviderIcon.astro';
+import Who from '../components/Who.astro';
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/login?next=/account');
 const next = Astro.url.searchParams.get('next');
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  const ign = str(f, 'ign').slice(0, 32);
+  const ign = str(f, 'ign').slice(0, 32), nick = str(f, 'nickname').slice(0, 32) || null;
   if (!ign) return Astro.redirect(msg(Astro.url, 'Enter the name you play under.', 'bad'));
-  await db().prepare('UPDATE users SET ign = ? WHERE id = ?').bind(ign, user.id).run();
-  await db().prepare('UPDATE entries SET ign = ? WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE status IN (\'draft\', \'open\'))').bind(ign, user.id).run();
+  await db().prepare('UPDATE users SET ign = ?, nickname = ? WHERE id = ?').bind(ign, nick, user.id).run();
+  await db().prepare('UPDATE entries SET ign = ?, nick = ? WHERE user_id = ? AND event_id IN (SELECT id FROM events WHERE status IN (\'draft\', \'open\'))').bind(ign, nick, user.id).run();
   const n = str(f, 'next');
   return Astro.redirect(n.startsWith('/') && !n.startsWith('//') ? n : msg(Astro.url, 'Saved.'));
 }
@@ -24,15 +26,17 @@ const welcome = Astro.url.searchParams.get('welcome');
     <form method="post" class="panel form">
       <h2>Your name</h2>
       <input type="hidden" name="next" value={next ?? ''} />
-      <label>In-game / Showdown name <input class="field" name="ign" value={user.ign ?? ''} maxlength="32" required autofocus={!!welcome} /></label>
+      <label>Nickname <small>optional; what people call you</small><input class="field" name="nickname" value={user.nickname ?? ''} maxlength="32" placeholder="e.g. Grant" /></label>
+      <label>In-game name <small>Minecraft / Showdown; used in brackets and sheet rooms</small><input class="field" name="ign" value={user.ign ?? ''} maxlength="32" required autofocus={!!welcome} /></label>
+      <p style="margin:0">Shown as: <b><Who nick={user.nickname} ign={user.ign || 'In-game name'} /></b></p>
       <div><button class="btn primary">Save</button></div>
     </form>
     <div class="panel">
       <h2>Sign-in methods</h2>
       <p class="soft" style="font-size:.9rem">Signed in as <b>{user.name}</b>. Role: <b>{user.role}</b>.</p>
-      <ul style="margin:0;padding-left:1.1rem">
-        <li>Discord: {user.discord_id ? 'linked' : PROVIDERS.discord.ready() ? <a href="/auth/discord?next=/account">Link Discord</a> : 'not available'}</li>
-        <li>Google: {user.google_id ? 'linked' : PROVIDERS.google.ready() ? <a href="/auth/google?next=/account">Link Google</a> : 'not available'}</li>
+      <ul class="linked">
+        <li><ProviderIcon p="google" /> Google: {user.google_id ? <b>linked</b> : PROVIDERS.google.ready() ? <a href="/auth/google?next=/account">Link Google</a> : 'not available'}</li>
+        <li><ProviderIcon p="discord" /> Discord: {user.discord_id ? <b>linked</b> : PROVIDERS.discord.ready() ? <a href="/auth/discord?next=/account">Link Discord</a> : 'not available'}</li>
       </ul>
     </div>
   </div>
