@@ -25,6 +25,7 @@ const reports = (await db().prepare('SELECT user_id, sa, sb FROM reports WHERE e
 // The bracket's score dialog posts here with x-autosave: 1 and wants JSON back
 const jsonReply = Astro.request.headers.get('x-autosave') === '1';
 const reply = (text: string, ok: boolean) => jsonReply ? new Response(JSON.stringify({ text, kind: ok ? 'ok' : 'bad' }), { status: ok ? 200 : 400, headers: { 'Content-Type': 'application/json' } }) : Astro.redirect(msg(Astro.url, text, ok ? 'ok' : 'bad'));
+if (Astro.request.method !== 'POST') return Astro.redirect(`${base}/bracket`); // no match page any more (Grant, 30 NOV 2026)
 if (Astro.request.method === 'POST' && ev.status === 'live') {
   const f = await Astro.request.formData();
   const action = str(f, 'action');

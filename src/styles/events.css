@@ -590,3 +590,6 @@ svg.br .edit:hover rect { fill: #3a3a3a; }
 /* In progress pill: dot sits on the text's center line with a gap */
 .pill.live { display: inline-flex; align-items: center; gap: .35em; }
 .pill.live::before { content: ''; width: .5em; height: .5em; border-radius: 50%; background: #7fffe9; flex: none; }
+svg.br g.hostm { cursor: pointer; outline: none; }
+svg.br g.hostm:hover .frame, svg.br g.hostm:focus-visible .frame { fill: #f37b29; }
+svg.br g.hostm:hover .edit, svg.br g.hostm:focus-visible .edit { opacity: 1; }

@@ -48,3 +48,4 @@
 - 30 NOV 2026: In progress pill: round dot centered with a gap. Battle lobby no longer tags "your bracket match".
 - 30 NOV 2026: Match pages no longer show either team (sheets only in Battle); random teams skip TM/TR items.
 - 30 NOV 2026: Battle: your own team now shows (it used the empty team from when you first joined); admin labels and powers in event rooms follow current roles (removing someone's host/mod takes effect right away).
+- 30 NOV 2026: Match pages removed: clicking a match does nothing for players; for hosts it opens the score dialog (old /m/ links go back to the bracket).

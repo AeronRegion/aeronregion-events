@@ -170,11 +170,13 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
               <rect class="frame" x="24" y="0" width="204" height={MH} />
               {rowFor('a', 2)}
               {rowFor('b', 25)}
-              {host && play && <g class="edit" data-edit={editData(m)} role="button" aria-label={`Edit scores for match ${num.get(m.id)}`}><title>Edit scores</title><rect x="232" y="12" width="24" height="24" rx="3" /><path d="M238 30v-3.5l8.5-8.5 3.5 3.5-8.5 8.5z M247.5 17l1.5-1.5 3.5 3.5-1.5 1.5z" /></g>}
+              {host && play && <g class="edit" aria-hidden="true"><title>Edit scores</title><rect x="232" y="12" width="24" height="24" rx="3" /><path d="M238 30v-3.5l8.5-8.5 3.5 3.5-8.5 8.5z M247.5 17l1.5-1.5 3.5 3.5-1.5 1.5z" /></g>}
             </>
           );
           return play
-            ? <a class:list={['m', { ready }]} href={`${base}/m/${m.id}`} transform={`translate(${x} ${y})`} aria-label={`Match ${num.get(m.id)}: ${nm(m.a)} vs ${nm(m.b)}`}>{body}</a>
+            ? (host
+              ? <g class:list={['m', 'hostm', { ready }]} transform={`translate(${x} ${y})`} data-edit={editData(m)} tabindex="0" role="button" aria-label={`Match ${num.get(m.id)}: ${nm(m.a)} vs ${nm(m.b)}. Enter scores`}>{body}</g>
+              : <g class:list={['m', { ready }]} transform={`translate(${x} ${y})`} aria-label={`Match ${num.get(m.id)}: ${nm(m.a)} vs ${nm(m.b)}`}>{body}</g>)
             : <g class="m" transform={`translate(${x} ${y})`}>{body}</g>;
         })}
       </svg>
@@ -193,7 +195,7 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
           <td style={m.win === 'a' ? 'font-weight:800' : ''}>{nm(m.a)}{m.a && <DrawTag kept={draws[m.a]} kind={drawKind} />}{me && m.a === me && ' (you)'}</td>
           <td class="n">{m.b === BYE ? '' : m.win ? `${m.sa}–${m.sb}` : '–'}</td>
           <td style={m.win === 'b' ? 'font-weight:800' : ''}>{nm(m.b)}{m.b && <DrawTag kept={draws[m.b]} kind={drawKind} />}{me && m.b === me && ' (you)'}</td>
-          <td><div class="row" style="gap:.3rem;flex-wrap:nowrap">{real(m.a) && real(m.b) && <a class="btn sm2" href={`${base}/m/${m.id}`}>{m.win ? 'View' : 'Open'}</a>}{host && real(m.a) && real(m.b) && <button type="button" class="btn sm2" data-edit={editData(m)}>Scores</button>}</div></td>
+          <td><div class="row" style="gap:.3rem;flex-wrap:nowrap">{host && real(m.a) && real(m.b) && <button type="button" class="btn sm2" data-edit={editData(m)}>Scores</button>}</div></td>
         </tr>
       ))}</tbody>
     </table></div>
@@ -253,6 +255,7 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
       const r = await fetch(`${base}/m/${cur.id}`, { method: 'POST', body: fd, headers: { 'x-autosave': '1' } }).then(async (x) => ({ ok: x.ok, ...(await x.json().catch(() => ({ text: x.ok ? 'Saved' : 'Could not save' }))) })).catch(() => ({ ok: false, text: 'Offline: not saved' }));
       if (r.ok) location.reload(); else { msgEl.textContent = r.text; msgEl.classList.add('bad'); }
     };
+    document.querySelectorAll<SVGElement>('g.hostm').forEach((g) => g.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).key === ' ') { e.preventDefault(); (g as any).dispatchEvent(new MouseEvent('click', { bubbles: true })); } }));
     document.getElementById('sdsubmit')!.addEventListener('click', () => {
       let a = inp('a').value === '' ? NaN : Number(inp('a').value), b = inp('b').value === '' ? NaN : Number(inp('b').value);
       if (!win) { msgEl.textContent = 'Pick the winner.'; return; }
