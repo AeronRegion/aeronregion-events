@@ -548,3 +548,4 @@ svg.br .dtyp { fill: #fff; font-size: 8px; font-weight: 700; }
 .lt.sm { width: 1.25rem; height: 1.25rem; font-size: .72rem; border-width: 1px; }
 .swatch.sm { width: .85rem; height: .85rem; border-width: 1px; }
 .drawtag .chip[data-type] { transform: scale(.85); transform-origin: left center; margin-right: -10px; }
+.sprites.subs img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; opacity: .9; }
