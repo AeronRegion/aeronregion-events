@@ -58,6 +58,21 @@ if (Astro.request.method === 'POST') {
 const d = ev.rules.draw;
 const st = entry?.draw ?? null;
 // Pokémon the player may use (for the letters / type they kept)
+// Letter rarity (Grant, 30 NOV 2026): letters with the most usable Pokémon are the rarest color.
+// gold (most) > red > pink > purple > blue (fewest), split into five groups by count.
+const letterTier: Record<string, number> = (() => {
+  if (d.kind !== 'letters') return {};
+  const counts = new Map<string, Set<string>>();
+  for (const m of mons) {
+    if (isBanned(m, ev.rules.team.bans) || /-(Mega|Gmax|Totem|Primal)/.test(m.n)) continue;
+    const L = letterOf(m, d.ironSurname, d.letterOverrides);
+    (counts.get(L) ?? counts.set(L, new Set()).get(L)!).add(m.b);
+  }
+  const ranked = [...d.pool].sort((a, b) => (counts.get(a)?.size ?? 0) - (counts.get(b)?.size ?? 0)); // fewest first
+  const out: Record<string, number> = {};
+  ranked.forEach((L, i) => (out[L] = Math.min(4, Math.floor((i * 5) / ranked.length)))); // 0 blue … 4 gold
+  return out;
+})();
 const showTera = ev.rules.team.require.tera || ev.rules.style === 'vgc';
 const legal = st?.stage === 'done' ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
 // Names the team builder suggests: the draw's legal list, or everyone not banned
@@ -79,7 +94,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         <section class="panel" id="draw">
           <h2>Your draw</h2>
           {!st && open && <p>Draw {d.count} {d.kind}, one click each{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You only get one draw; it's saved straight away.</p>}
-          <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(d.kind === 'colors' ? COLOR_HEX : TYPE_COLORS)} data-open={open ? '1' : '0'}>
+          <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-tiers={JSON.stringify(letterTier)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(d.kind === 'colors' ? COLOR_HEX : TYPE_COLORS)} data-open={open ? '1' : '0'}>
             <div id="reels" class="case"></div>
             <div class="results" id="drawn" aria-live="polite"></div>
             <div class="ctl" id="drawctl"></div>
@@ -147,8 +162,10 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
     const fmt = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`; };
     // rarity colors like CS:GO cases (blue, purple, pink, red, gold); letters get a fixed one each
+    // CS:GO rarity: blue, purple, pink, red, gold. Letters: by how many Pokémon start with them (most = gold)
     const RAR = ['#4b69ff', '#8847ff', '#d32ce6', '#eb4b4b', '#e4ae39'];
-    const rarity = (x: string) => (kind === 'types' || kind === 'colors' ? colors[x] ?? '#888' : RAR[(x.charCodeAt(0) * 7) % RAR.length]);
+    const tiers: Record<string, number> = JSON.parse(box.dataset.tiers || '{}');
+    const rarity = (x: string) => (kind === 'types' || kind === 'colors' ? colors[x] ?? '#888' : RAR[tiers[x] ?? 0]);
 
     // ── sound (WebAudio; remembered per browser) ──
     // volume 0–100, remembered per browser (old on/off setting: off = 0)
