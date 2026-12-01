@@ -3,9 +3,11 @@ import Base from '../layouts/Base.astro';
 import { PROVIDERS } from '../lib/oauth';
 import { E } from '../lib/server';
 import ProviderIcon from '../components/ProviderIcon.astro';
-const next = Astro.url.searchParams.get('next') ?? '/';
+import { safeNext, isDexNext } from '../lib/teamsync';
+const next = safeNext(Astro.url.searchParams.get('next'), E.DEV_LOGIN === '1' ? ['http://localhost:4322'] : []);
+const forDex = isDexNext(next);
 const err = Astro.url.searchParams.get('error');
-if (Astro.locals.user) return Astro.redirect(next.startsWith('/') ? next : '/');
+if (Astro.locals.user) return Astro.redirect(next);
 const q = `?next=${encodeURIComponent(next)}`;
 const ready = (Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[]).filter((p) => PROVIDERS[p].ready());
 ---
@@ -13,7 +15,9 @@ const ready = (Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[]).filter((p) 
   <h1>Sign in</h1>
   <div class="panel" style="max-width:28rem">
     {err && <p class="notice bad">{err === 'expired' ? 'That sign-in link expired. Try again.' : 'Sign-in failed. Try again.'}</p>}
-    <p>Sign in to sign up for events, draw, submit your team and report scores. You can link both to one account on your Account page.</p>
+    {forDex
+      ? <p>Sign in to keep your ARdex teams on every device. It's the same Aeron Region account used for events; you can link both Google and Discord to it on your Account page.</p>
+      : <p>Sign in to sign up for events, draw, submit your team and report scores. You can link both to one account on your Account page.</p>}
     <div class="signins">
       {ready.includes('google') && <a class="btn signin" href={`/auth/google${q}`}><ProviderIcon p="google" />Sign in with Google</a>}
       {ready.includes('discord') && <a class="btn signin" href={`/auth/discord${q}`}><ProviderIcon p="discord" />Sign in with Discord</a>}

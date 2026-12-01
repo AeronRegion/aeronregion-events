@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { profile, PROVIDERS, type Provider } from '../../../lib/oauth';
 import { upsertUser, createSession, SESSION_COOKIE } from '../../../lib/server';
+import { isDexNext } from '../../../lib/teamsync';
 
 export const GET: APIRoute = async ({ params, url, cookies, redirect, locals }) => {
   const p = params.provider as Provider;
@@ -17,7 +18,8 @@ export const GET: APIRoute = async ({ params, url, cookies, redirect, locals }) 
       const s = await createSession(user.id);
       cookies.set(SESSION_COOKIE, s.token, { path: '/', httpOnly: true, secure: url.protocol === 'https:', sameSite: 'lax', expires: new Date(s.expires) });
     }
-    return redirect(user.ign ? saved.next : `/account?welcome=1&next=${encodeURIComponent(saved.next)}`);
+    // back to ARdex straight away: the in-game name is only needed to enter an event (the entry page asks then)
+    return redirect(user.ign || isDexNext(saved.next) ? saved.next : `/account?welcome=1&next=${encodeURIComponent(saved.next)}`);
   } catch (e) {
     console.error(e);
     return redirect('/login?error=failed');
