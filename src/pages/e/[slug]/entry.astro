@@ -222,11 +222,19 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       if (!draw) {
         if (box!.dataset.open !== '1') { msgEl.textContent = 'Registration is closed.'; return; }
         const reels = Array.from({ length: count }, makeReel);
-        btn(count > 1 ? `Open (draw ${count})` : 'Open', true, async () => {
+        // One click per case (Grant: click twice for the suspense). The server rolls and saves the whole draw on the
+        // first click, so nothing can be rerolled; the later clicks only reveal what was already drawn.
+        const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+        const waitClick = (label: string) => new Promise<void>((res) => { ctl.querySelectorAll('button:not(.mute)').forEach((b) => b.remove()); const b = btn(label, true, () => { b.disabled = true; res(); }); ctl.prepend(b); });
+        btn(count > 1 ? `Open the ${ORD[0]} case` : 'Open', true, async () => {
           lock();
           try {
             const d = await api({ action: 'roll' });
-            for (let k = 0; k < d.drawn.length; k++) { await spin(reels[k], d.drawn[k], k ? 4200 : 6500); drawnEl.appendChild(card(d.drawn[k])); }
+            for (let k = 0; k < d.drawn.length; k++) {
+              if (k) await waitClick(`Open the ${ORD[k]} case`);
+              await spin(reels[k], d.drawn[k], 6500);
+              drawnEl.appendChild(card(d.drawn[k]));
+            }
             draw = d; spun = true; render();
           } catch (e) { fail(e); }
         });
