@@ -131,7 +131,9 @@ if (Astro.request.method === 'POST') {
       }
       case 'remove': {
         if (ev.status === 'live') return back("Can't remove players while the bracket runs; drop them instead (Swiss) or report a forfeit.", 'bad');
+        const gone = await db().prepare('SELECT user_id, ign FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).first<{ user_id: string; ign: string }>();
         await db().prepare('DELETE FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).run();
+        if (gone) await forgetDraw(ev.id, gone.user_id, gone.ign); // a host removing someone gives them a clean start
         await log(ev.id, user!.id, 'remove', str(f, 'entry'));
         return back('Player removed.');
       }
@@ -405,7 +407,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
                 {e.submitted_at && <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Team</a>}
                 {e.draw && r.draw.kind !== 'none' && <form method="post" onsubmit="return confirm('Let this player draw again?')"><input type="hidden" name="action" value="resetDraw" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Reset draw</button></form>}
                 {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && !br.dropped.includes(e.id) && br.players.includes(e.id) && <form method="post" onsubmit="return confirm('Drop this player from the next rounds?')"><input type="hidden" name="action" value="drop" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Drop</button></form>}
-                {ev.status !== 'live' && <form method="post" onsubmit="return confirm('Remove this player and their team?')"><input type="hidden" name="action" value="remove" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2 danger">Remove</button></form>}
+                {ev.status !== 'live' && <form method="post" onsubmit="return confirm('Remove this player? Their team and draw are deleted; if they sign up again they draw fresh.')"><input type="hidden" name="action" value="remove" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2 danger">Remove</button></form>}
               </div></td>
             </tr>
           ))}</tbody>
