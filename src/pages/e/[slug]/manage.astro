@@ -556,30 +556,36 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   const allMons: string[][] = (JSON.parse(document.getElementById('pickdata')?.textContent || '{}').mons) ?? [];
   const idf = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
   const hit = (m: string[], list: string[]) => list.some((b) => b.startsWith('=') ? idf(b.slice(1)) === idf(m[0]) : idf(b) === idf(m[1]) || idf(b) === idf(m[0]));
+  const BATTLE_ONLY = /-(Mega|Primal|Gmax|Totem|Eternamax)|^Necrozma-Ultra$/;
+  const formCount = new Map<string, number>(); allMons.forEach((m) => formCount.set(m[1], (formCount.get(m[1]) ?? 0) + 1));
+  const hasForms = (m: string[]) => (formCount.get(m[1]) ?? 1) > 1;
+  // a base form with other forms is saved as "=Name" (only that form) and shown as "Ogerpon (Teal)"
+  const keyOf = (m: string[]) => (m[0] === m[1] && hasForms(m) ? `=${m[0]}` : m[0]);
+  const labelOf = (m: string[]) => (m[0] === m[1] && hasForms(m) ? m[7] : m[6]);
   const restrList = () => {
     if (!rsel || !restrBox) return;
     restrBox.hidden = rsel.value === '-1';
     const groups = [...document.querySelectorAll<HTMLInputElement>('input[name=rgroups]:checked')].map((c) => c.value);
     const bans = linesOf('tbans'), extra = linesOf('trextra'), excl = linesOf('trexcl');
-    const seen = new Set<string>();
-    const list = allMons.filter((m) => ((m[3] && groups.some((g) => m[3].includes(g))) || hit(m, extra)) && !hit(m, excl) && !hit(m, bans) && !/-(Mega|Gmax|Totem|Primal)|^(Necrozma-Ultra)$/.test(m[0]))
-      .filter((m) => !seen.has(m[1]) && !!seen.add(m[1])); // one per species: forms share the slot
+    // every form on its own (Ogerpon (Hearthflame), Landorus (Therian)…); battle-only forms (Mega, Primal, Ultra) come from their base
+    const list = allMons.filter((m) => ((m[3] && groups.some((g) => m[3].includes(g))) || hit(m, extra)) && !hit(m, excl) && !hit(m, bans) && !BATTLE_ONLY.test(m[0]));
     document.getElementById('restrcount')!.textContent = `${list.length} Pokémon count as restricted`;
-    document.getElementById('restrlist')!.innerHTML = list.map((m) => `<span class="banicon rtile"><img src="${m[2]}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')"><span>${m[1]}</span><button type="button" class="x" data-rx="${m[1]}" aria-label="Take ${m[1]} off the list">×</button></span>`).join('');
+    document.getElementById('restrlist')!.innerHTML = list.map((m) => { const nm = labelOf(m); return `<span class="banicon rtile"><img src="${m[2]}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')"><span>${nm}</span><button type="button" class="x" data-rx="${keyOf(m)}" aria-label="Take ${nm} off the list">×</button></span>`; }).join('');
   };
   document.getElementById('restrlist')?.addEventListener('click', (e) => {
     const t = e.target as HTMLElement; const n = t.dataset.rx; if (!n) return;
     const extra = linesOf('trextra');
-    if (extra.some((x) => idf(x.replace(/^=/, '')) === idf(n))) setLines('trextra', extra.filter((x) => idf(x.replace(/^=/, '')) !== idf(n)));
+    if (extra.includes(n)) setLines('trextra', extra.filter((x) => x !== n));
     else setLines('trexcl', [...linesOf('trexcl'), n]);
     restrList();
   });
   const rin = document.getElementById('rin') as HTMLInputElement | null;
   if (rin) {
-    const species = [...new Map(allMons.map((m) => [m[1], m])).values()];
-    autocomplete(rin, () => species.map((m) => ({ label: m[1], icon: m[2], fb: m[4], type: m[5] })), (it) => {
-      setLines('trexcl', linesOf('trexcl').filter((x) => idf(x) !== idf(it.label)));
-      if (!rsel || ![...document.getElementById('restrlist')!.querySelectorAll('[data-rx]')].some((b) => (b as HTMLElement).dataset.rx === it.label)) setLines('trextra', [...linesOf('trextra'), it.label]);
+    const forms = allMons.filter((m) => !BATTLE_ONLY.test(m[0]));
+    autocomplete(rin, () => forms.map((m) => ({ label: labelOf(m), value: keyOf(m), icon: m[2], fb: m[4], type: m[5] })), (it) => {
+      const k = it.value!;
+      setLines('trexcl', linesOf('trexcl').filter((x) => x !== k));
+      if (![...document.getElementById('restrlist')!.querySelectorAll<HTMLElement>('[data-rx]')].some((b) => b.dataset.rx === k)) setLines('trextra', [...linesOf('trextra'), k]);
       rin.value = ''; restrList();
     });
     rin.addEventListener('input', (e) => e.stopPropagation()); rin.addEventListener('change', (e) => e.stopPropagation());
