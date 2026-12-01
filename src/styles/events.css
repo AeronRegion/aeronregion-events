@@ -128,7 +128,8 @@ h2 { font-size: clamp(1.3rem, 2.2vw, 1.6rem); }
 /* ── Event page ── */
 .evhead { margin-bottom: .2rem; }
 .evhead h1 { margin: 0 0 .35rem; }
-.tabs2 { display: flex; gap: 1.4rem; border-bottom: 2px solid var(--ink); margin: 1rem 0 1.8rem; overflow-x: auto; }
+.tabs2 { display: flex; gap: 1.4rem; border-bottom: 2px solid var(--ink); margin: 1rem 0 1.8rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs2::-webkit-scrollbar { display: none; }
 .tabs2 a { font-family: var(--font-ui); font-weight: 600; font-size: 1.02rem; padding: .5rem .1rem; color: var(--ink-soft); text-decoration: none; border-bottom: 4px solid transparent; margin-bottom: -2px; white-space: nowrap; }
 .tabs2 a:hover { color: var(--ink); }
 .tabs2 a.on { color: var(--ink); border-bottom-color: var(--blossom); }
@@ -357,3 +358,17 @@ details.more > summary:focus-visible { outline: 3px solid var(--ink); outline-of
 .chip2 button:focus-visible { outline: 2px solid var(--ink); }
 .chip2 .x { font-size: 1.1rem; line-height: 1; }
 .chip2 img.art { width: 30px; height: 30px; margin: -4px 0 -4px -2px; image-rendering: auto; }
+.prizes { display: grid; gap: .45rem; }
+.prizes .lbl { font-size: .95rem; font-weight: 600; }
+.prizes .lbl small { display: block; font-weight: 400; color: var(--ink-soft); }
+.prow { display: grid; grid-template-columns: 5.5rem 1fr auto; gap: .4rem; align-items: center; margin-bottom: .4rem; }
+.savestate { font-family: var(--font-ui); font-size: .85rem; font-weight: 400; color: var(--ink-soft); margin-left: .6rem; vertical-align: middle; }
+.savestate.ok { color: #2e8b57; }
+.savestate.bad { color: #b3261e; }
+.rulesbox { display: grid; gap: .5rem; }
+.drop { display: grid; place-items: center; min-height: 4.2rem; padding: .8rem; border: 2px dashed var(--line); background: var(--card); color: var(--ink-soft); text-align: center; cursor: pointer; font-size: .92rem; }
+.drop:hover, .drop.over { border-color: var(--brick); color: var(--ink); }
+.drop.over { background: var(--row); }
+.drop:active { transform: translateY(1px); }
+.drop:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.drop.bad { border-color: #b3261e; color: #b3261e; }

@@ -14,3 +14,5 @@
 - 30 NOV 2026: Shorter, general site description (home, meta, footer).
 - 30 NOV 2026: Simpler Manage page: "Next step" box with one main button, Event info (with Rules link), Format with the common settings and the rest under "More options", co-hosts/history/delete folded away. New event asks for a rules link; event links are made from the name automatically. Presets renamed general (Standard / Letter draw / Type draw).
 - 30 NOV 2026: Ban list is a Pokémon picker (ARdex names and box icons, "all forms" / "this form only" toggle, add all Legendaries/Mythicals/Paradoxes/Ultra Beasts). Legal teams show as "Approved" right away (no host step).
+- 30 NOV 2026: Prizes are rows: + Add prize, a place box (1st, 2nd… filled in) and a reward box each; the event page shows the place you typed.
+- 30 NOV 2026: Manage page autosaves (typing saves after a pause, picks at once; "Saved ✓" by each heading; no Save buttons). Rules file drop box: drop or pick a PDF/image/Word/text file up to 1.5 MB, stored in D1 (migration 0003_files) and served at /e/<slug>/rules. Tab bar no longer shows scroll arrows.

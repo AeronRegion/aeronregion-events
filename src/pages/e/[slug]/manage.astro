@@ -15,7 +15,10 @@ const user = Astro.locals.user;
 if (!ev) return new Response('Event not found', { status: 404 });
 if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/manage`);
 const base = `/e/${ev.slug}`;
-const back = (text: string, kind: 'ok' | 'bad' = 'ok') => Astro.redirect(msg(Astro.url, text, kind));
+const auto = Astro.request.headers.get('x-autosave') === '1';
+const back = (text: string, kind: 'ok' | 'bad' = 'ok') => auto
+  ? new Response(JSON.stringify({ text, kind }), { status: kind === 'bad' ? 400 : 200, headers: { 'Content-Type': 'application/json' } })
+  : Astro.redirect(msg(Astro.url, text, kind));
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
@@ -23,6 +26,19 @@ if (Astro.request.method === 'POST') {
   const set = (sql: string, ...v: unknown[]) => db().prepare(`UPDATE events SET ${sql} WHERE id = ?`).bind(...v, ev.id).run();
   try {
     switch (a) {
+      case 'rulesfile': {
+        const file = f.get('file');
+        if (!(file instanceof File) || !file.size) return back('Choose a file.', 'bad');
+        if (file.size > 1.5 * 1024 * 1024) return back('That file is over 1.5 MB. Export a smaller PDF, or paste a link instead.', 'bad');
+        const ok = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+        if (!ok.includes(file.type)) return back('Use a PDF, image, Word or text file.', 'bad');
+        await db().prepare("DELETE FROM files WHERE event_id = ? AND kind = 'rules'").bind(ev.id).run();
+        await db().prepare("INSERT INTO files (id, event_id, kind, name, type, size, data) VALUES (?, ?, 'rules', ?, ?, ?, ?)")
+          .bind(crypto.randomUUID(), ev.id, file.name.slice(0, 120), file.type, file.size, await file.arrayBuffer()).run();
+        await set('rules_url = ?', `${base}/rules`);
+        await log(ev.id, user!.id, 'rules-file', file.name);
+        return back(`Uploaded ${file.name}.`);
+      }
       case 'details': {
         const tz = num(f, 'tz');
         await set('name = ?, description = ?, rewards = ?, rules_url = ?, private_note = ?, starts_at = ?, reg_closes_at = ?',
@@ -173,23 +189,35 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       </div>
     </section>
 
-    <form method="post" class="panel form">
-      <h2>Event info</h2>
+    <form method="post" class="panel form" data-autosave>
+      <h2>Event info <span class="savestate" aria-live="polite"></span></h2>
       <input type="hidden" name="action" value="details" /><input type="hidden" name="tz" />
       <label>Name <input class="field" name="name" value={ev.name} maxlength="80" /></label>
-      <label>Rules link <small>PDF, Google Doc or Discord post; shown as a button on the event page</small><input class="field" name="rules_url" value={ev.rules_url} type="url" placeholder="https://…" /></label>
+      <div class="rulesbox">
+        <label>Rules <small>drop the file on the box, or paste a link (Google Doc, Discord post…); shown as a button on the event page</small>
+          <input class="field" name="rules_url" id="rules_url" value={ev.rules_url} placeholder="https://…" /></label>
+        <label class="drop" id="drop" tabindex="0">
+          <input type="file" id="rulesfile" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt" hidden />
+          <span id="droptext">{ev.rules_url === `${base}/rules` ? 'Rules file uploaded. Drop a new file here to replace it.' : 'Drop the rules file here, or click to choose (PDF, up to 1.5 MB)'}</span>
+        </label>
+      </div>
       <div class="two">
         <label>Starts <small>your local time</small><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></label>
         <label>Sign-ups close <small>teams lock then</small><input class="field" type="datetime-local" name="closes" data-iso={ev.reg_closes_at ?? ''} /></label>
       </div>
       <label>About <small>optional</small><textarea class="field" name="description" rows="3" style="font-family:inherit !important">{ev.description}</textarea></label>
-      <label>Prizes <small>optional</small><textarea class="field" name="rewards" rows="2" style="font-family:inherit !important" placeholder="1st: 150m CobbleDollars">{ev.rewards}</textarea></label>
+      <div class="prizes">
+        <span class="lbl">Prizes <small>optional; one row per place</small></span>
+        <div id="prizerows"></div>
+        <div><button type="button" class="btn sm2" id="prizeadd">+ Add prize</button></div>
+        <textarea name="rewards" id="rewards" hidden>{ev.rewards}</textarea>
+      </div>
       <label>Note for players <small>optional; only entrants see it (room password…)</small><textarea class="field" name="private_note" rows="2" style="font-family:inherit !important">{ev.private_note}</textarea></label>
-      <div><button class="btn primary">Save</button></div>
+      <noscript><div><button class="btn primary">Save</button></div></noscript>
     </form>
 
-    <form method="post" class="panel form">
-      <h2>Format</h2>
+    <form method="post" class="panel form" data-autosave>
+      <h2>Format <span class="savestate" aria-live="polite"></span></h2>
       {ev.status === 'live' && <p class="notice bad">The bracket is running: bracket changes only apply if you restart it.</p>}
       <input type="hidden" name="action" value="rules" />
       <div class="three">
@@ -259,7 +287,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           </fieldset>
         </div>
       </details>
-      <div><button class="btn primary">Save format</button></div>
+      <noscript><div><button class="btn primary">Save format</button></div></noscript>
     </form>
 
     <section class="panel">
@@ -312,6 +340,63 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   };
   kind?.addEventListener('change', sync); if (kind) sync();
 
+  // Prizes: one row per place (place | reward | ×), saved as "1st: reward" lines
+  const rw = document.getElementById('rewards') as HTMLTextAreaElement | null;
+  if (rw) {
+    const ord = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+    const box = document.getElementById('prizerows')!;
+    let rows: [string, string][] = rw.value.split('\n').filter((l) => l.trim()).map((l, i) => { const m = l.match(/^\s*([^:]{1,24}):\s*(.*)$/); return m ? [m[1].trim(), m[2]] : [ord(i + 1), l.trim()]; });
+    let ready = false;
+    const save = () => { rw.value = rows.filter((r) => r[1].trim()).map((r) => `${r[0].trim() || '?'}: ${r[1].trim()}`).join('\n'); if (ready) rw.dispatchEvent(new Event('input', { bubbles: true })); };
+    const q = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const draw = () => {
+      box.innerHTML = rows.map((r, i) => `<div class="prow"><input class="field pl" data-i="${i}" data-k="0" value="${q(r[0])}" maxlength="24" aria-label="Place" /><input class="field" data-i="${i}" data-k="1" value="${q(r[1])}" maxlength="120" placeholder="e.g. 150m CobbleDollars + 5 Gold Caps" aria-label="Reward" /><button type="button" class="btn sm2" data-del="${i}" aria-label="Remove this prize">×</button></div>`).join('');
+      save();
+    };
+    box.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.dataset.i) { rows[+t.dataset.i][+t.dataset.k!] = t.value; save(); } });
+    box.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.dataset.del) { rows.splice(+t.dataset.del, 1); draw(); } });
+    document.getElementById('prizeadd')!.addEventListener('click', () => { rows.push([ord(rows.length + 1), '']); draw(); (box.querySelector('.prow:last-child input:nth-child(2)') as HTMLInputElement)?.focus(); });
+    draw();
+  }
+
+  // Autosave: typing saves after a short pause, picks and checkboxes save at once.
+  const post = (body: FormData) => fetch(location.pathname, { method: 'POST', body, headers: { 'x-autosave': '1' } })
+    .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({ text: r.ok ? 'Saved' : 'Could not save' }))) }))
+    .catch(() => ({ ok: false, text: 'Offline: not saved' }));
+  document.querySelectorAll<HTMLFormElement>('form[data-autosave]').forEach((form) => {
+    const st = form.querySelector('.savestate')!;
+    let t = 0, n = 0;
+    const save = async () => {
+      const my = ++n; st.textContent = 'Saving…'; st.className = 'savestate';
+      const r = await post(new FormData(form));
+      if (my !== n) return;
+      st.textContent = r.ok ? 'Saved ✓' : r.text; st.className = `savestate ${r.ok ? 'ok' : 'bad'}`;
+    };
+    form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(t); save(); });
+    form.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'banin') return; clearTimeout(t); t = window.setTimeout(save, 800); });
+    form.addEventListener('change', (e) => { if ((e.target as HTMLElement).id === 'banin' || (e.target as HTMLElement).id === 'rulesfile') return; clearTimeout(t); t = window.setTimeout(save, 150); });
+  });
+
+  // Rules file: drop on the box (or click) to upload; fills in the rules link.
+  const drop = document.getElementById('drop');
+  const fileIn = document.getElementById('rulesfile') as HTMLInputElement | null;
+  if (drop && fileIn) {
+    const dt = document.getElementById('droptext')!;
+    const send = async (file: File) => {
+      dt.textContent = `Uploading ${file.name}…`;
+      const fd = new FormData(); fd.append('action', 'rulesfile'); fd.append('file', file);
+      const r = await post(fd);
+      dt.textContent = r.ok ? `${r.text} Drop a new file to replace it.` : r.text;
+      drop.classList.toggle('bad', !r.ok);
+      if (r.ok) (document.getElementById('rules_url') as HTMLInputElement).value = `${location.pathname.replace(/\/manage$/, '')}/rules`;
+    };
+    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+    drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files[0]; if (f) send(f); });
+    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } });
+    fileIn.addEventListener('change', () => { if (fileIn.files?.[0]) send(fileIn.files[0]); fileIn.value = ''; });
+  }
+
   // Ban picker: chips with box icons. "Kyogre" = every form, "=Landorus" = only that exact form.
   const data: [string, string, string, string, string][] = JSON.parse(document.getElementById('mondata')?.textContent || '[]');
   const ta = document.getElementById('tbans') as HTMLTextAreaElement | null;
@@ -324,8 +409,10 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     let bans = ta.value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
     const chips = document.getElementById('banchips')!;
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    let ready = false;
     const draw = () => {
       ta.value = bans.join('\n');
+      if (ready) ta.dispatchEvent(new Event('change', { bubbles: true }));
       chips.innerHTML = bans.length ? bans.map((b, i) => {
         const exact = b.startsWith('='); const m = byId.get(id(exact ? b.slice(1) : b));
         const name = m ? m[0] : b.replace(/^=/, '');
@@ -352,6 +439,6 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       if (t.dataset.x) { bans.splice(+t.dataset.x, 1); draw(); }
       else if (t.dataset.i) { const i = +t.dataset.i; bans[i] = bans[i].startsWith('=') ? bans[i].slice(1) : '=' + bans[i]; draw(); }
     });
-    draw();
+    draw(); ready = true;
   }
 </script>

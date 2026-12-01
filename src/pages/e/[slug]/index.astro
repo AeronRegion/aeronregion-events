@@ -18,7 +18,7 @@ const base = `/e/${ev.slug}`;
   <div class="grid2">
     <div class="stack">
       {ev.description && <section><h2>About</h2><p class="desc">{ev.description}</p></section>}
-      {ev.rewards && <section><h2>Rewards</h2><ol class="podium">{ev.rewards.split('\n').filter(Boolean).map((r, i) => <li><span class="place">{['1st', '2nd', '3rd', '4th', '5th'][i] ?? ''}</span><span class="player">{r.replace(/^\s*\d+(st|nd|rd|th)[:.)]?\s*/i, '')}</span></li>)}</ol></section>}
+      {ev.rewards && <section><h2>Rewards</h2><ol class="podium">{ev.rewards.split('\n').filter((l) => l.trim()).map((r, i) => { const m = r.match(/^\s*([^:]{1,24}):\s*(.*)$/); return <li><span class="place">{m ? m[1] : (['1st', '2nd', '3rd', '4th', '5th'][i] ?? '')}</span><span class="player">{m ? m[2] : r}</span></li>; })}</ol></section>}
       <section>
         <h2>Rules</h2>
         <dl class="kv2">{describe(ev.rules).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
