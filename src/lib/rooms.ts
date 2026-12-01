@@ -132,9 +132,10 @@ async function settle(room: Room, ms: RoomMatch[], names: Map<string, string>) {
 
 /** Everything the lobby page needs, from this player's point of view. */
 export async function state(ctx: Ctx, sinceChat: number) {
-  const { room, me } = ctx;
-  if (me) await db().prepare('UPDATE room_players SET last_seen = ? WHERE room_id = ? AND name_lc = ?').bind(now(), room.id, me.name_lc).run();
-  const players = await withEventTeams(room, (await db().prepare('SELECT * FROM room_players WHERE room_id = ? ORDER BY name_lc').bind(room.id).all<Player>()).results);
+  const { room } = ctx;
+  if (ctx.me) await db().prepare('UPDATE room_players SET last_seen = ? WHERE room_id = ? AND name_lc = ?').bind(now(), room.id, ctx.me.name_lc).run();
+  const players = await withEventTeams(room, (await db().prepare('SELECT * FROM room_players WHERE room_id = ? ORDER BY name_lc').bind(room.id).all<Player>()).results, ctx.ev);
+  const me = ctx.me ? players.find((p) => p.name_lc === ctx.me!.name_lc) ?? ctx.me : null; // with the current team and admin flag
   const names = new Map(players.map((p) => [p.name_lc, p.name]));
   const ms = await liveMatches(room);
   await settle(room, ms, names);
@@ -165,7 +166,7 @@ export async function state(ctx: Ctx, sinceChat: number) {
     }
   }
   const chatRows = (await db().prepare('SELECT id, name, text, at FROM room_chat WHERE room_id = ? AND id > ? ORDER BY id DESC LIMIT 80').bind(room.id, sinceChat).all()).results.reverse();
-  const isAdmin = !!me?.is_admin || ctx.host;
+  const isAdmin = ctx.ev ? ctx.host : !!me?.is_admin || ctx.host;
   const bans = isAdmin ? (await db().prepare('SELECT name FROM room_bans WHERE room_id = ?').bind(room.id).all<{ name: string }>()).results.map((b) => b.name) : [];
   return {
     now: t, room: { name: room.name, slug: room.slug, mode: room.mode, revealSeconds: room.reveal_seconds, event: ctx.ev ? { name: ctx.ev.name, slug: ctx.ev.slug } : null },
@@ -183,7 +184,7 @@ export async function act(ctx: Ctx, cookies: AstroCookies, body: any): Promise<s
   const ms = await liveMatches(room);
   const mine = matchOf(ms, me.name_lc);
   const target = body.name ? await db().prepare('SELECT * FROM room_players WHERE room_id = ? AND name_lc = ?').bind(room.id, lc(String(body.name))).first<Player>() : null;
-  const isAdmin = !!me.is_admin || ctx.host;
+  const isAdmin = ctx.ev ? ctx.host : !!me.is_admin || ctx.host; // event rooms: admin = runs the event right now
   switch (body.action) {
     case 'challenge': {
       if (!target) return "That player isn't in the lobby anymore.";
@@ -269,19 +270,23 @@ export async function act(ctx: Ctx, cookies: AstroCookies, body: any): Promise<s
 }
 
 /** Event rooms always show each player's CURRENT submitted team (they may have joined the lobby before submitting). */
-async function withEventTeams(room: Room, players: Player[]): Promise<Player[]> {
+async function withEventTeams(room: Room, players: Player[], ev?: Ev | null): Promise<Player[]> {
   if (!room.event_id) return players;
   const rows = (await db().prepare('SELECT user_id, team_json FROM entries WHERE event_id = ? AND team_json IS NOT NULL').bind(room.event_id).all<{ user_id: string; team_json: string }>()).results;
   const byUser = new Map(rows.map((r) => [r.user_id, r.team_json]));
-  return players.map((p) => (p.user_id && byUser.has(p.user_id) ? { ...p, team_json: byUser.get(p.user_id)! } : p));
+  // who is admin in an event room follows the site right now (creator, event hosts, admins, moderators), not when they joined
+  const ids = players.map((p) => p.user_id).filter(Boolean) as string[];
+  const roles = ids.length ? new Map((await db().prepare(`SELECT id, role FROM users WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; role: string }>()).results.map((u) => [u.id, u.role])) : new Map();
+  const runs = (uid: string | null) => !!uid && !!ev && (ev.created_by === uid || ev.hosts.includes(uid) || ['admin', 'moderator'].includes(roles.get(uid) ?? ''));
+  return players.map((p) => ({ ...p, team_json: p.user_id && byUser.has(p.user_id) ? byUser.get(p.user_id)! : p.team_json, is_admin: ev ? (runs(p.user_id) ? 1 : 0) : p.is_admin }));
 }
 
 /** Admins can look at anyone's full team. */
 export async function viewTeam(ctx: Ctx, name: string) {
-  if (!(ctx.me?.is_admin || ctx.host)) return null;
+  if (!(ctx.ev ? ctx.host : ctx.me?.is_admin || ctx.host)) return null;
   const p = await db().prepare('SELECT * FROM room_players WHERE room_id = ? AND name_lc = ?').bind(ctx.room.id, lc(name)).first<Player>();
   if (!p) return null;
-  const [q] = await withEventTeams(ctx.room, [p]);
+  const [q] = await withEventTeams(ctx.room, [p], ctx.ev);
   return cardData(JSON.parse(q.team_json), false);
 }
 

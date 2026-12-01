@@ -47,3 +47,4 @@
 - 30 NOV 2026: Challonge-style score entry for hosts on the Bracket tab: hover a match, click the orange pencil -> "Report scores" dialog (participants with heads, score boxes, "Verify the winner" toggle, Submit scores, Clear result); Swiss tables get a Scores button. Hosting bar on the Bracket tab (pair next Swiss round, mark finished, Manage). Bracket is managed there, separate from Battle.
 - 30 NOV 2026: In progress pill: round dot centered with a gap. Battle lobby no longer tags "your bracket match".
 - 30 NOV 2026: Match pages no longer show either team (sheets only in Battle); random teams skip TM/TR items.
+- 30 NOV 2026: Battle: your own team now shows (it used the empty team from when you first joined); admin labels and powers in event rooms follow current roles (removing someone's host/mod takes effect right away).
