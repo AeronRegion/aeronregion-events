@@ -4,9 +4,9 @@ import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone } from '../../../lib/bracket';
-import { normalizeRules, LETTERS } from '../../../lib/rules';
+import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
-import { TYPES, mons, boxIcon, artUrl } from '../../../lib/dex';
+import { TYPES, mons, boxIcon, artUrl, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
 import { str, num, bool, lines, msg, localToIso } from '../../../lib/page';
 import { fmtDateTime } from '../../../lib/fmt';
 
@@ -48,15 +48,19 @@ if (Astro.request.method === 'POST') {
       }
       case 'rules': {
         const r = normalizeRules(ev.rules);
-        r.format = str(f, 'format') || r.format;
+        r.style = (['singles', 'doubles', 'triples', 'vgc'].includes(str(f, 'style')) ? str(f, 'style') : r.style) as any;
+        r.bring = (['6v6', '3v3', '6p4'].includes(str(f, 'bring')) ? str(f, 'bring') : r.bring) as any;
+        r.format = formatLabel(r);
         r.sheets = (['closed', 'open', 'hidden'].includes(str(f, 'sheets')) ? str(f, 'sheets') : 'closed') as any;
         r.bracket = { type: str(f, 'btype') as any, bestOf: Math.max(1, num(f, 'bestOf', 3) | 1), swissRounds: num(f, 'swissRounds'), topCut: num(f, 'topCut'), seeding: str(f, 'seeding') === 'signup' ? 'signup' : 'random', thirdPlace: bool(f, 'thirdPlace'), grandFinalReset: bool(f, 'gfReset') };
         const kind = str(f, 'dkind') as any;
-        const pool = kind === 'types' ? TYPES.filter((t) => f.getAll('dtypes').includes(t)) : lines(str(f, 'dpool').toUpperCase().replace(/[^A-Z,\n ]/g, '').replace(/ +/g, ',')).filter((l) => LETTERS.includes(l));
+        const pool = kind === 'types' ? TYPES.filter((t) => f.getAll('dtypes').includes(t))
+          : kind === 'colors' ? COLORS.filter((c) => f.getAll('dcolors').includes(c))
+          : lines(str(f, 'dpool').toUpperCase().replace(/[^A-Z,\n ]/g, '').replace(/ +/g, ',')).filter((l) => LETTERS.includes(l));
         r.draw = { kind, count: Math.max(1, num(f, 'dcount', 2)), keep: Math.max(1, num(f, 'dkeep', 2)), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: str(f, 'dredraw').split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), ironSurname: bool(f, 'diron') };
         if (r.draw.keep > r.draw.count) r.draw.keep = r.draw.count;
         if (kind !== 'none' && r.draw.pool.length < r.draw.count) return back('The draw pool needs at least as many entries as are drawn.', 'bad');
-        r.team = { size: Math.max(1, num(f, 'tsize', 6)), restrictedMax: num(f, 'trestricted', -1), level: num(f, 'tlevel', 50), itemClause: bool(f, 'titem'), speciesClause: bool(f, 'tspecies'), fullSets: bool(f, 'tfull'), bans: lines(str(f, 'tbans')), banMoves: lines(str(f, 'tbanmoves')), banAbilities: lines(str(f, 'tbanabilities')) };
+        r.team = { size: Math.max(1, num(f, 'tsize', 6)), restrictedMax: num(f, 'trestricted', -1), level: num(f, 'tlevel', 50), itemClause: bool(f, 'titem'), speciesClause: bool(f, 'tspecies'), fullSets: bool(f, 'tfull'), bans: lines(str(f, 'tbans')), banMoves: lines(str(f, 'tbanmoves')), banAbilities: lines(str(f, 'tbanabilities')), banItems: lines(str(f, 'tbanitems')) };
         await set('rules_json = ?', JSON.stringify(r));
         // re-check every submitted team against the new rules
         for (const e of await getEntries(ev.id)) if (e.team_text != null) {
@@ -148,8 +152,13 @@ if (Astro.request.method === 'POST') {
 const entries = await getEntries(ev.id);
 const legal = entries.filter((e) => e.sets?.length && !e.errors?.length).length;
 const r = ev.rules;
-// Pokémon list for the ban picker: [name, base species, icon, group L/M/P/U]
-const monList = JSON.stringify(mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m)]));
+// Lists for the ban pickers (same names and icons as ARdex)
+const pickData = JSON.stringify({
+  mons: mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m)]),
+  moves: moveList.map(([n, t]) => [n, typeIcon(t)]),
+  abilities: abilities.map((n) => [n]),
+  items: items.map((n) => [n, itemIcon(n)]),
+}).replace(/</g, '\\u003c');
 const coHosts = ev.hosts.length ? (await db().prepare(`SELECT * FROM users WHERE id IN (${ev.hosts.map(() => '?').join(',')})`).bind(...ev.hosts).all<User>()).results : [];
 const logRows = (await db().prepare('SELECT l.*, u.name, u.ign FROM log l LEFT JOIN users u ON u.id = l.user_id WHERE l.event_id = ? ORDER BY l.id DESC LIMIT 80').bind(ev.id).all<any>()).results;
 const names = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
@@ -216,77 +225,106 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       <noscript><div><button class="btn primary">Save</button></div></noscript>
     </form>
 
-    <form method="post" class="panel form" data-autosave>
-      <h2>Format <span class="savestate" aria-live="polite"></span></h2>
-      {ev.status === 'live' && <p class="notice bad">The bracket is running: bracket changes only apply if you restart it.</p>}
+    <form method="post" data-autosave class="stack">
       <input type="hidden" name="action" value="rules" />
-      <div class="three">
-        <label>Bracket <select class="field" name="btype">{[['single', 'Single elimination'], ['double', 'Double elimination'], ['swiss', 'Swiss'], ['roundrobin', 'Round robin']].map(([v, l]) => <option value={v} selected={r.bracket.type === v}>{l}</option>)}</select></label>
-        <label>Matches <select class="field" name="bestOf">{[1, 3, 5].map((n) => <option value={n} selected={r.bracket.bestOf === n}>Best of {n}</option>)}</select></label>
-        <label>Team sheets <select class="field" name="sheets">
-          <option value="closed" selected={r.sheets === 'closed'}>Closed (Pokémon only)</option>
-          <option value="open" selected={r.sheets === 'open'}>Open (full sets)</option>
-          <option value="hidden" selected={r.sheets === 'hidden'}>Hidden</option>
-        </select></label>
-      </div>
-      <div class="three">
-        <label>Draw <select class="field" name="dkind" id="dkind">{[['none', 'No draw'], ['letters', 'Letters'], ['types', 'Types']].map(([v, l]) => <option value={v} selected={r.draw.kind === v}>{l}</option>)}</select></label>
-        <label data-draw>Draw how many <input class="field" type="number" min="1" max="6" name="dcount" value={r.draw.count} /></label>
-        <label data-draw>Keep how many <input class="field" type="number" min="1" max="6" name="dkeep" value={r.draw.keep} /></label>
-      </div>
-      <div class="banpick" id="banpick">
-        <span class="lbl">Banned Pokémon <small>type a name and press Enter; click "all forms" to switch to just that form</small></span>
-        <div class="chips" id="banchips"></div>
-        <div class="row">
-          <input class="field" id="banin" list="monlist" placeholder="Add a Pokémon…" style="width:16rem" autocomplete="off" />
-          <button type="button" class="btn sm2" id="banadd">Add</button>
-          <span class="soft" style="font-size:.85rem">Add all:</span>
-          {[['L', 'Legendaries'], ['M', 'Mythicals'], ['P', 'Paradoxes'], ['U', 'Ultra Beasts']].map(([g, l]) => <button type="button" class="btn sm2" data-group={g}>{l}</button>)}
-          <button type="button" class="btn sm2" id="banclear">Clear</button>
+      <section class="panel form">
+        <h2>Format <span class="savestate" aria-live="polite"></span></h2>
+        {ev.status === 'live' && <p class="notice bad">The bracket is running: bracket changes only apply if you restart it.</p>}
+        <div class="three">
+          <label>Battle style <select class="field" name="style">{STYLES.map(([v, l]) => <option value={v} selected={r.style === v}>{l}</option>)}</select></label>
+          <label>Team format <select class="field" name="bring">{BRINGS.map(([v, l]) => <option value={v} selected={r.bring === v}>{l}</option>)}</select></label>
+          <label>Team sheets <select class="field" name="sheets">
+            <option value="closed" selected={r.sheets === 'closed'}>Closed (Pokémon only)</option>
+            <option value="open" selected={r.sheets === 'open'}>Open (full sets)</option>
+            <option value="hidden" selected={r.sheets === 'hidden'}>Hidden</option>
+          </select></label>
         </div>
-        <datalist id="monlist"></datalist>
-        <textarea name="tbans" id="tbans" hidden>{r.team.bans.join('\n')}</textarea>
-        <script type="application/json" id="mondata" set:html={monList} />
-      </div>
 
-      <details class="more">
-        <summary>More options</summary>
-        <div class="form" style="margin-top:.8rem">
-          <label>Format name <small>shown on the event page</small><input class="field" name="format" value={r.format} /></label>
-          <fieldset><legend>Bracket</legend>
-            <div class="three">
-              <label>Seeding <select class="field" name="seeding"><option value="random" selected={r.bracket.seeding === 'random'}>Random</option><option value="signup" selected={r.bracket.seeding === 'signup'}>Sign-up order</option></select></label>
-              <label>Swiss rounds <small>0 = automatic</small><input class="field" type="number" min="0" max="15" name="swissRounds" value={r.bracket.swissRounds} /></label>
-              <label>Swiss top cut <select class="field" name="topCut">{[0, 2, 4, 8, 16, 32].map((n) => <option value={n} selected={r.bracket.topCut === n}>{n ? `Top ${n}` : 'None'}</option>)}</select></label>
-            </div>
-            <label class="check"><input type="checkbox" name="thirdPlace" checked={r.bracket.thirdPlace} /> 3rd-place match (single elimination)</label>
-            <label class="check"><input type="checkbox" name="gfReset" checked={r.bracket.grandFinalReset} /> Grand final reset (double elimination)</label>
-          </fieldset>
-          <fieldset data-draw><legend>Draw</legend>
-            <label data-for="letters">Letters in the draw <input class="field" name="dpool" value={r.draw.kind === 'types' ? LETTERS.join(' ') : r.draw.pool.join(' ')} /></label>
-            <div data-for="types"><span style="font-size:.88rem;font-weight:600">Types in the draw</span>
-              <div style="display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin-top:.3rem">{TYPES.map((t) => <label class="check"><input type="checkbox" name="dtypes" value={t} checked={r.draw.kind !== 'types' || r.draw.pool.includes(t)} /> {t}</label>)}</div></div>
-            <label class="check"><input type="checkbox" name="dunique" checked={r.draw.unique} /> Each pick goes to one player only</label>
-            <label>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
-            <label class="check" data-for="letters"><input type="checkbox" name="diron" checked={r.draw.ironSurname} /> Names with a prefix count by their second word</label>
-            {entries.some((e) => e.draw) && <p class="soft" style="font-size:.85rem;margin:0">Players who already drew keep their draw; reset it in the players list if needed.</p>}
-          </fieldset>
-          <fieldset><legend>Teams</legend>
-            <div class="three">
-              <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" value={r.team.size} /></label>
-              <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
-              <label>Legendaries allowed <small>-1 = any number</small><input class="field" type="number" min="-1" max="6" name="trestricted" value={r.team.restrictedMax} /></label>
-            </div>
-            <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No duplicate Pokémon</label>
-            <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> No duplicate items</label>
-            <label class="check"><input type="checkbox" name="tfull" checked={r.team.fullSets} /> Require full sets (not just names)</label>
+        <fieldset><legend>Bracket</legend>
+          <div class="three">
+            <label>Type <select class="field" name="btype" id="btype">{[['single', 'Single elimination'], ['double', 'Double elimination'], ['swiss', 'Swiss'], ['roundrobin', 'Round robin']].map(([v, l]) => <option value={v} selected={r.bracket.type === v}>{l}</option>)}</select></label>
+            <label>Matches <select class="field" name="bestOf">{[1, 3, 5].map((n) => <option value={n} selected={r.bracket.bestOf === n}>BO{n}</option>)}</select></label>
+            <label>Seeding <select class="field" name="seeding"><option value="random" selected={r.bracket.seeding === 'random'}>Random</option><option value="signup" selected={r.bracket.seeding === 'signup'}>Sign-up order</option></select></label>
+          </div>
+          <p class="hint" data-bt="single">Lose once and you're out.</p>
+          <p class="hint" data-bt="double">Lose twice and you're out: a first loss drops you to the losers bracket.</p>
+          <p class="hint" data-bt="roundrobin">Everyone plays everyone; most wins takes it.</p>
+          <div data-bt="swiss">
+            <p class="hint">Nobody is knocked out. Every round you play someone with the same record. After the last round, the best records can go on to a knockout playoff.</p>
             <div class="two">
-              <label>Banned moves <textarea class="field" name="tbanmoves" rows="2">{r.team.banMoves.join(', ')}</textarea></label>
-              <label>Banned abilities <textarea class="field" name="tbanabilities" rows="2">{r.team.banAbilities.join(', ')}</textarea></label>
+              <label>Rounds <select class="field" name="swissRounds">{[0, 3, 4, 5, 6, 7, 8, 9].map((n) => <option value={n} selected={r.bracket.swissRounds === n}>{n ? `${n} rounds` : 'Automatic (enough to find a winner)'}</option>)}</select></label>
+              <label>Then <select class="field" name="topCut">{[0, 2, 4, 8, 16, 32].map((n) => <option value={n} selected={r.bracket.topCut === n}>{n ? `Top ${n} play a knockout playoff` : 'No playoff: best record wins'}</option>)}</select></label>
             </div>
-          </fieldset>
+          </div>
+          <label class="check" data-bt="single"><input type="checkbox" name="thirdPlace" checked={r.bracket.thirdPlace} /> Play a 3rd-place match</label>
+          <label class="check" data-bt="double"><input type="checkbox" name="gfReset" checked={r.bracket.grandFinalReset} /> Grand final reset (if the losers-side player wins the final, play once more)</label>
+        </fieldset>
+
+        <fieldset><legend>Draw</legend>
+          <div class="three">
+            <label>What's drawn <select class="field" name="dkind" id="dkind">{[['none', 'No draw'], ['letters', 'Letters'], ['types', 'Types'], ['colors', 'Colors']].map(([v, l]) => <option value={v} selected={r.draw.kind === v}>{l}</option>)}</select></label>
+            <label data-draw>Draw how many <input class="field" type="number" min="1" max="6" name="dcount" value={r.draw.count} /></label>
+            <label data-draw>Keep how many <input class="field" type="number" min="1" max="6" name="dkeep" value={r.draw.keep} /></label>
+          </div>
+          <p class="hint" data-for="colors">Each Pokémon's color is its Pokédex color (the one ARdex and Bulbapedia list).</p>
+          <label data-for="letters">Letters in the draw <input class="field" name="dpool" value={r.draw.kind === 'letters' ? r.draw.pool.join(' ') : LETTERS.join(' ')} /></label>
+          <div data-for="types"><span class="sublbl">Types in the draw</span>
+            <div class="checks">{TYPES.map((t) => <label class="check"><input type="checkbox" name="dtypes" value={t} checked={r.draw.kind !== 'types' || r.draw.pool.includes(t)} /> <span class="chip" data-type={t}>{t}</span></label>)}</div></div>
+          <div data-for="colors"><span class="sublbl">Colors in the draw</span>
+            <div class="checks">{COLORS.map((c) => <label class="check"><input type="checkbox" name="dcolors" value={c} checked={r.draw.kind !== 'colors' || r.draw.pool.includes(c)} /> <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span></label>)}</div></div>
+          <label class="check" data-draw><input type="checkbox" name="dunique" checked={r.draw.unique} /> Each pick goes to one player only</label>
+          <label data-draw>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
+          <label class="check" data-for="letters"><input type="checkbox" name="diron" checked={r.draw.ironSurname} /> Names with a prefix count by their second word (Iron Hands = H)</label>
+          {entries.some((e) => e.draw) && <p class="hint">Players who already drew keep their draw; reset it in the players list if needed.</p>}
+        </fieldset>
+
+        <fieldset><legend>Teams</legend>
+          <div class="three">
+            <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" value={r.team.size} /></label>
+            <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
+            <label>Legendaries allowed <select class="field" name="trestricted">{[-1, 0, 1, 2, 3, 4, 5, 6].map((n) => <option value={n} selected={r.team.restrictedMax === n}>{n < 0 ? 'Any number' : n}</option>)}</select></label>
+          </div>
+          <p class="hint">Legendaries counts Legendary, Mythical, Ultra Beast and Paradox Pokémon.</p>
+          <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No duplicate Pokémon</label>
+          <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> No duplicate items</label>
+          <label class="check"><input type="checkbox" name="tfull" checked={r.team.fullSets} /> Require full sets (not just names)</label>
+        </fieldset>
+      </section>
+
+      <section class="panel form">
+        <h2>Ban list <span class="savestate" aria-live="polite"></span></h2>
+        <div class="picker" data-kind="mons" data-name="tbans">
+          <span class="lbl">Pokémon <small>type a name and press Enter; click "all forms" to switch to just that form</small></span>
+          <div class="chips"></div>
+          <div class="row">
+            <input class="field pin" list="dl-mons" placeholder="Add a Pokémon…" autocomplete="off" />
+            <span class="soft" style="font-size:.85rem">Add all:</span>
+            {[['L', 'Legendaries'], ['M', 'Mythicals'], ['P', 'Paradoxes'], ['U', 'Ultra Beasts']].map(([g, l]) => <button type="button" class="btn sm2" data-group={g}>{l}</button>)}
+            <button type="button" class="btn sm2" data-clear>Clear</button>
+          </div>
+          <textarea name="tbans" hidden>{r.team.bans.join('\n')}</textarea>
         </div>
-      </details>
+        <div class="picker" data-kind="moves" data-name="tbanmoves">
+          <span class="lbl">Moves</span>
+          <div class="chips"></div>
+          <div class="row"><input class="field pin" list="dl-moves" placeholder="Add a move…" autocomplete="off" /></div>
+          <textarea name="tbanmoves" hidden>{r.team.banMoves.join('\n')}</textarea>
+        </div>
+        <div class="picker" data-kind="abilities" data-name="tbanabilities">
+          <span class="lbl">Abilities</span>
+          <div class="chips"></div>
+          <div class="row"><input class="field pin" list="dl-abilities" placeholder="Add an ability…" autocomplete="off" /></div>
+          <textarea name="tbanabilities" hidden>{r.team.banAbilities.join('\n')}</textarea>
+        </div>
+        <div class="picker" data-kind="items" data-name="tbanitems">
+          <span class="lbl">Items</span>
+          <div class="chips"></div>
+          <div class="row"><input class="field pin" list="dl-items" placeholder="Add an item…" autocomplete="off" /></div>
+          <textarea name="tbanitems" hidden>{(r.team.banItems ?? []).join('\n')}</textarea>
+        </div>
+        <datalist id="dl-mons"></datalist><datalist id="dl-moves"></datalist><datalist id="dl-abilities"></datalist><datalist id="dl-items"></datalist>
+        <script type="application/json" id="pickdata" set:html={pickData} />
+      </section>
       <noscript><div><button class="btn primary">Save format</button></div></noscript>
     </form>
 
@@ -364,7 +402,8 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({ text: r.ok ? 'Saved' : 'Could not save' }))) }))
     .catch(() => ({ ok: false, text: 'Offline: not saved' }));
   document.querySelectorAll<HTMLFormElement>('form[data-autosave]').forEach((form) => {
-    const st = form.querySelector('.savestate')!;
+    const sts = [...form.querySelectorAll('.savestate')];
+    const st = { set textContent(v: string) { sts.forEach((x) => (x.textContent = v)); }, set className(v: string) { sts.forEach((x) => (x.className = v)); } };
     let t = 0, n = 0;
     const save = async () => {
       const my = ++n; st.textContent = 'Saving…'; st.className = 'savestate';
@@ -373,8 +412,8 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       st.textContent = r.ok ? 'Saved ✓' : r.text; st.className = `savestate ${r.ok ? 'ok' : 'bad'}`;
     };
     form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(t); save(); });
-    form.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'banin') return; clearTimeout(t); t = window.setTimeout(save, 800); });
-    form.addEventListener('change', (e) => { if ((e.target as HTMLElement).id === 'banin' || (e.target as HTMLElement).id === 'rulesfile') return; clearTimeout(t); t = window.setTimeout(save, 150); });
+    form.addEventListener('input', (e) => { clearTimeout(t); t = window.setTimeout(save, 800); });
+    form.addEventListener('change', (e) => { if ((e.target as HTMLElement).id === 'rulesfile') return; clearTimeout(t); t = window.setTimeout(save, 150); });
   });
 
   // Rules file: drop on the box (or click) to upload; fills in the rules link.
@@ -397,48 +436,51 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     fileIn.addEventListener('change', () => { if (fileIn.files?.[0]) send(fileIn.files[0]); fileIn.value = ''; });
   }
 
-  // Ban picker: chips with box icons. "Kyogre" = every form, "=Landorus" = only that exact form.
-  const data: [string, string, string, string, string][] = JSON.parse(document.getElementById('mondata')?.textContent || '[]');
-  const ta = document.getElementById('tbans') as HTMLTextAreaElement | null;
-  if (ta) {
-    const id = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const byId = new Map(data.map((m) => [id(m[0]), m]));
-    const forms = new Map<string, number>(); data.forEach((m) => forms.set(m[1], (forms.get(m[1]) ?? 0) + 1));
-    const dl = document.getElementById('monlist')!;
-    dl.innerHTML = data.map((m) => `<option value="${m[0]}">`).join('');
-    let bans = ta.value.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
-    const chips = document.getElementById('banchips')!;
-    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  // Bracket type: show only the settings and explanation for the chosen type
+  const bt = document.getElementById('btype') as HTMLSelectElement | null;
+  const syncBt = () => document.querySelectorAll<HTMLElement>('[data-bt]').forEach((el) => (el.hidden = bt!.value !== el.dataset.bt));
+  bt?.addEventListener('change', syncBt); if (bt) syncBt();
+
+  // Ban pickers (ARdex style): chips with icons, autocomplete from the full lists.
+  // Pokémon: "Kyogre" = every form, "=Landorus" = only that exact form.
+  const PD: Record<string, string[][]> = JSON.parse(document.getElementById('pickdata')?.textContent || '{}');
+  const id = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  document.querySelectorAll<HTMLElement>('.picker').forEach((pk) => {
+    const kind = pk.dataset.kind!; const list = PD[kind] ?? [];
+    const ta = pk.querySelector('textarea')!; const chips = pk.querySelector('.chips')!; const inp = pk.querySelector<HTMLInputElement>('.pin')!;
+    const dl = document.getElementById(`dl-${kind}`)!; dl.innerHTML = list.map((m) => `<option value="${esc(m[0])}">`).join('');
+    const byId = new Map(list.map((m) => [id(m[0]), m]));
+    const forms = new Map<string, number>(); if (kind === 'mons') list.forEach((m) => forms.set(m[1], (forms.get(m[1]) ?? 0) + 1));
+    let vals = ta.value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
     let ready = false;
     const draw = () => {
-      ta.value = bans.join('\n');
+      ta.value = vals.join('\n');
       if (ready) ta.dispatchEvent(new Event('change', { bubbles: true }));
-      chips.innerHTML = bans.length ? bans.map((b, i) => {
-        const exact = b.startsWith('='); const m = byId.get(id(exact ? b.slice(1) : b));
-        const name = m ? m[0] : b.replace(/^=/, '');
-        const many = m && (forms.get(m[1]) ?? 1) > 1 && m[0] === m[1];
+      chips.innerHTML = vals.length ? vals.map((v, i) => {
+        const exact = kind === 'mons' && v.startsWith('='); const m = byId.get(id(exact ? v.slice(1) : v));
+        const name = m ? m[0] : v.replace(/^=/, '');
+        let icon = '';
+        if (kind === 'mons' && m) icon = `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">`;
+        else if (kind === 'items' && m) icon = `<img class="item" src="${m[1]}" alt="" onerror="this.style.display='none'">`;
+        else if (kind === 'moves' && m) icon = `<img class="mtype" src="${m[1]}" alt="">`;
+        const many = kind === 'mons' && m && (forms.get(m[1]) ?? 1) > 1 && m[0] === m[1];
         const scope = many ? `<button type="button" class="scope" data-i="${i}" title="Switch between every form and only this form">${exact ? 'this form only' : 'all forms'}</button>` : '';
-        return `<span class="chip2">${m ? `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">` : ''}${esc(name)}${scope}<button type="button" class="x" data-x="${i}" aria-label="Remove ${esc(name)}">×</button></span>`;
-      }).join('') : '<span class="soft">Nothing banned.</span>';
+        return `<span class="chip2">${icon}${esc(name)}${scope}<button type="button" class="x" data-x="${i}" aria-label="Remove ${esc(name)}">×</button></span>`;
+      }).join('') : '<span class="soft">None.</span>';
     };
-    const add = (name: string) => {
-      const m = byId.get(id(name)); if (!m) return false;
-      if (!bans.some((b) => id(b.replace(/^=/, '')) === id(m[0]))) bans.push(m[0]);
-      return true;
-    };
-    const inp = document.getElementById('banin') as HTMLInputElement;
-    const addTyped = () => { if (add(inp.value)) { inp.value = ''; draw(); } else inp.setCustomValidity('Pick a Pokémon from the list'), inp.reportValidity(), inp.setCustomValidity(''); };
-    document.getElementById('banadd')!.addEventListener('click', addTyped);
+    const add = (name: string) => { const m = byId.get(id(name)); if (!m) return false; if (!vals.some((v) => id(v.replace(/^=/, '')) === id(m[0]))) vals.push(m[0]); return true; };
+    const addTyped = () => { if (!inp.value.trim()) return; if (add(inp.value)) { inp.value = ''; draw(); } else { inp.setCustomValidity('Pick one from the list'); inp.reportValidity(); inp.setCustomValidity(''); } };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
-    document.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((btn) => btn.addEventListener('click', () => {
-      data.filter((m) => m[3] === btn.dataset.group && m[0] === m[1]).forEach((m) => add(m[0])); draw();
-    }));
-    document.getElementById('banclear')!.addEventListener('click', () => { if (confirm('Remove every banned Pokémon?')) { bans = []; draw(); } });
+    inp.addEventListener('change', (e) => { e.stopPropagation(); if (byId.has(id(inp.value))) addTyped(); });
+    inp.addEventListener('input', (e) => e.stopPropagation());
+    pk.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((btn) => btn.addEventListener('click', () => { list.filter((m) => m[3] === btn.dataset.group && m[0] === m[1]).forEach((m) => add(m[0])); draw(); }));
+    pk.querySelector('[data-clear]')?.addEventListener('click', () => { if (confirm('Remove every banned Pokémon?')) { vals = []; draw(); } });
     chips.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
-      if (t.dataset.x) { bans.splice(+t.dataset.x, 1); draw(); }
-      else if (t.dataset.i) { const i = +t.dataset.i; bans[i] = bans[i].startsWith('=') ? bans[i].slice(1) : '=' + bans[i]; draw(); }
+      if (t.dataset.x) { vals.splice(+t.dataset.x, 1); draw(); }
+      else if (t.dataset.i) { const i = +t.dataset.i; vals[i] = vals[i].startsWith('=') ? vals[i].slice(1) : '=' + vals[i]; draw(); }
     });
     draw(); ready = true;
-  }
+  });
 </script>

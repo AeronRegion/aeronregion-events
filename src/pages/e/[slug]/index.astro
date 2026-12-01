@@ -4,6 +4,8 @@ import EvHead from '../../../components/EvHead.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, runsEvent, type User } from '../../../lib/server';
 import { describe } from '../../../lib/rules';
+import { mons, findMon, boxIcon, artUrl } from '../../../lib/dex';
+import { dexPoke } from '../../../lib/fmt';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
 if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
@@ -12,6 +14,13 @@ const count = (await db().prepare('SELECT COUNT(*) AS n FROM entries WHERE event
 const hostIds = [ev.created_by, ...ev.hosts].filter(Boolean) as string[];
 const hosts = hostIds.length ? (await db().prepare(`SELECT name, ign FROM users WHERE id IN (${hostIds.map(() => '?').join(',')})`).bind(...hostIds).all<User>()).results : [];
 const base = `/e/${ev.slug}`;
+// Event page shows only what the About text and format line don't: restrictions and bans (Grant, 30 NOV 2026)
+const SHOW = ['Format', 'Restricted', 'Banned moves', 'Banned abilities', 'Banned items', 'Team sheets'];
+const banned = (ev?.rules.team.bans ?? []).map((b) => {
+  const exact = b.startsWith('='); const m = findMon(exact ? b.slice(1) : b);
+  const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
+  return { label: `${m?.n ?? b.replace(/^=/, '')}${exact && forms > 1 ? ' (this form)' : ''}`, icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' };
+});
 ---
 <Base title={ev.name} description={ev.description.slice(0, 160) || `${ev.name}: Aeron Region event`}>
   <EvHead ev={ev} tab="overview" />
@@ -21,7 +30,11 @@ const base = `/e/${ev.slug}`;
       {ev.rewards && <section><h2>Rewards</h2><ol class="podium">{ev.rewards.split('\n').filter((l) => l.trim()).map((r, i) => { const m = r.match(/^\s*([^:]{1,24}):\s*(.*)$/); return <li><span class="place">{m ? m[1] : (['1st', '2nd', '3rd', '4th', '5th'][i] ?? '')}</span><span class="player">{m ? m[2] : r}</span></li>; })}</ol></section>}
       <section>
         <h2>Rules</h2>
-        <dl class="kv2">{describe(ev.rules).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+        <dl class="kv2">{describe(ev.rules).filter(([k]) => SHOW.includes(k)).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+        {banned.length > 0 && <>
+          <h3 style="margin-top:1.2rem">Banned Pokémon</h3>
+          <div class="banicons">{banned.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
+        </>}
         {ev.rules_url && <p style="margin-top:1rem"><a class="btn sm2" href={ev.rules_url} target="_blank" rel="noopener">Full rules document ↗</a></p>}
       </section>
     </div>

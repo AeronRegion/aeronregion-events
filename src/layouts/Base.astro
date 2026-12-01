@@ -41,7 +41,7 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
           <a href="/sheets/" class:list={['link', { active: on('/sheets') }]}>Team sheets</a>
           {canHost(user) && (
             <div class="dd">
-              <button type="button" aria-haspopup="true" class:list={{ active: on('/new') || on('/admin') }}>Hosting <span class="car">▾</span></button>
+              <button type="button" aria-haspopup="true" class:list={{ active: on('/new') || on('/admin') }}>Admin <span class="car">▾</span></button>
               <div class="menu left">
                 <a href="/new">New event</a>
                 <a href="/?mine=1">Events I run</a>
@@ -92,6 +92,28 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
       // datetime-local inputs: show stored UTC in local time, send the offset along
       document.querySelectorAll<HTMLInputElement>('input[data-iso]').forEach((i) => { const d = new Date(i.dataset.iso!); if (!isNaN(+d)) i.value = new Date(+d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); });
       document.querySelectorAll<HTMLInputElement>('input[name=tz]').forEach((i) => (i.value = String(new Date().getTimezoneOffset())));
+      // Easier date + time: a date box and a time list (every 15 minutes) instead of the scrolling datetime picker.
+      document.querySelectorAll<HTMLInputElement>('input[type=datetime-local]').forEach((dt) => {
+        const wrap = document.createElement('span'); wrap.className = 'dtpick';
+        const day = document.createElement('input'); day.type = 'date'; day.className = 'field';
+        const time = document.createElement('select'); time.className = 'field';
+        const opts = ['<option value="">Time…</option>'];
+        for (let m = 0; m < 1440; m += 15) {
+          const h = Math.floor(m / 60), mm = m % 60, v = `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+          opts.push(`<option value="${v}">${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}</option>`);
+        }
+        time.innerHTML = opts.join('');
+        const [d0, t0] = dt.value.split('T');
+        day.value = d0 ?? '';
+        if (t0) { const v = t0.slice(0, 5); if (![...time.options].some((o) => o.value === v)) time.insertAdjacentHTML('beforeend', `<option value="${v}">${v}</option>`); time.value = v; }
+        const sync = () => { dt.value = day.value ? `${day.value}T${time.value || '12:00'}` : ''; dt.dispatchEvent(new Event('change', { bubbles: true })); };
+        day.addEventListener('change', (e) => { e.stopPropagation(); if (day.value && !time.value) time.value = '12:00'; sync(); });
+        time.addEventListener('change', (e) => { e.stopPropagation(); sync(); });
+        day.addEventListener('input', (e) => e.stopPropagation());
+        dt.type = 'hidden';
+        wrap.append(day, time);
+        dt.after(wrap);
+      });
       // <time data-local> shows in the viewer's own time zone
       document.querySelectorAll<HTMLTimeElement>('time[data-local]').forEach((t) => {
         const d = new Date(t.dateTime); if (isNaN(+d)) return;

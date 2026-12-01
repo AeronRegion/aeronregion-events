@@ -7,6 +7,8 @@ import { str, msg } from '../../lib/page';
 
 const room = await getRoom(Astro.params.slug!);
 if (!room) return new Response('Room not found', { status: 404 });
+// Event rooms live inside their event
+if (room.event_id) { const r = await (await import('../../lib/server')).db().prepare('SELECT slug FROM events WHERE id = ?').bind(room.event_id).first<{ slug: string }>(); if (r) return Astro.redirect(`/e/${r.slug}/room`); }
 const secure = Astro.url.protocol === 'https:';
 const user = Astro.locals.user;
 let ctx = await context(room, Astro.cookies, user);

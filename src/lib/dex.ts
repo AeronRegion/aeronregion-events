@@ -1,9 +1,14 @@
 // Pokémon, item and move names (built by scripts/dex.mjs from @pkmn/dex).
 import data from '../data/dex.json' with { type: 'json' };
 
-export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[] };
+export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[]; c: string };
 export const mons = data.mons as Mon[];
 export const items: string[] = data.items;
+export const abilities: string[] = data.abilities;
+export const moveList = data.moves as [string, string][];
+/** Pokédex colors (the draw pool for color draws) and a swatch for each. */
+export const COLORS = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'Brown', 'Purple', 'Gray', 'White', 'Pink'];
+export const COLOR_HEX: Record<string, string> = { Red: '#e3350d', Blue: '#3a7bd5', Yellow: '#f2c81e', Green: '#43a047', Black: '#2b2b2b', Brown: '#8b5a2b', Purple: '#8e44ad', Gray: '#9e9e9e', White: '#f4f4f4', Pink: '#f06292' };
 export const moves: string[] = (data.moves as [string, string][]).map((m) => m[0]);
 const moveTypes = new Map((data.moves as [string, string][]).map(([n, t]) => [n.toLowerCase().replace(/[^a-z0-9]/g, ''), t]));
 /** A move's type (for the type badge on team sheets). */

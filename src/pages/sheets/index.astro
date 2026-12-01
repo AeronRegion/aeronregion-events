@@ -33,41 +33,14 @@ if (Astro.request.method === 'POST') {
     previewName = str(f, 'name'); previewNames = str(f, 'mode') === 'closed';
   }
 }
-const rooms = await recentRooms();
 ---
 <Base title="Team sheets">
   <section>
-    <p class="kicker">Team sheets</p>
-    <h1>Sheet rooms</h1>
-    <p style="max-width:62ch">One room per tournament. Everyone joins with their six, challenges their opponent from the lobby, and after a 10-second countdown both sheets are shown for a few minutes so you can pick your four. Event pages have their own room built in.</p>
+    <h1>Team sheets</h1>
+    <p style="max-width:62ch">Paste any team to see it as a sheet. For event matches, use the <b>Sheet room</b> tab on the event: challenge your opponent there and both sheets show for picking your four.</p>
   </section>
-  <div class="grid2" style="margin-top:1.5rem">
-    <section>
-      <h2>Rooms</h2>
-      {rooms.length ? (
-        <ul class="evlist">{rooms.map((r) => (
-          <li><a class="evc" href={`/sheets/${r.slug}`}>
-            <time><span class="d">{fmtDate(r.created_at.replace(' ', 'T') + 'Z').slice(0, 6)}</span><span class="y">{r.created_at.slice(0, 4)}</span></time>
-            <span><span class="nm">{r.name}</span><span class="meta">{r.mode === 'open' ? 'Open sheets' : 'Closed sheets'} · password needed</span></span>
-            <span class="side">{r.players} in lobby</span><span class="chev" aria-hidden="true">›</span>
-          </a></li>
-        ))}</ul>
-      ) : <p class="empty">No rooms in the last two weeks.</p>}
-    </section>
-    <form method="post" class="panel band form" style="background:var(--brick)">
-      <h2>Create a room</h2>
-      {createError && <p class="notice bad" style="color:var(--ink)">{createError}</p>}
-      <input type="hidden" name="action" value="room" />
-      <label>Room name <small style="color:var(--on-brick-soft)">players pick it from the list, e.g. "Alphabet Draw Tournament"</small><input class="field" name="title" maxlength="60" required value={f0 ? str(f0, 'title') : ''} /></label>
-      <label>Password <small style="color:var(--on-brick-soft)">8+ characters; post it with the room name before the event</small><input class="field" name="password" minlength="8" required /></label>
-      <label>Sheets <select class="field" name="mode"><option value="closed">Closed: only the six Pokémon are shown</option><option value="open">Open: full sets shown (everyone must fill them in)</option></select></label>
-      <label>Time to pick your four <select class="field" name="reveal">{[2, 3, 4, 5].map((m) => <option value={m} selected={m === 3}>{m} minutes</option>)}</select></label>
-      <div><button class="btn primary">Create room</button></div>
-      <p class="soft" style="margin:0;font-size:.85rem">You'll be the room's admin and get an admin code to give your mods.</p>
-    </form>
-  </div>
 
-  <section style="margin-top:3rem">
+  <section style="margin-top:1.5rem">
     <h2>Make a sheet</h2>
     <p class="soft" style="margin-top:0">See any team as a sheet without a room (print it with Ctrl+P).</p>
     <form method="post" class="form" style="max-width:40rem">

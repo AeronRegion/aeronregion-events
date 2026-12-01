@@ -7,7 +7,7 @@ import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent } from '../../../lib/server';
 import { checkTeam, isBanned } from '../../../lib/team';
 import { resolveTeamText } from '../../../lib/pokepaste';
-import { mons, letterOf, boxIcon, artUrl, isRestricted } from '../../../lib/dex';
+import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX } from '../../../lib/dex';
 import { str, msg } from '../../../lib/page';
 
 const ev = await getEvent(Astro.params.slug!);
@@ -50,7 +50,7 @@ if (Astro.request.method === 'POST') {
 const d = ev.rules.draw;
 const st = entry?.draw ?? null;
 // Pokémon the player may use (for the letters / type they kept)
-const legal = st?.stage === 'done' ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname)) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
+const legal = st?.stage === 'done' ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
 const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829', Water: '#2980ef', Electric: '#fac000', Grass: '#3fa129', Ice: '#3dcef3', Fighting: '#ff8000', Poison: '#9141cb', Ground: '#915121', Flying: '#81b9ef', Psychic: '#ef4179', Bug: '#91a119', Rock: '#afa981', Ghost: '#704170', Dragon: '#5060e1', Dark: '#624d4e', Steel: '#60a1b8', Fairy: '#ef70ef' };
 ---
 <Base title={`My entry: ${ev.name}`}>
@@ -67,8 +67,8 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       {hasDraw && (
         <section class="panel" id="draw">
           <h2>Your draw</h2>
-          {!st && open && <p>Open the case to draw {d.count} {d.kind === 'letters' ? 'letters' : 'types'}{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You get one open; the result is saved straight away.</p>}
-          <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(TYPE_COLORS)} data-open={open ? '1' : '0'}>
+          {!st && open && <p>Open the case to draw {d.count} {d.kind}{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You get one open; the result is saved straight away.</p>}
+          <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(d.kind === 'colors' ? COLOR_HEX : TYPE_COLORS)} data-open={open ? '1' : '0'}>
             <div id="reels" class="case"></div>
             <div class="results" id="drawn" aria-live="polite"></div>
             <div class="ctl" id="drawctl"></div>
@@ -129,7 +129,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const fmt = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, '0')} ${MON[d.getMonth()]} ${d.getFullYear()}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`; };
     // rarity colors like CS:GO cases (blue, purple, pink, red, gold); letters get a fixed one each
     const RAR = ['#4b69ff', '#8847ff', '#d32ce6', '#eb4b4b', '#e4ae39'];
-    const rarity = (x: string) => (kind === 'types' ? colors[x] ?? '#888' : RAR[(x.charCodeAt(0) * 7) % RAR.length]);
+    const rarity = (x: string) => (kind === 'types' || kind === 'colors' ? colors[x] ?? '#888' : RAR[(x.charCodeAt(0) * 7) % RAR.length]);
 
     // ── sound (WebAudio; remembered per browser) ──
     let sound = (() => { try { return localStorage.getItem('ev-sound') !== 'off'; } catch { return true; } })();
@@ -144,7 +144,9 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const tick = () => beep(2200, 22, 0.05);
     const win = () => { beep(660, 140, 0.08, 'triangle'); setTimeout(() => beep(990, 260, 0.08, 'triangle'), 120); };
 
-    const tileHTML = (x: string) => kind === 'types'
+    const tileHTML = (x: string) => kind === 'colors'
+      ? `<div class="tile type" style="--rar:${rarity(x)}"><span class="swatch" style="background:${colors[x]}"></span><span class="tn">${x}</span></div>`
+      : kind === 'types'
       ? `<div class="tile type" style="--rar:${rarity(x)}"><span class="chip" data-type="${x}">${x}</span><span class="tn">${x}</span></div>`
       : `<div class="tile" style="--rar:${rarity(x)}">${x}</div>`;
     const rnd = () => pool[Math.floor(Math.random() * pool.length)];
@@ -181,7 +183,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       const el = document.createElement(opts.pickable ? 'button' : 'span');
       if (opts.pickable) { el.className = 'pickable'; el.setAttribute('aria-pressed', 'false'); (el as HTMLButtonElement).type = 'button'; }
       el.dataset.v = x;
-      el.innerHTML = kind === 'types' ? `<span class="typecard"><span class="chip" data-type="${x}">${x}</span>${x}</span>` : `<span class="lt big${opts.off ? ' off' : ''}">${x}</span>`;
+      el.innerHTML = kind === 'colors' ? `<span class="typecard"><span class="swatch" style="background:${colors[x]}"></span>${x}</span>` : kind === 'types' ? `<span class="typecard"><span class="chip" data-type="${x}">${x}</span>${x}</span>` : `<span class="lt big${opts.off ? ' off' : ''}">${x}</span>`;
       return el;
     };
     const api = async (body: object) => {

@@ -1,4 +1,5 @@
 ---
+import { normalizeRules } from '../lib/rules';
 import Base from '../layouts/Base.astro';
 import { db, canHost, type EventRow } from '../lib/server';
 import { STATUS, fmtDate } from '../lib/fmt';
@@ -16,7 +17,7 @@ const groups: [string, Row[]][] = [
   ['Drafts (only hosts see these)', all.filter((e) => e.status === 'draft')],
   ['Past events', all.filter((e) => e.status === 'done')],
 ];
-const format = (e: Row) => { try { const r = JSON.parse(e.rules_json); return [r.format, r.draw?.kind === 'letters' ? 'Letter draw' : r.draw?.kind === 'types' ? 'Type draw' : ''].filter(Boolean).join(' · '); } catch { return ''; } };
+const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_json)); return [r.format, { letters: 'Letter draw', types: 'Type draw', colors: 'Color draw', none: '' }[r.draw.kind]].filter(Boolean).join(' · '); } catch { return ''; } };
 ---
 <Base>
   <section class="head">

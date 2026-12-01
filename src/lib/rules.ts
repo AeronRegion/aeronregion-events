@@ -1,7 +1,7 @@
 // Everything an event can customize. Stored as JSON on the event row.
 
 export type DrawRules = {
-  kind: 'none' | 'letters' | 'types';
+  kind: 'none' | 'letters' | 'types' | 'colors';
   count: number;          // how many are drawn (2)
   keep: number;           // how many the player keeps (letters: 2, monotype draft: 1)
   pool: string[];         // letters or types on the wheel
@@ -16,6 +16,7 @@ export type TeamRules = {
   bans: string[];         // "Kyogre" bans every form; "=Landorus" bans only that exact form
   banMoves: string[];
   banAbilities: string[];
+  banItems: string[];
   itemClause: boolean;
   speciesClause: boolean;
   level: number;
@@ -37,17 +38,26 @@ export type Rules = {
   team: TeamRules;
   bracket: BracketRules;
   sheets: 'closed' | 'open' | 'hidden'; // closed: opponents see names only (bring 6, pick 4); open: full sets
-  format: string;         // shown label, e.g. "VGC doubles, bring 6 pick 4"
+  format: string;         // shown label, made from style + bring (formatLabel)
+  style: 'singles' | 'doubles' | 'triples' | 'vgc';
+  bring: '6v6' | '3v3' | '6p4';
 };
+
+export const STYLES: [Rules['style'], string][] = [['singles', 'Singles'], ['doubles', 'Doubles'], ['triples', 'Triples'], ['vgc', 'VGC']];
+export const BRINGS: [Rules['bring'], string][] = [['6v6', '6v6'], ['3v3', '3v3'], ['6p4', 'Bring 6 pick 4']];
+export const formatLabel = (r: Pick<Rules, 'style' | 'bring'>) =>
+  `${STYLES.find((s) => s[0] === r.style)?.[1] ?? 'VGC'}, ${(BRINGS.find((b) => b[0] === r.bring)?.[1] ?? 'Bring 6 pick 4').replace('Bring', 'bring')}`;
 
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 export const defaultRules = (): Rules => ({
   draw: { kind: 'none', count: 2, keep: 2, pool: LETTERS, unique: false, redraw: [], ironSurname: true },
-  team: { size: 6, restrictedMax: -1, bans: [], banMoves: [], banAbilities: [], itemClause: true, speciesClause: true, level: 50, fullSets: true },
+  team: { size: 6, restrictedMax: -1, bans: [], banMoves: [], banAbilities: [], banItems: [], itemClause: true, speciesClause: true, level: 50, fullSets: true },
   bracket: { type: 'single', bestOf: 3, swissRounds: 0, topCut: 8, seeding: 'random', thirdPlace: false, grandFinalReset: true },
   sheets: 'closed',
-  format: 'VGC doubles, bring 6 pick 4',
+  format: 'VGC, bring 6 pick 4',
+  style: 'vgc',
+  bring: '6p4',
 });
 
 /** Presets for the formats Aeron Region runs. Hosts start from one and change anything. */
@@ -70,7 +80,6 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
     rules: () => {
       const r = defaultRules();
       r.draw = { kind: 'types', count: 2, keep: 1, pool: ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'], unique: true, redraw: [], ironSurname: true };
-      r.format = 'Monotype';
       return r;
     },
   },
@@ -80,7 +89,14 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
 /** Fill in anything missing (older events, partial forms). */
 export const normalizeRules = (r: any): Rules => {
   const d = defaultRules();
-  return { ...d, ...r, draw: { ...d.draw, ...r?.draw }, team: { ...d.team, ...r?.team }, bracket: { ...d.bracket, ...r?.bracket } };
+  const out = { ...d, ...r, draw: { ...d.draw, ...r?.draw }, team: { ...d.team, ...r?.team }, bracket: { ...d.bracket, ...r?.bracket } };
+  if (!r?.style) { // older events: guess from the old free-text label
+    const f = String(r?.format ?? '').toLowerCase();
+    out.style = f.includes('singles') ? 'singles' : f.includes('triples') ? 'triples' : f.includes('doubles') && !f.includes('vgc') ? 'doubles' : 'vgc';
+    out.bring = f.includes('3v3') ? '3v3' : f.includes('6v6') ? '6v6' : '6p4';
+  }
+  out.format = formatLabel(out);
+  return out;
 };
 
 /** Plain-language summary for the event page. */
@@ -92,12 +108,13 @@ export function describe(r: Rules): [string, string][] {
   out.push(['Seeding', b.seeding === 'random' ? 'Shuffled when the bracket starts' : 'In sign-up order']);
   const d = r.draw;
   if (d.kind !== 'none') {
-    const what = d.kind === 'letters' ? 'letters' : 'types';
-    out.push(['Draw', `Draw ${d.count} ${what}${d.keep < d.count ? `, keep ${d.keep}` : ''}. ${d.unique ? `Each ${what === 'letters' ? 'letter' : 'type'} goes to one player only.` : 'Other players can get the same ones.'}`]);
+    const what = d.kind;
+    out.push(['Draw', `Draw ${d.count} ${what}${d.keep < d.count ? `, keep ${d.keep}` : ''}. ${d.unique ? `Each ${what.slice(0, -1)} goes to one player only.` : 'Other players can get the same ones.'}`]);
     const left = d.kind === 'letters' ? LETTERS.filter((l) => !d.pool.includes(l)) : [];
     if (left.length) out.push(['Not in the draw', left.join(', ')]);
     if (d.redraw.length) out.push(['Redraw', d.redraw.map((s) => `drawing ${s.join(' and ')} together lets you redraw one`).join('; ')]);
-    if (d.kind === 'letters' && d.ironSurname) out.push(['Iron Paradoxes', 'count under their second word (Iron Hands is H)']);
+    if (d.kind === 'letters' && d.ironSurname) out.push(['Prefix names', 'count under their second word (Iron Hands is H)']);
+    if (d.kind === 'colors') out.push(['Colors', 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia)']);
   }
   const t = r.team;
   out.push(['Team', `${t.size} Pokémon, Level ${t.level}${t.speciesClause ? ', no duplicate Pokédex numbers' : ''}${t.itemClause ? ', no duplicate items' : ''}`]);
@@ -105,6 +122,7 @@ export function describe(r: Rules): [string, string][] {
   if (t.bans.length) out.push(['Banned Pokémon', t.bans.map((b) => (b.startsWith('=') ? `${b.slice(1)} (only this form)` : b)).join(', ')]);
   if (t.banMoves.length) out.push(['Banned moves', t.banMoves.join(', ')]);
   if (t.banAbilities.length) out.push(['Banned abilities', t.banAbilities.join(', ')]);
-  out.push(['Team sheets', r.sheets === 'closed' ? 'Closed: opponents see your six Pokémon only (bring 6, pick 4)' : r.sheets === 'open' ? 'Open: opponents see full sets' : 'Hidden: only hosts see teams']);
+  if (t.banItems?.length) out.push(['Banned items', t.banItems.join(', ')]);
+  out.push(['Team sheets', r.sheets === 'closed' ? 'Closed: opponents see your Pokémon only' : r.sheets === 'open' ? 'Open: opponents see full sets' : 'Hidden: only hosts see teams']);
   return out;
 }

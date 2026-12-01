@@ -75,6 +75,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     else if (s.ability) set.ability = m.ab.find((a) => toId(a) === toId(s.ability!));
     if (isBanned(m, t.bans)) errors.push(`${m.n} is banned.`);
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv))) errors.push(`${m.n}: ${mv} is banned.`);
+    if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) errors.push(`${m.n}: ${set.item} is banned.`);
     if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) errors.push(`${m.n}: ${set.ability} is banned.`);
     if (t.fullSets) {
       if (!set.ability) errors.push(`${m.n}: add its ability.`);
@@ -84,6 +85,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     // Draw restriction
     if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname))) errors.push(`${m.n} doesn't start with ${kept.join(' or ')}.`);
     if (rules.draw.kind === 'types' && kept.length && !kept.some((ty) => m.t.includes(ty))) errors.push(`${m.n} isn't ${kept.join(' or ')} type.`);
+    if (rules.draw.kind === 'colors' && kept.length && !kept.includes(m.c)) errors.push(`${m.n} is ${m.c} in the Pokédex, not ${kept.join(' or ')}.`);
     sets.push(set);
   });
   if (raw.length !== t.size) errors.push(`The team needs exactly ${t.size} Pokémon (has ${raw.length}).`);
