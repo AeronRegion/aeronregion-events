@@ -78,7 +78,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       {hasDraw && (
         <section class="panel" id="draw">
           <h2>Your draw</h2>
-          {!st && open && <p>Open the case to draw {d.count} {d.kind}{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You get one open; the result is saved straight away.</p>}
+          {!st && open && <p>Draw {d.count} {d.kind}, one click each{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You only get one draw; it's saved straight away.</p>}
           <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(d.kind === 'colors' ? COLOR_HEX : TYPE_COLORS)} data-open={open ? '1' : '0'}>
             <div id="reels" class="case"></div>
             <div class="results" id="drawn" aria-live="polite"></div>
@@ -151,13 +151,16 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const rarity = (x: string) => (kind === 'types' || kind === 'colors' ? colors[x] ?? '#888' : RAR[(x.charCodeAt(0) * 7) % RAR.length]);
 
     // ── sound (WebAudio; remembered per browser) ──
-    let sound = (() => { try { return localStorage.getItem('ev-sound') !== 'off'; } catch { return true; } })();
+    // volume 0–100, remembered per browser (old on/off setting: off = 0)
+    let volume = (() => { try { const v = localStorage.getItem('ev-volume'); if (v != null) return Math.max(0, Math.min(100, Number(v))); return localStorage.getItem('ev-sound') === 'off' ? 0 : 60; } catch { return 60; } })();
+    let sound = volume > 0;
     let ac: AudioContext | null = null;
     const beep = (freq: number, ms: number, vol: number, type: OscillatorType = 'square') => {
       if (!sound) return;
       ac ??= new AudioContext();
       const o = ac.createOscillator(), g = ac.createGain();
-      o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + ms / 1000);
+      vol *= (volume / 100) * 2; // 60 = the old level
+      o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(Math.max(vol, 0.0002), ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + ms / 1000);
       o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000);
     };
     const tick = () => beep(2200, 22, 0.05);
@@ -212,7 +215,15 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       return j.draw;
     };
     const btn = (label: string, primary: boolean, fn: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; b.onclick = fn; ctl.appendChild(b); return b; };
-    const soundBtn = () => { const b = btn(sound ? 'Sound: on' : 'Sound: off', false, () => { sound = !sound; try { localStorage.setItem('ev-sound', sound ? 'on' : 'off'); } catch {} b.textContent = sound ? 'Sound: on' : 'Sound: off'; }); b.classList.add('sm2', 'mute'); };
+    const soundBtn = () => {
+      const w = document.createElement('label'); w.className = 'volume mute';
+      w.innerHTML = `<span aria-hidden="true">🔊</span><input type="range" min="0" max="100" step="5" value="${volume}" aria-label="Volume">`;
+      const r = w.querySelector('input')!;
+      r.addEventListener('input', () => { volume = Number(r.value); sound = volume > 0; w.firstElementChild!.textContent = volume ? '🔊' : '🔇'; try { localStorage.setItem('ev-volume', String(volume)); } catch {} });
+      r.addEventListener('change', () => tick());
+      w.firstElementChild!.textContent = volume ? '🔊' : '🔇';
+      ctl.appendChild(w);
+    };
     const fail = (e: any) => { msgEl.textContent = e.message; msgEl.style.color = '#c9605a'; ctl.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = false)); };
     const lock = () => ctl.querySelectorAll<HTMLButtonElement>('button:not(.mute)').forEach((b) => (b.disabled = true));
     let spun = false;
@@ -225,13 +236,14 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         // One click per case (Grant: click twice for the suspense). The server rolls and saves the whole draw on the
         // first click, so nothing can be rerolled; the later clicks only reveal what was already drawn.
         const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+        const NOUN = kind === 'letters' ? 'letter' : kind === 'types' ? 'type' : 'color';
         const waitClick = (label: string) => new Promise<void>((res) => { ctl.querySelectorAll('button:not(.mute)').forEach((b) => b.remove()); const b = btn(label, true, () => { b.disabled = true; res(); }); ctl.prepend(b); });
-        btn(count > 1 ? `Open the ${ORD[0]} case` : 'Open', true, async () => {
+        btn(count > 1 ? `Draw your ${ORD[0]} ${NOUN}` : `Draw your ${NOUN}`, true, async () => {
           lock();
           try {
             const d = await api({ action: 'roll' });
             for (let k = 0; k < d.drawn.length; k++) {
-              if (k) await waitClick(`Open the ${ORD[k]} case`);
+              if (k) await waitClick(`Draw your ${ORD[k]} ${NOUN}`);
               await spin(reels[k], d.drawn[k], 6500);
               drawnEl.appendChild(card(d.drawn[k]));
             }

@@ -593,3 +593,5 @@ svg.br .edit:hover rect { fill: #3a3a3a; }
 svg.br g.hostm { cursor: pointer; outline: none; }
 svg.br g.hostm:hover .frame, svg.br g.hostm:focus-visible .frame { fill: #f37b29; }
 svg.br g.hostm:hover .edit, svg.br g.hostm:focus-visible .edit { opacity: 1; }
+.volume { display: inline-flex; align-items: center; gap: .35rem; font-size: 1rem; margin-left: .3rem; }
+.volume input[type=range] { width: 7rem; accent-color: var(--blossom); cursor: pointer; }
