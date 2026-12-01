@@ -6,7 +6,7 @@ import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent, recalledDraw } from '../../../lib/server';
 import { checkTeam, isBanned, restrictedBy } from '../../../lib/team';
-import { fullyRevealed } from '../../../lib/draw';
+import { fullyRevealed, publicDraw } from '../../../lib/draw';
 import { OHKO_MOVES } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
 import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel } from '../../../lib/dex';
@@ -101,7 +101,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         <section class="panel" id="draw">
           <h2>Your draw</h2>
           {!st && open && <p>Draw {d.count} {d.kind}, one click each{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You only get one draw; it's saved straight away.</p>}
-          <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-tiers={JSON.stringify(letterTier)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(st)} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(d.kind === 'colors' ? COLOR_HEX : TYPE_COLORS)} data-open={open ? '1' : '0'}>
+          <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-tiers={JSON.stringify(letterTier)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(publicDraw(st))} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(d.kind === 'colors' ? COLOR_HEX : TYPE_COLORS)} data-open={open ? '1' : '0'}>
             <div id="reels" class="case"></div>
             <div class="results" id="drawn" aria-live="polite"></div>
             <div class="ctl" id="drawctl"></div>
@@ -267,13 +267,15 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       const NOUN = kind === 'letters' ? 'letter' : kind === 'types' ? 'type' : 'color';
       const label = (k: number) => (count > 1 ? `Draw your ${ORD[k]} ${NOUN}` : `Draw your ${NOUN}`);
       const waitClick = (text: string) => new Promise<void>((res) => { ctl.querySelectorAll('button:not(.mute)').forEach((b) => b.remove()); const b = btn(text, true, () => { b.disabled = true; res(); }); ctl.prepend(b); });
+      // each click: the server records the opening FIRST and only then sends the letter, so refreshing mid-spin
+      // can't replay or peek; the browser never holds an unopened letter
       const openRest = async (d: any, from: number, reels: HTMLElement[]) => {
-        for (let k = from; k < d.drawn.length; k++) {
+        for (let k = from; k < count; k++) {
           await waitClick(label(k));
           lock();
+          d = await api({ action: 'reveal' });
           await spin(reels[k], d.drawn[k], 6500);
           drawnEl.appendChild(card(d.drawn[k]));
-          d = await api({ action: 'reveal' });
         }
         draw = d; spun = true; render();
       };
@@ -286,17 +288,17 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
             const d = await api({ action: 'roll' });
             await spin(reels[0], d.drawn[0], 6500);
             drawnEl.appendChild(card(d.drawn[0]));
-            if (d.drawn.length > 1) await openRest(d, 1, reels); else { draw = d; spun = true; render(); }
+            if (count > 1) await openRest(d, 1, reels); else { draw = d; spun = true; render(); }
           } catch (e) { fail(e); }
         });
         soundBtn();
         return;
       }
       const shown = draw.revealed ?? draw.drawn.length;
-      if (shown < draw.drawn.length) {
+      if (shown < count) {
         // came back mid-draw: show what's open, the next click spins the next one
         const reels: HTMLElement[] = [];
-        for (let k = 0; k < draw.drawn.length; k++) { const r = makeReel(); reels.push(r); if (k < shown) { r.remove(); drawnEl.appendChild(card(draw.drawn[k])); } }
+        for (let k = 0; k < count; k++) { const r = makeReel(); reels.push(r); if (k < shown) { r.remove(); drawnEl.appendChild(card(draw.drawn[k])); } }
         openRest(draw, shown, reels).catch(fail);
         soundBtn();
         return;

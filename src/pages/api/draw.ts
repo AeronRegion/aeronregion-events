@@ -1,7 +1,7 @@
 // Draw actions: roll, redraw one, keep/pick. All randomness happens here and is saved straight away.
 import type { APIRoute } from 'astro';
 import { getEvent, getEntry, getEntries, db, regOpen, takenByOthers, log, rememberDraw } from '../../lib/server';
-import { roll, redraw, pick, fullyRevealed } from '../../lib/draw';
+import { roll, redraw, pick, fullyRevealed, publicDraw } from '../../lib/draw';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -19,7 +19,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   try {
     let st;
     if (body.action === 'roll') {
-      if (entry.draw) return json({ error: 'You already drew.', draw: entry.draw }, 409);
+      if (entry.draw) return json({ error: 'You already drew.', draw: publicDraw(entry.draw) }, 409);
       st = roll(ev.rules.draw, taken);
     } else if (body.action === 'reveal') {
       // open the next one (it was decided and saved on the first click; this only records that it has been shown)
@@ -36,7 +36,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (!res.meta.changes) return json({ error: 'Your draw changed in another tab. Reload the page.' }, 409);
     await rememberDraw(ev.id, user.id, entry.ign, JSON.stringify(st));
     await log(ev.id, user.id, `draw:${body.action}`, `${st.drawn.join(' ')}${st.redrawn ? ` (redrew ${st.redrawn.from} -> ${st.redrawn.to})` : ''}${st.kept.length ? ` kept ${st.kept.join(' ')}` : ''}`);
-    return json({ draw: st });
+    return json({ draw: publicDraw(st), total: st.drawn.length });
   } catch (e: any) {
     return json({ error: e.message }, 409);
   }

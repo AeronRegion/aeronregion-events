@@ -73,3 +73,11 @@ export function pick(r: DrawRules, st: DrawState, chosen: string[], takenByOther
   if (r.unique && uniq.some((x) => takenByOthers.includes(x))) throw new Error('Someone took that one while you were choosing. Ask the host for a redraw.');
   return { ...st, kept: uniq, stage: 'done' };
 }
+
+/** What the browser may see: only the opened entries (the rest stay on the server until their click). */
+export const publicDraw = (st: DrawState | null | undefined): DrawState | null => {
+  if (!st) return null;
+  if (fullyRevealed(st)) return st;
+  const n = st.revealed ?? st.drawn.length;
+  return { ...st, drawn: st.drawn.slice(0, n), kept: [], stage: 'pick', redrawn: undefined };
+};
