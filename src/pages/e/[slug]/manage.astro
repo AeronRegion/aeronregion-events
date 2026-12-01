@@ -143,7 +143,7 @@ if (Astro.request.method === 'POST') {
       }
       case 'removeHost': {
         await db().prepare('DELETE FROM event_hosts WHERE event_id = ? AND user_id = ?').bind(ev.id, str(f, 'uid')).run();
-        return back('Co-host removed.');
+        return back('Host removed.');
       }
       case 'delete': {
         if (!(isAdmin(user) || ev.created_by === user!.id)) return back('Only the creator or an admin can delete an event.', 'bad');
@@ -411,11 +411,11 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     </section>
 
     <section class="panel">
-      <h2>Co-hosts</h2>
-      <p class="soft" style="margin-top:0;font-size:.9rem">Co-hosts can run this event. Admins can run every event.</p>
+      <h2>Hosts</h2>
+      <p class="soft" style="margin-top:0;font-size:.9rem">Hosts can run this event: the creator plus anyone added here. Admins can run every event.</p>
       {coHosts.length > 0 && <ul>{coHosts.map((h) => <li class="row">{h.ign || h.name}<form method="post"><input type="hidden" name="action" value="removeHost" /><input type="hidden" name="uid" value={h.id} /><button class="btn sm2">Remove</button></form></li>)}</ul>}
       <form method="post" class="row" id="hostform"><input type="hidden" name="action" value="addHost" /><input type="hidden" name="uid" id="hostuid" />
-        <input class="field" name="who" id="hostin" placeholder="Search members…" style="width:17rem" autocomplete="off" required /><button class="btn">Add co-host</button></form>
+        <input class="field" name="who" id="hostin" placeholder="Search members…" style="width:17rem" autocomplete="off" required /><button class="btn">Add host</button></form>
       <script type="application/json" id="memberdata" set:html={memberData} />
     </section>
 

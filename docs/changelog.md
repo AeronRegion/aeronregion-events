@@ -30,3 +30,4 @@
 - 30 NOV 2026: "Accounts & roles" renamed "Members".
 - 30 NOV 2026: Rewards typed with their place again ("1st: 150m") show the place once.
 - 30 NOV 2026: Co-hosts is its own panel with a member search ("Nickname (in-game name)", avatars); pick one and they're added.
+- 30 NOV 2026: "Co-host" wording is now "host".
