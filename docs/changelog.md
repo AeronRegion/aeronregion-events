@@ -60,3 +60,4 @@
 - 30 NOV 2026: "Tapus" button in Letter overrides (Tapu Koko = K, Lele = L, Bulu = B, Fini = F); the Alphabet Draw preset includes them.
 - 30 NOV 2026: "Build it in the ARdex Teambuilder" opens with your drawn letters as a filter (?letters=).
 - 01 DEC 2026: ARdex Teambuilder link moved to the top right of "Your team", next to the Random team button.
+- 01 DEC 2026: Team problems are shown on the boxes themselves: the box gets a red outline and a red "!" that explains on hover, tap or keyboard focus (checkTeam now returns `issues` tagged by slot and box). The long problem list is gone from the builder; the paste tab keeps a short list since it has no boxes.

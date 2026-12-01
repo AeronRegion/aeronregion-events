@@ -129,7 +129,9 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         <section class="panel">
           <h2>Your team</h2>
           {entry.submitted_at && (entry.errors?.length
-            ? <div class="notice bad"><b>Not approved yet. Fix these and submit again:</b><ul>{entry.errors.map((e) => <li>{e}</li>)}</ul></div>
+            ? (open
+              ? <p class="notice bad"><b>Not approved yet.</b> Fix the boxes marked <span class="errmark static" aria-hidden="true">!</span> in red (hover or tap the ! to see why), then submit again.</p>
+              : <div class="notice bad"><b>Not approved:</b><ul>{entry.errors.map((e) => <li>{e}</li>)}</ul></div>)
             : <p class="notice ok"><b>Team approved.</b> It passed every rule check, so you're all set.{open ? ' You can still change it until sign-ups close.' : ' Locked.'}</p>)}
           {open ? (
             <form method="post" class="form" id="teamform">
@@ -516,11 +518,36 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       inp.addEventListener('blur', () => setTimeout(() => { if (pickIn === inp && document.activeElement !== inp) pl.hidden = true; }, 150));
     };
     const cards = document.createElement('div'); cards.className = 'setcards';
-    const redraw = (i: number) => { const tmp = document.createElement('div'); tmp.innerHTML = card(i); const el = tmp.firstElementChild as HTMLElement; cards.children[i].replaceWith(el); wire(el); };
+    // Problems from the live check: the box gets a red outline and a "!" that shows why on hover / tap / focus
+    let lastIssues: { slot: number | null; field: string | null; value?: string; msg: string }[] = [];
+    const markIssues = () => {
+      cards.querySelectorAll('.errmark').forEach((e) => e.remove());
+      cards.querySelectorAll('label.bad').forEach((e) => e.classList.remove('bad'));
+      const filled = slots.map((s, i) => (s.species ? i : -1)).filter((i) => i >= 0); // the team text only has filled slots
+      const byLabel = new Map<HTMLElement, string[]>();
+      const mark = (inp: Element | null | undefined, msg: string) => { const l = inp?.closest('label') as HTMLElement | null; if (!l) return; const a = byLabel.get(l) ?? []; if (!a.includes(msg)) a.push(msg); byLabel.set(l, a); };
+      for (const x of lastIssues) {
+        if (x.field === 'size') { cards.querySelectorAll<HTMLInputElement>('[data-f=species]').forEach((inp) => { if (!inp.value.trim()) mark(inp, x.msg); }); continue; }
+        if (x.slot == null) continue;
+        const el = cards.children[filled[x.slot]] as HTMLElement | undefined; if (!el) continue;
+        if (x.field === 'move') { const ins = [...el.querySelectorAll<HTMLInputElement>('[data-f=move]')]; mark((x.value && ins.find((n) => idf(n.value) === idf(x.value!))) || ins.find((n) => !n.value.trim()) || ins[0], x.msg); }
+        else mark(el.querySelector(`[data-f=${x.field}]`) ?? el.querySelector('[data-f=species]'), x.msg);
+      }
+      for (const [l, msgs] of byLabel) {
+        l.classList.add('bad');
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'errmark'; b.textContent = '!';
+        b.dataset.tip = msgs.join('\n'); b.setAttribute('aria-label', msgs.join(' ')); b.title = '';
+        l.appendChild(b);
+      }
+    };
+    document.addEventListener('teamcheck', (e) => { lastIssues = (e as CustomEvent).detail?.issues ?? []; markIssues(); });
+    const redraw = (i: number) => { const tmp = document.createElement('div'); tmp.innerHTML = card(i); const el = tmp.firstElementChild as HTMLElement; cards.children[i].replaceWith(el); wire(el); markIssues(); };
     cards.innerHTML = slots.map((_, i) => card(i)).join('');
     bEl.innerHTML = ''; bEl.appendChild(cards);
     if (parse(ta.value).length > size) sync(); // extra Pokémon beyond the team size are dropped
     [...cards.children].forEach((el) => wire(el as HTMLElement));
+    if ((window as any).__teamcheck) { lastIssues = (window as any).__teamcheck.issues ?? []; markIssues(); } // the first check can finish before the builder loads
+    if (ta.value.trim()) ta.dispatchEvent(new Event('input')); // recheck now the boxes exist, so the problems sit on them instead of in a list
     // Random team: fills empty slots with random usable Pokémon (no repeats, restricted limit kept), an ability, item, Tera and four moves
     document.getElementById('randomize')?.addEventListener('click', () => {
       const pickR = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -550,8 +577,8 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     document.querySelectorAll<HTMLButtonElement>('.modetabs .mt').forEach((b) => b.addEventListener('click', () => {
       document.querySelectorAll('.modetabs .mt').forEach((x) => x.classList.toggle('on', x === b));
       const paste = b.dataset.mode === 'paste';
-      pasteBox.hidden = !paste; bEl.hidden = paste;
-      if (!paste) { slots = parse(ta.value); while (slots.length < size) slots.push(blank()); slots = slots.slice(0, size); cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); }
+      pasteBox.hidden = !paste; bEl.hidden = paste; ta.dispatchEvent(new Event('input')); // recheck so the problems show the way this tab does
+      if (!paste) { slots = parse(ta.value); while (slots.length < size) slots.push(blank()); slots = slots.slice(0, size); cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); markIssues(); }
     }));
   })();
 
@@ -565,7 +592,15 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       if (!ta.value.trim()) { live.textContent = ''; return; }
       const r = await fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, text: ta.value }) }).then((x) => x.json()).catch(() => null);
       if (!r) return;
-      live.innerHTML = r.errors.length ? `<div class="notice bad" style="margin:0"><b>Check:</b><ul>${r.errors.map((e: string) => `<li>${e.replace(/</g, '&lt;')}</li>`).join('')}</ul></div>` : `<div class="notice ok" style="margin:0">${r.source ? 'Loaded from PokéPaste. ' : ''}Looks legal: ${r.species.join(', ')}</div>`;
+      (window as any).__teamcheck = r;
+      document.dispatchEvent(new CustomEvent('teamcheck', { detail: r }));
+      const esc = (e: string) => e.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const builderOn = !!document.querySelector('#builder:not([hidden]) .setcards');
+      // In the builder the boxes carry the problems; only ones with no box (a PokéPaste that failed to load) are written out
+      const loose = r.errors.filter((e: string) => !(r.issues ?? []).some((x: any) => x.msg === e));
+      live.innerHTML = !r.errors.length ? `<p class="errline ok">✓ ${r.source ? 'Loaded from PokéPaste. ' : ''}Looks legal.</p>`
+        : builderOn ? `<p class="errline"><span class="errmark static" aria-hidden="true">!</span> ${r.errors.length === 1 ? '1 problem' : `${r.errors.length} problems`}: see the boxes marked in red.${loose.length ? ' ' + loose.map(esc).join(' ') : ''}</p>`
+        : `<ul class="errlist">${r.errors.map((e: string) => `<li>${esc(e)}</li>`).join('')}</ul>`;
     };
     ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(check, 500); });
     if (ta.value.trim()) check();

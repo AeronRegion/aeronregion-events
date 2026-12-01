@@ -11,8 +11,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const entry = locals.user ? await getEntry(ev.id, locals.user.id) : null;
   let text = String(body!.text).slice(0, 8000), source: string | null = null;
   try { ({ text, source } = await resolveTeamText(text)); } catch (e: any) {
-    return new Response(JSON.stringify({ errors: [e.message], species: [] }), { headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ errors: [e.message], issues: [], species: [] }), { headers: { 'Content-Type': 'application/json' } });
   }
   const r = checkTeam(text, ev.rules, entry?.draw?.kept ?? []);
-  return new Response(JSON.stringify({ errors: r.errors, species: r.sets.map((s) => s.species), source }), { headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify({ errors: r.errors, issues: r.issues, species: r.sets.map((s) => s.species), source }), { headers: { 'Content-Type': 'application/json' } });
 };

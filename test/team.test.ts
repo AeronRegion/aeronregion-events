@@ -47,6 +47,20 @@ test('catches wrong letters, bans, clauses and restricted count', () => {
   assert.match(e, /Only 2 restricted/);
 });
 
+test('problems are tagged with the slot and box they belong to', () => {
+  const team = [
+    set('Iron Hands', 'Leftovers', 'Quark Drive'),
+    set('Iron Moth', 'Leftovers', 'Quark Drive'),
+    set('Garchomp', 'Life Orb', 'Rough Skin', ['Double Team']),
+  ].join('\n\n');
+  const is = checkTeam(team, alpha, ['H', 'M']).issues;
+  const has = (slot: number | null, field: string, re: RegExp, value?: string) => assert.ok(is.some((x) => x.slot === slot && x.field === field && re.test(x.msg) && (value === undefined || x.value === value)), `${slot} ${field} ${re}`);
+  has(2, 'species', /doesn't start with/);
+  has(2, 'move', /Double Team is banned/, 'Double Team');
+  has(0, 'item', /Item Clause/); has(1, 'item', /Item Clause/);
+  has(null, 'size', /exactly 6/);
+});
+
 test('=Landorus bans only Incarnate', () => {
   const t = (n: string) => checkTeam(set(n, 'Life Orb', n === 'Landorus' ? 'Sheer Force' : 'Intimidate'), alpha, ['L']).errors.join();
   assert.match(t('Landorus'), /banned/);

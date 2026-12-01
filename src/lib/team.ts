@@ -66,55 +66,77 @@ export const isBanned = (m: Mon, bans: string[]) => {
 /** Counts as restricted under this event's rules (its groups, plus the extra list). */
 export const restrictedBy = (m: Mon, t: Rules['team']) => ((!!m.g && t.restrictedGroups.some((g) => m.g!.includes(g))) || isBanned(m, t.restrictedExtra)) && !isBanned(m, t.restrictedExclude ?? []);
 
+/** One problem, tagged with the slot (index in the team text) and box it belongs to, so the builder can mark that box. */
+export type Issue = { slot: number | null; field: 'species' | 'item' | 'ability' | 'tera' | 'move' | 'size' | null; value?: string; msg: string };
+
 /**
  * Checks a team. `kept` is what the player drew and kept (letters or a type).
- * Returns the cleaned sets (canonical names) and a list of problems; an empty list means it's legal.
+ * Returns the cleaned sets (canonical names), a list of problems (empty = legal) and the same problems tagged by box.
  */
-export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: PokeSet[]; errors: string[] } {
+export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: PokeSet[]; errors: string[]; issues: Issue[] } {
   const raw = parseTeam(text);
-  const errors: string[] = [];
+  const issues: Issue[] = [];
+  const add = (slot: number | null, field: Issue['field'], msg: string, value?: string) => issues.push({ slot, field, msg, ...(value ? { value } : {}) });
   const t = rules.team;
   const sets: PokeSet[] = [];
   const mons: Mon[] = [];
+  const slotOf: number[] = []; // sets/mons index -> slot
   raw.forEach((s, i) => {
     const m = findMon(s.species);
     const label = s.species || `Slot ${i + 1}`;
-    if (!m) { errors.push(`${label}: not a Pokémon we know (check the spelling).`); return; }
-    mons.push(m);
+    if (!m) { add(i, 'species', `${label}: not a Pokémon we know (check the spelling).`); return; }
+    mons.push(m); slotOf.push(i);
     const set: PokeSet = { ...s, species: m.n };
-    if (s.item) { const it = findItem(s.item); if (!it) errors.push(`${m.n}: unknown item "${s.item}".`); else set.item = it; }
-    set.moves = s.moves.map((mv) => { const f = findMove(mv); if (!f) errors.push(`${m.n}: unknown move "${mv}".`); return f ?? mv; });
-    if (s.ability && !m.ab.some((a) => toId(a) === toId(s.ability!))) errors.push(`${m.n} can't have ${s.ability}.`);
+    if (s.item) { const it = findItem(s.item); if (!it) add(i, 'item', `${m.n}: unknown item "${s.item}".`); else set.item = it; }
+    set.moves = s.moves.map((mv) => { const f = findMove(mv); if (!f) add(i, 'move', `${m.n}: unknown move "${mv}".`, mv); return f ?? mv; });
+    if (s.ability && !m.ab.some((a) => toId(a) === toId(s.ability!))) add(i, 'ability', `${m.n} can't have ${s.ability}.`);
     else if (s.ability) set.ability = m.ab.find((a) => toId(a) === toId(s.ability!));
-    if (isBanned(m, t.bans)) errors.push(`${m.n} is banned.`);
-    for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) errors.push(`${m.n}: ${mv} is banned.`);
-    if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) errors.push(`${m.n}: ${set.item} is banned.`);
-    if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) errors.push(`${m.n}: ${set.ability} is banned.`);
+    if (isBanned(m, t.bans)) add(i, 'species', `${m.n} is banned.`);
+    for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
+    if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
+    if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) add(i, 'ability', `${m.n}: ${set.ability} is banned.`);
     const req = t.require ?? { item: t.fullSets, ability: t.fullSets, moves: t.fullSets, tera: false };
-    if (req.item && !set.item) errors.push(`${m.n}: add its item.`);
-    if (req.ability && !set.ability) errors.push(`${m.n}: add its ability.`);
-    if (req.moves && !set.moves.length) errors.push(`${m.n}: add its moves.`);
+    if (req.item && !set.item) add(i, 'item', `${m.n}: add its item.`);
+    if (req.ability && !set.ability) add(i, 'ability', `${m.n}: add its ability.`);
+    if (req.moves && !set.moves.length) add(i, 'move', `${m.n}: add its moves.`);
     if (isMegaStone(set.item)) delete set.tera; // a Mega Stone holder can't Terastallize
-    else if (req.tera && !set.tera) errors.push(`${m.n}: add its Tera type.`);
-    if (set.moves.length > 4) errors.push(`${m.n} has more than 4 moves.`);
+    else if (req.tera && !set.tera) add(i, 'tera', `${m.n}: add its Tera type.`);
+    if (set.moves.length > 4) add(i, 'move', `${m.n} has more than 4 moves.`);
     // Draw restriction
-    if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname, rules.draw.letterOverrides))) errors.push(`${m.n} doesn't start with ${kept.join(' or ')}.`);
-    if (rules.draw.kind === 'types' && kept.length && !kept.some((ty) => m.t.includes(ty))) errors.push(`${m.n} isn't ${kept.join(' or ')} type.`);
-    if (rules.draw.kind === 'colors' && kept.length && !kept.includes(m.c)) errors.push(`${m.n} is ${m.c} in the Pokédex, not ${kept.join(' or ')}.`);
+    if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname, rules.draw.letterOverrides))) add(i, 'species', `${m.n} doesn't start with ${kept.join(' or ')}.`);
+    if (rules.draw.kind === 'types' && kept.length && !kept.some((ty) => m.t.includes(ty))) add(i, 'species', `${m.n} isn't ${kept.join(' or ')} type.`);
+    if (rules.draw.kind === 'colors' && kept.length && !kept.includes(m.c)) add(i, 'species', `${m.n} is ${m.c} in the Pokédex, not ${kept.join(' or ')}.`);
     sets.push(set);
   });
-  if (raw.length !== t.size) errors.push(`The team needs exactly ${t.size} Pokémon (has ${raw.length}).`);
+  if (raw.length !== t.size) add(null, 'size', `The team needs exactly ${t.size} Pokémon (has ${raw.length}).`);
   if (t.speciesClause) {
-    const seen = new Map<number, string>();
-    for (const m of mons) { if (seen.has(m.num)) errors.push(`Species Clause: ${seen.get(m.num)} and ${m.n} share a Pokédex number.`); else seen.set(m.num, m.n); }
+    const seen = new Map<number, number>();
+    mons.forEach((m, k) => {
+      const first = seen.get(m.num);
+      if (first === undefined) { seen.set(m.num, k); return; }
+      const msg = `Species Clause: ${mons[first].n} and ${m.n} share a Pokédex number.`;
+      add(slotOf[first], 'species', msg); add(slotOf[k], 'species', msg);
+    });
   }
   if (t.itemClause) {
-    const seen = new Set<string>();
-    for (const s of sets) if (s.item) { if (seen.has(s.item)) errors.push(`Item Clause: ${s.item} is held twice.`); seen.add(s.item); }
+    const seen = new Map<string, number>();
+    sets.forEach((s, k) => {
+      if (!s.item) return;
+      const first = seen.get(s.item);
+      if (first === undefined) { seen.set(s.item, k); return; }
+      const msg = `Item Clause: ${s.item} is held twice.`;
+      add(slotOf[first], 'item', msg); add(slotOf[k], 'item', msg);
+    });
   }
   if (t.restrictedMax >= 0) {
-    const r = mons.filter((m) => restrictedBy(m, { ...t, restrictedGroups: t.restrictedGroups ?? ['L', 'M', 'P', 'U'], restrictedExtra: t.restrictedExtra ?? [] }));
-    if (r.length > t.restrictedMax) errors.push(`Only ${t.restrictedMax} restricted Pokémon allowed; this team has ${r.length}: ${r.map((m) => m.n).join(', ')}.`);
+    const rt = { ...t, restrictedGroups: t.restrictedGroups ?? ['L', 'M', 'P', 'U'], restrictedExtra: t.restrictedExtra ?? [] };
+    const r = mons.map((m, k) => [m, k] as const).filter(([m]) => restrictedBy(m, rt));
+    if (r.length > t.restrictedMax) {
+      const msg = `Only ${t.restrictedMax} restricted Pokémon allowed; this team has ${r.length}: ${r.map(([m]) => m.n).join(', ')}.`;
+      for (const [, k] of r) add(slotOf[k], 'species', msg);
+    }
   }
-  return { sets, errors: [...new Set(errors)] };
+  const seenIssue = new Set<string>();
+  const uniq = issues.filter((x) => { const key = `${x.slot}|${x.field}|${x.value ?? ''}|${x.msg}`; if (seenIssue.has(key)) return false; seenIssue.add(key); return true; });
+  return { sets, errors: [...new Set(uniq.map((x) => x.msg))], issues: uniq };
 }

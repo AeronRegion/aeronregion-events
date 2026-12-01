@@ -605,3 +605,23 @@ svg.br g.hostm:hover .edit, svg.br g.hostm:focus-visible .edit { opacity: 1; }
 .rarlets { display: flex; flex-wrap: wrap; gap: .3rem; }
 .rarlet { display: inline-flex; align-items: baseline; gap: .25rem; padding: .05rem .4rem; border: 1px solid var(--line); border-bottom: 3px solid var(--rar); background: var(--card); font-variant-numeric: tabular-nums; font-size: .82rem; color: var(--ink-soft); }
 .rarlet b { color: var(--ink); font-family: var(--font-pixel); }
+
+/* Team problems: the box itself is marked (red outline + "!" that explains on hover, tap or focus) instead of a long list */
+:root { --err: #b3261e; }
+html[data-theme='dark'] { --err: #ff6b5e; }
+.setcard label.bad { position: relative; color: var(--err); }
+.setcard label.bad .field { border-color: var(--err); box-shadow: inset 0 0 0 1px var(--err); padding-right: 1.9rem; }
+.errmark { display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; padding: 0; border: 0; border-radius: 50%; background: var(--err); color: #fff; font: 800 .8rem/1 var(--font-ui); cursor: help; vertical-align: -.15em; }
+html[data-theme='dark'] .errmark { color: #2e1a20; }
+.setcard label.bad > .errmark { position: absolute; right: .35rem; bottom: .4rem; z-index: 2; }
+.errmark:hover { filter: brightness(1.15); }
+.errmark:active { transform: scale(.92); }
+.errmark:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.errmark[data-tip]:hover::after, .errmark[data-tip]:focus::after {
+  content: attr(data-tip); white-space: pre-line; position: absolute; right: -.35rem; top: calc(100% + .45rem); width: max-content; max-width: min(18rem, 80vw);
+  background: var(--ink); color: var(--card); border-left: 5px solid var(--err); padding: .45rem .6rem; font: 500 .82rem/1.35 var(--font-ui); text-align: left; z-index: 20; box-shadow: 0 3px 10px rgb(0 0 0 / .25);
+}
+.errline { margin: .2rem 0 0; font-size: .88rem; color: var(--err); font-weight: 600; }
+.errline.ok { color: #2f6b3a; }
+html[data-theme='dark'] .errline.ok { color: #7fc58b; }
+.errlist { margin: .2rem 0 0; padding-left: 1.2rem; font-size: .88rem; color: var(--err); }
