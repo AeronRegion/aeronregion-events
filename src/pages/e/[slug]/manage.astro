@@ -4,7 +4,7 @@ import Avatar from '../../../components/Avatar.astro';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, type User } from '../../../lib/server';
+import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, rememberDraw, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
@@ -121,6 +121,24 @@ if (Astro.request.method === 'POST') {
         await db().prepare('DELETE FROM reports WHERE event_id = ?').bind(ev.id).run();
         await log(ev.id, user!.id, 'reset-bracket');
         return back('Bracket deleted. Registration is closed; start a new bracket when ready.');
+      }
+      case 'setDraw': {
+        // Hosts and admins only (this page): take a letter/type away from a player, or give one
+        const en = await db().prepare('SELECT * FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).first<any>();
+        if (!en?.draw_json) return back('That player has no draw.', 'bad');
+        const d = JSON.parse(en.draw_json);
+        const norm = (x: string) => { const t = x.trim(); if (!t) return ''; if (ev.rules.draw.kind === 'letters') return t.toUpperCase().slice(0, 1); const all = ev.rules.draw.kind === 'types' ? TYPES : COLORS; return all.find((a) => a.toLowerCase() === t.toLowerCase()) ?? ''; };
+        const drop = norm(str(f, 'drop')), add = norm(str(f, 'add'));
+        if (str(f, 'add') && !add) return back(`"${str(f, 'add')}" isn't a ${ev.rules.draw.kind === 'letters' ? 'letter' : ev.rules.draw.kind.slice(0, -1)}.`, 'bad');
+        let kept: string[] = d.stage === 'done' ? [...d.kept] : [...d.drawn];
+        if (drop) kept = kept.filter((x) => x !== drop);
+        if (add && !kept.includes(add)) kept.push(add);
+        const nd = { ...d, drawn: kept, kept, stage: 'done', edited: true };
+        await db().prepare('UPDATE entries SET draw_json = ? WHERE id = ?').bind(JSON.stringify(nd), en.id).run();
+        await rememberDraw(ev.id, en.user_id, en.ign, JSON.stringify(nd));
+        if (en.team_text != null) { const c = checkTeam(en.team_text, normalizeRules(ev.rules), kept); await db().prepare('UPDATE entries SET team_json = ?, team_errors = ? WHERE id = ?').bind(JSON.stringify(c.sets), JSON.stringify(c.errors), en.id).run(); }
+        await log(ev.id, user!.id, 'edit-draw', `${en.ign}: ${drop ? `removed ${drop}` : ''}${drop && add ? ', ' : ''}${add ? `added ${add}` : ''} -> ${kept.join(' ') || 'nothing'}`);
+        return back(`${en.ign}'s draw is now ${kept.join(' ') || 'empty'}. Their team was re-checked.`);
       }
       case 'resetDraw': {
         const en = await db().prepare('SELECT user_id, ign FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).first<{ user_id: string; ign: string }>();
@@ -401,7 +419,15 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           <tbody>{entries.map((e) => (
             <tr>
               <td><span class="who"><Avatar ign={e.ign} fallback={e.avatar} /><Who nick={e.nick} ign={e.ign} /></span></td>
-              {r.draw.kind !== 'none' && <td>{e.draw ? `${e.draw.drawn.join(' ')}${e.draw.kept.length && e.draw.kept.length < e.draw.drawn.length ? ` → ${e.draw.kept.join(' ')}` : ''}${e.draw.redrawn ? ` (redrew ${e.draw.redrawn.from})` : ''}${e.draw.stage !== 'done' ? ' (choosing)' : ''}` : <span class="soft">–</span>}</td>}
+              {r.draw.kind !== 'none' && <td>
+                {e.draw ? (
+                  <form method="post" class="drawedit">
+                    <input type="hidden" name="action" value="setDraw" /><input type="hidden" name="entry" value={e.id} />
+                    <span class="dchips">{e.draw.kept.map((x) => <span class="chip2 nev">{x}<button type="submit" class="x" name="drop" value={x} title={`Take ${x} away from this player`} aria-label={`Remove ${x}`}>×</button></span>)}{e.draw.stage !== 'done' && <span class="soft"> (choosing)</span>}</span>
+                    <input class="field" name="add" maxlength="9" placeholder="+" title={`Give this player a ${r.draw.kind === 'letters' ? 'letter' : r.draw.kind === 'types' ? 'type' : 'color'}`} style="width:4.5rem" />
+                  </form>
+                ) : <span class="soft">–</span>}
+              </td>}
               <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span style="color:#b3261e" title={e.errors.join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span style="color:#2e8b57">Approved</span>}</td>
               <td><div class="row">
                 {e.submitted_at && <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Team</a>}

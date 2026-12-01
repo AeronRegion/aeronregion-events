@@ -539,3 +539,4 @@ html[data-theme='dark'] .pl-row.mvl .cat image { filter: drop-shadow(0 0 1px rgb
 .pl-head.itl, .pl-row.itl { grid-template-columns: 30px minmax(9rem, 13rem) 1fr; }
 .pl-row.itl .pl-i img { width: 24px; height: 24px; }
 .pl-row.itl .pl-a { font-size: .8rem; color: var(--ink); }
+.drawedit { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; } .drawedit .dchips { display: inline-flex; gap: .25rem; } .drawedit .field { height: 1.7rem; padding: .1rem .4rem; }
