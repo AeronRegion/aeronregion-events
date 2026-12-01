@@ -13,6 +13,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - REUSE ARDEX FIRST (Grant, 30 NOV 2026: "utilize what we've already built in ardex"): before building any picker, list, search box, icon, type label or Pokémon/move/item display, look at how aeronregion-dex does it and port that (e.g. src/scripts/ac.ts = ARdex's src/lib/ac.ts autocomplete; box icons with sprite fallback; SV type icons). Never use the browser's <datalist> popup.
 - git pull before any change. Edit files; never rewrite a whole file from scratch.
 - Schema changes: add a NEW numbered file in migrations/ (never edit an applied one). `npm run deploy` applies them.
+- Phone checks use Grant's iPhone: 402x874 CSS px (his screenshots are 804x1748 at 2x; Grant, 01 DEC 2026). Test phone interactions too (tap into boxes, open lists), not just page width: a list hidden only on phones passed the width check.
 - After a change: `npm test`, `npm run build`, run it locally (`npm run preview` + `npm run seed`) and look at screenshots
   (`node scripts/shots.mjs`, desktop + phone, light + dark). Phone pages must not scroll sideways (the script fails if they do).
 - Add a line to docs/changelog.md; design decisions go in docs/decisions.md.
