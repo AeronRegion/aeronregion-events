@@ -135,7 +135,7 @@ export async function state(ctx: Ctx, sinceChat: number) {
   const { room } = ctx;
   if (ctx.me) await db().prepare('UPDATE room_players SET last_seen = ? WHERE room_id = ? AND name_lc = ?').bind(now(), room.id, ctx.me.name_lc).run();
   const players = await withEventTeams(room, (await db().prepare('SELECT * FROM room_players WHERE room_id = ? ORDER BY name_lc').bind(room.id).all<Player>()).results, ctx.ev);
-  const me = ctx.me ? players.find((p) => p.name_lc === ctx.me!.name_lc) ?? ctx.me : null; // with the current team and admin flag
+  const me = ctx.me ? players.find((p) => p.name_lc === ctx.me!.name_lc) ?? { ...ctx.me, team_json: room.event_id ? '[]' : ctx.me.team_json } : null; // with the current team and admin flag
   const names = new Map(players.map((p) => [p.name_lc, p.name]));
   const ms = await liveMatches(room);
   await settle(room, ms, names);
@@ -278,7 +278,11 @@ async function withEventTeams(room: Room, players: Player[], ev?: Ev | null): Pr
   const ids = players.map((p) => p.user_id).filter(Boolean) as string[];
   const roles = ids.length ? new Map((await db().prepare(`SELECT id, role FROM users WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ id: string; role: string }>()).results.map((u) => [u.id, u.role])) : new Map();
   const runs = (uid: string | null) => !!uid && !!ev && (ev.created_by === uid || ev.hosts.includes(uid) || ['admin', 'moderator'].includes(roles.get(uid) ?? ''));
-  return players.map((p) => ({ ...p, team_json: p.user_id && byUser.has(p.user_id) ? byUser.get(p.user_id)! : p.team_json, is_admin: ev ? (runs(p.user_id) ? 1 : 0) : p.is_admin }));
+  // Only people who are in the event now: entrants show their CURRENT team (never an old one), people running it show
+  // with no team. Anyone who left or was removed drops out of the lobby.
+  return players
+    .filter((p) => (p.user_id && byUser.has(p.user_id)) || runs(p.user_id))
+    .map((p) => ({ ...p, team_json: p.user_id && byUser.has(p.user_id) ? byUser.get(p.user_id)! : '[]', is_admin: ev ? (runs(p.user_id) ? 1 : 0) : p.is_admin }));
 }
 
 /** Admins can look at anyone's full team. */
@@ -287,7 +291,7 @@ export async function viewTeam(ctx: Ctx, name: string) {
   const p = await db().prepare('SELECT * FROM room_players WHERE room_id = ? AND name_lc = ?').bind(ctx.room.id, lc(name)).first<Player>();
   if (!p) return null;
   const [q] = await withEventTeams(ctx.room, [p], ctx.ev);
-  return cardData(JSON.parse(q.team_json), false);
+  return q ? cardData(JSON.parse(q.team_json), false) : null;
 }
 
 export const recentRooms = () => db().prepare(`SELECT r.slug, r.name, r.mode, r.created_at, (SELECT COUNT(*) FROM room_players p WHERE p.room_id = r.id) AS players
