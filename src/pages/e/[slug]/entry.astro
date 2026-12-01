@@ -60,6 +60,7 @@ const st = entry?.draw ?? null;
 // Pokémon the player may use (for the letters / type they kept)
 // Letter rarity (Grant, 30 NOV 2026): letters with the most usable Pokémon are the rarest color.
 // gold (most) > red > pink > purple > blue (fewest), split into five groups by count.
+let letterCount: Record<string, number> = {};
 const letterTier: Record<string, number> = (() => {
   if (d.kind !== 'letters') return {};
   const counts = new Map<string, Set<string>>();
@@ -71,8 +72,12 @@ const letterTier: Record<string, number> = (() => {
   const ranked = [...d.pool].sort((a, b) => (counts.get(a)?.size ?? 0) - (counts.get(b)?.size ?? 0)); // fewest first
   const out: Record<string, number> = {};
   ranked.forEach((L, i) => (out[L] = Math.min(4, Math.floor((i * 5) / ranked.length)))); // 0 blue … 4 gold
+  letterCount = Object.fromEntries(ranked.map((L) => [L, counts.get(L)?.size ?? 0]));
   return out;
 })();
+// legend rows for the draw panel: gold first
+const RARITY = [['Gold', '#e4ae39'], ['Red', '#eb4b4b'], ['Pink', '#d32ce6'], ['Purple', '#8847ff'], ['Blue', '#4b69ff']] as const;
+const legend = RARITY.map(([name, col], k) => ({ name, col, letters: Object.keys(letterTier).filter((L) => letterTier[L] === 4 - k).sort((a, b) => letterCount[b] - letterCount[a]) })).filter((r) => r.letters.length);
 const showTera = ev.rules.team.require.tera || ev.rules.style === 'vgc';
 const legal = st?.stage === 'done' ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
 // Names the team builder suggests: the draw's legal list, or everyone not banned
@@ -99,6 +104,12 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
             <div class="results" id="drawn" aria-live="polite"></div>
             <div class="ctl" id="drawctl"></div>
             <p class="soft center" id="drawmsg" style="margin:0"></p>
+            {legend.length > 0 && (
+              <details class="rarlegend"><summary>Letter rarity: how many Pokémon start with each letter</summary>
+                <div class="rargrid">{legend.map((r) => <div class="rarrow"><span class="rarname" style={`--rar:${r.col}`}>{r.name}</span><span class="rarlets">{r.letters.map((L) => <span class="rarlet" style={`--rar:${r.col}`}><b>{L}</b>{letterCount[L]}</span>)}</span></div>)}</div>
+                <p class="hint" style="margin:.4rem 0 0">Counts each species once, leaves out banned Pokémon and uses this event's letter rules.</p>
+              </details>
+            )}
           </div>
           {st?.stage === 'done' && (
             <details>

@@ -595,3 +595,12 @@ svg.br g.hostm:hover .frame, svg.br g.hostm:focus-visible .frame { fill: #f37b29
 svg.br g.hostm:hover .edit, svg.br g.hostm:focus-visible .edit { opacity: 1; }
 .volume { display: inline-flex; align-items: center; gap: .35rem; font-size: 1rem; margin-left: .3rem; }
 .volume input[type=range] { width: 7rem; accent-color: var(--blossom); cursor: pointer; }
+.rarlegend { margin-top: .8rem; font-size: .9rem; }
+.rarlegend summary { cursor: pointer; font-weight: 600; color: var(--ink-soft); }
+.rarlegend summary:hover { color: var(--ink); }
+.rargrid { display: grid; gap: .35rem; margin-top: .5rem; }
+.rarrow { display: grid; grid-template-columns: 5rem 1fr; align-items: center; gap: .5rem; }
+.rarname { font-weight: 700; color: var(--rar); }
+.rarlets { display: flex; flex-wrap: wrap; gap: .3rem; }
+.rarlet { display: inline-flex; align-items: baseline; gap: .25rem; padding: .05rem .4rem; border: 1px solid var(--line); border-bottom: 3px solid var(--rar); background: var(--card); font-variant-numeric: tabular-nums; font-size: .82rem; color: var(--ink-soft); }
+.rarlet b { color: var(--ink); font-family: var(--font-pixel); }

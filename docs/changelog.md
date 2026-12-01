@@ -51,3 +51,4 @@
 - 30 NOV 2026: Match pages removed: clicking a match does nothing for players; for hosts it opens the score dialog (old /m/ links go back to the bracket).
 - 30 NOV 2026: Draw buttons say "Draw your 1st letter" (type/color); volume slider (remembered) instead of the sound on/off button.
 - 30 NOV 2026: Letter tile rarity follows how many usable Pokémon start with the letter: gold (most), red, pink, purple, blue (fewest), five equal groups of the event's active letters (bans and overrides counted).
+- 30 NOV 2026: Draw panel has a "Letter rarity" list (rarity groups with each letter's Pokémon count).
