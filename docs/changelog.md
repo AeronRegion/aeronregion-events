@@ -45,3 +45,4 @@
 - 30 NOV 2026: Team sheet page has Close buttons (top and bottom; back to where it was opened from).
 - 30 NOV 2026: "In progress" pill pulses every few seconds (off with reduced motion).
 - 30 NOV 2026: Challonge-style score entry for hosts on the Bracket tab: hover a match, click the orange pencil -> "Report scores" dialog (participants with heads, score boxes, "Verify the winner" toggle, Submit scores, Clear result); Swiss tables get a Scores button. Hosting bar on the Bracket tab (pair next Swiss round, mark finished, Manage). Bracket is managed there, separate from Battle.
+- 30 NOV 2026: In progress pill: round dot centered with a gap. Battle lobby no longer tags "your bracket match".

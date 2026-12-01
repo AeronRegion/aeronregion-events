@@ -587,3 +587,6 @@ svg.br .edit:hover rect { fill: #3a3a3a; }
 .sdfoot #sdsubmit { margin-left: auto; }
 .hostbar { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; padding: .6rem .9rem; margin-bottom: 1rem; border-left: 6px solid #f37b29; }
 .hostbar .pen { color: #f37b29; font-weight: 700; }
+/* In progress pill: dot sits on the text's center line with a gap */
+.pill.live { display: inline-flex; align-items: center; gap: .35em; }
+.pill.live::before { content: ''; width: .5em; height: .5em; border-radius: 50%; background: #7fffe9; flex: none; }

@@ -76,7 +76,7 @@ if (root) {
     const busy = !!s.match && s.match.phase !== 'over';
     const statusText = (p: P) => (p.me ? 'you' : p.status === 'battle' ? 'in battle' : p.status === 'challenge' ? 'challenging' : p.away ? 'away' : '');
     const players = s.players.map((p) => `<tr class="${p.bracket ? 'bracketopp' : ''}">
-      <td><span class="who">${esc(p.name)}${p.admin ? ' <span class="soft">(admin)</span>' : ''}${p.muted ? ' <span class="soft">(muted)</span>' : ''}${p.bracket ? ' <span class="pill live" style="font-size:.7rem">your bracket match</span>' : ''}</span></td>
+      <td><span class="who">${esc(p.name)}${p.admin ? ' <span class="soft">(admin)</span>' : ''}${p.muted ? ' <span class="soft">(muted)</span>' : ''}</span></td>
       <td class="soft">${statusText(p)}</td>
       <td style="text-align:right"><div class="row end">
         ${!p.me && p.status === 'lobby' && !busy ? `<button class="btn sm2${p.bracket ? ' primary' : ''}" data-act="challenge" data-name="${esc(p.name)}">Challenge</button>` : ''}
