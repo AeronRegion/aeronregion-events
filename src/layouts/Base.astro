@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css';
 import '../styles/events.css';
-import { canHost, isAdmin } from '../lib/server';
+import { canHost, isAdmin, canManageUsers } from '../lib/server';
 const { title, description = 'Aeron Region community events and tournaments.' } = Astro.props;
 const fullTitle = title ? `${title} | AR Events` : 'AR Events | Aeron Region tournaments';
 const path = Astro.url.pathname;
@@ -44,8 +44,8 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
               <button type="button" aria-haspopup="true" class:list={{ active: on('/new') || on('/admin') }}>Admin <span class="car">▾</span></button>
               <div class="menu left">
                 <a href="/new">New event</a>
-                <a href="/?mine=1">Events I run</a>
-                {isAdmin(user) && <a href="/admin/users">Accounts &amp; roles</a>}
+                <a href="/?mine=1">My events</a>
+                {canManageUsers(user) && <a href="/admin/users">Accounts &amp; roles</a>}
               </div>
             </div>
           )}

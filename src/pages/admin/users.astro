@@ -1,36 +1,47 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { db, isAdmin, log, type User } from '../../lib/server';
+import { db, isAdmin, canManageUsers, log, type User } from '../../lib/server';
+import Who from '../../components/Who.astro';
 import { str, msg } from '../../lib/page';
 import { fmtDate } from '../../lib/fmt';
 const me = Astro.locals.user;
-if (!isAdmin(me)) return Astro.redirect('/login?next=/admin/users');
+if (!canManageUsers(me)) return Astro.redirect('/login?next=/admin/users');
+const ROLES = ['player', 'host', 'moderator', 'admin'];
+// Admins set any role; moderators only move people between player and host
+const canSet = (target: User, role: string) => isAdmin(me) || (['player', 'host'].includes(role) && ['player', 'host'].includes(target.role));
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   const id = str(f, 'id'), role = str(f, 'role');
-  if (!['player', 'host', 'admin'].includes(role)) return Astro.redirect(msg(Astro.url, 'Unknown role.', 'bad'));
+  if (!ROLES.includes(role)) return Astro.redirect(msg(Astro.url, 'Unknown role.', 'bad'));
+  const target = await db().prepare('SELECT * FROM users WHERE id = ?').bind(id).first<User>();
+  if (!target || !canSet(target, role)) return Astro.redirect(msg(Astro.url, 'Moderators can only switch people between player and host.', 'bad'));
   if (id === me!.id && role !== 'admin') return Astro.redirect(msg(Astro.url, "You can't remove your own admin role.", 'bad'));
   await db().prepare('UPDATE users SET role = ? WHERE id = ?').bind(role, id).run();
   await log(null, me!.id, 'role', `${id} -> ${role}`);
   return Astro.redirect(msg(Astro.url, 'Role updated.'));
 }
 const q = Astro.url.searchParams.get('q') ?? '';
-const users = (await db().prepare("SELECT * FROM users WHERE ? = '' OR name LIKE ? OR ign LIKE ? ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'host' THEN 1 ELSE 2 END, created_at DESC LIMIT 200").bind(q, `%${q}%`, `%${q}%`).all<User & { created_at: string }>()).results;
+const users = (await db().prepare("SELECT * FROM users WHERE ? = '' OR name LIKE ? OR ign LIKE ? ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'moderator' THEN 1 WHEN 'host' THEN 2 ELSE 3 END, created_at DESC LIMIT 200").bind(q, `%${q}%`, `%${q}%`).all<User & { created_at: string }>()).results;
 ---
 <Base title="Accounts & roles">
   <h1>Accounts &amp; roles</h1>
-  <p class="soft">Hosts can create events and run them. Admins can also run every event and change roles here.</p>
+  <ul class="soft" style="margin-top:0">
+    <li><b>Host</b>: creates events and runs their own.</li>
+    <li><b>Moderator</b>: a host who can also make players hosts (or back to players) on this page.</li>
+    <li><b>Admin</b>: runs every event and sets any role.</li>
+  </ul>
   <form class="row" style="margin-bottom:1rem"><input class="field" name="q" value={q} placeholder="Search name…" style="width:17rem" /><button class="btn">Search</button></form>
   <div style="overflow-x:auto"><table class="data">
-    <thead><tr><th>Name</th><th>In-game name</th><th>Sign-in</th><th>Joined</th><th>Role</th></tr></thead>
+    <thead><tr><th>Name</th><th>Sign-in</th><th>Joined</th><th>Role</th></tr></thead>
     <tbody>{users.map((u) => (
       <tr>
-        <td><span class="who">{u.avatar ? <img class="av" src={u.avatar} alt="" /> : <span class="av" />}{u.name}</span></td>
-        <td>{u.ign ?? <span class="soft">–</span>}</td>
+        <td><span class="who">{u.avatar ? <img class="av" src={u.avatar} alt="" /> : <span class="av" />}<Who nick={u.nickname || u.name} ign={u.ign || '–'} /></span></td>
         <td class="soft">{[u.discord_id && 'Discord', u.google_id && 'Google'].filter(Boolean).join(', ')}</td>
         <td class="soft">{fmtDate(u.created_at.replace(' ', 'T') + 'Z')}</td>
         <td><form method="post" class="row"><input type="hidden" name="id" value={u.id} />
-          <select class="field" name="role" onchange="this.form.requestSubmit()">{['player', 'host', 'admin'].map((r) => <option selected={u.role === r}>{r}</option>)}</select>
+          {(isAdmin(me) || ['player', 'host'].includes(u.role)) && u.id !== me!.id
+            ? <select class="field" name="role" onchange="this.form.requestSubmit()">{ROLES.filter((r) => canSet(u, r) || r === u.role).map((r) => <option selected={u.role === r}>{r}</option>)}</select>
+            : <b>{u.role}</b>}
           <noscript><button class="btn sm2">Save</button></noscript></form></td>
       </tr>
     ))}</tbody>

@@ -89,7 +89,7 @@ export async function join(ctx: Ctx, cookies: AstroCookies, secure: boolean, nam
     if (bad.length) return `Not recognized: ${bad.join(', ')}`;
     if (parsed.length > 6) return 'Six Pokémon at most.';
     const r = defaultRules();
-    r.team = { ...r.team, size: parsed.length, fullSets: room.mode === 'open', bans: [], banMoves: [], banAbilities: [], restrictedMax: -1, speciesClause: false, itemClause: false };
+    r.team = { ...r.team, size: parsed.length, fullSets: room.mode === 'open', require: { item: room.mode === 'open', ability: room.mode === 'open', moves: room.mode === 'open', tera: false }, banOHKO: false, bans: [], banMoves: [], banAbilities: [], banItems: [], restrictedMax: -1, speciesClause: false, itemClause: false };
     const c = checkTeam(teamText, r, []);
     if (room.mode === 'open') {
       const missing = c.sets.filter((s) => !s.item || !s.ability || !s.nature || s.moves.length < 4).map((s) => s.species);

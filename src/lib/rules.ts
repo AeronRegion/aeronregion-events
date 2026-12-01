@@ -20,8 +20,15 @@ export type TeamRules = {
   itemClause: boolean;
   speciesClause: boolean;
   level: number;
-  fullSets: boolean;      // true: moves/abilities/items must be filled in, not only the names
+  fullSets: boolean;      // old events only; replaced by require
+  require: { item: boolean; ability: boolean; moves: boolean; tera: boolean }; // what players must fill in for each Pokémon
+  restrictedGroups: string[]; // which groups count as restricted: L Legendary, M Mythical, P Paradox, U Ultra Beast
+  restrictedExtra: string[];  // more Pokémon that count as restricted (same syntax as bans)
+  banOHKO: boolean;       // Fissure, Guillotine, Horn Drill, Sheer Cold
 };
+
+export const OHKO_MOVES = ['Fissure', 'Guillotine', 'Horn Drill', 'Sheer Cold'];
+export const RESTRICT_GROUPS: [string, string][] = [['L', 'Legendaries'], ['M', 'Mythicals'], ['P', 'Paradoxes'], ['U', 'Ultra Beasts']];
 
 export type BracketRules = {
   type: 'single' | 'double' | 'swiss' | 'roundrobin';
@@ -52,7 +59,7 @@ export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 export const defaultRules = (): Rules => ({
   draw: { kind: 'none', count: 2, keep: 2, pool: LETTERS, unique: false, redraw: [], ironSurname: true },
-  team: { size: 6, restrictedMax: -1, bans: [], banMoves: [], banAbilities: [], banItems: [], itemClause: true, speciesClause: true, level: 50, fullSets: true },
+  team: { size: 6, restrictedMax: -1, bans: [], banMoves: [], banAbilities: [], banItems: [], itemClause: true, speciesClause: true, level: 50, fullSets: true, require: { item: true, ability: true, moves: true, tera: false }, restrictedGroups: ['L', 'M', 'P', 'U'], restrictedExtra: [], banOHKO: false },
   bracket: { type: 'single', bestOf: 3, swissRounds: 0, topCut: 8, seeding: 'random', thirdPlace: false, grandFinalReset: true },
   sheets: 'closed',
   format: 'VGC, bring 6 pick 4',
@@ -69,7 +76,8 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
       r.draw = { kind: 'letters', count: 2, keep: 2, pool: LETTERS.filter((l) => l !== 'X' && l !== 'Y'), unique: false, redraw: [['U', 'Q']], ironSurname: true };
       r.team.restrictedMax = 2;
       r.team.bans = ['Terapagos', 'Necrozma', '=Landorus', 'Deoxys', 'Mewtwo', 'Lugia', 'Ho-Oh', 'Kyogre', 'Groudon', 'Rayquaza', 'Dialga', 'Palkia', 'Giratina', 'Darkrai', 'Shaymin', 'Arceus', 'Reshiram', 'Zekrom', 'Kyurem', 'Genesect', 'Yveltal', 'Xerneas', 'Zygarde', 'Solgaleo', 'Lunala', 'Magearna', 'Marshadow', 'Melmetal', 'Zacian', 'Zamazenta', 'Eternatus', 'Urshifu', 'Calyrex', 'Spectrier', 'Glastrier', 'Chien-Pao', 'Chi-Yu', 'Ogerpon', 'Koraidon', 'Miraidon', 'Roaring Moon', 'Flutter Mane', 'Iron Bundle', 'Gouging Fire', 'Raging Bolt'];
-      r.team.banMoves = ['Baton Pass', 'Fissure', 'Guillotine', 'Horn Drill', 'Sheer Cold', 'Minimize', 'Double Team'];
+      r.team.banMoves = ['Baton Pass', 'Minimize', 'Double Team'];
+      r.team.banOHKO = true;
       r.team.banAbilities = ['Moody', 'Snow Cloak', 'Sand Veil', 'Commander'];
       r.bracket = { ...r.bracket, type: 'single', bestOf: 3, seeding: 'random' };
       return r;
@@ -90,6 +98,14 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
 export const normalizeRules = (r: any): Rules => {
   const d = defaultRules();
   const out = { ...d, ...r, draw: { ...d.draw, ...r?.draw }, team: { ...d.team, ...r?.team }, bracket: { ...d.bracket, ...r?.bracket } };
+  if (!r?.team?.require) { const fs = r?.team?.fullSets ?? true; out.team.require = { item: fs, ability: fs, moves: fs, tera: false }; }
+  if (!r?.team?.restrictedGroups) out.team.restrictedGroups = ['L', 'M', 'P', 'U'];
+  if (!r?.team?.restrictedExtra) out.team.restrictedExtra = [];
+  if (r?.team && r.team.banOHKO === undefined) { // older events listed OHKO moves by name
+    const ids = (r.team.banMoves ?? []).map((x: string) => x.toLowerCase());
+    out.team.banOHKO = OHKO_MOVES.every((m) => ids.includes(m.toLowerCase()));
+    if (out.team.banOHKO) out.team.banMoves = out.team.banMoves.filter((x) => !OHKO_MOVES.some((m) => m.toLowerCase() === x.toLowerCase()));
+  }
   if (!r?.style) { // older events: guess from the old free-text label
     const f = String(r?.format ?? '').toLowerCase();
     out.style = f.includes('singles') ? 'singles' : f.includes('triples') ? 'triples' : f.includes('doubles') && !f.includes('vgc') ? 'doubles' : 'vgc';
@@ -118,7 +134,8 @@ export function describe(r: Rules): [string, string][] {
   }
   const t = r.team;
   out.push(['Team', `${t.size} Pokémon, Level ${t.level}${t.speciesClause ? ', no duplicate Pokédex numbers' : ''}${t.itemClause ? ', no duplicate items' : ''}`]);
-  if (t.restrictedMax >= 0) out.push(['Restricted', `Up to ${t.restrictedMax} Legendary, Mythical, Ultra Beast or Paradox Pokémon`]);
+  if (t.restrictedMax >= 0) out.push(['Restricted slots', `${t.restrictedMax} (${[...RESTRICT_GROUPS.filter(([g]) => t.restrictedGroups.includes(g)).map(([, l]) => l), ...(t.restrictedExtra.length ? ['listed Pokémon'] : [])].join(', ') || 'listed Pokémon'})`]);
+  if (t.banOHKO) out.push(['OHKO moves', 'Banned (Fissure, Guillotine, Horn Drill, Sheer Cold)']);
   if (t.bans.length) out.push(['Banned Pokémon', t.bans.map((b) => (b.startsWith('=') ? `${b.slice(1)} (only this form)` : b)).join(', ')]);
   if (t.banMoves.length) out.push(['Banned moves', t.banMoves.join(', ')]);
   if (t.banAbilities.length) out.push(['Banned abilities', t.banAbilities.join(', ')]);

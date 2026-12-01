@@ -7,10 +7,12 @@ const dm = (iso: string | null) => (iso ? fmtDate(iso).slice(0, 6) : '–');
 const user = Astro.locals.user;
 const mine = Astro.url.searchParams.get('mine') && user;
 type Row = EventRow & { players: number };
-const all = (await db().prepare(`SELECT e.*, (SELECT COUNT(*) FROM entries x WHERE x.event_id = e.id) AS players FROM events e
+const allRows = (await db().prepare(`SELECT e.*, (SELECT COUNT(*) FROM entries x WHERE x.event_id = e.id) AS players FROM events e
   WHERE e.status != 'draft' OR e.created_by = ?1 OR ?2 = 'admin' OR EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = ?1)
-  ORDER BY COALESCE(e.starts_at, e.created_at) DESC`).bind(user?.id ?? '', user?.role ?? '').all<Row>()).results
-  .filter((e) => !mine || e.created_by === user!.id || user!.role === 'admin');
+  ORDER BY COALESCE(e.starts_at, e.created_at) DESC`).bind(user?.id ?? '', user?.role ?? '').all<Row & { cohost?: number }>()).results;
+// My events: ones you created or co-host
+const cohosted = mine ? new Set((await db().prepare('SELECT event_id FROM event_hosts WHERE user_id = ?').bind(user!.id).all<{ event_id: string }>()).results.map((r) => r.event_id)) : new Set<string>();
+const all = mine ? allRows.filter((e) => e.created_by === user!.id || cohosted.has(e.id)) : allRows;
 const groups: [string, Row[]][] = [
   ['Happening now', all.filter((e) => e.status === 'live')],
   ['Sign-ups', all.filter((e) => e.status === 'open' || e.status === 'closed')],
@@ -22,7 +24,7 @@ const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_j
 <Base>
   <section class="head">
     <p class="kicker">Aeron Region</p>
-    <h1>{mine ? 'Events I run' : 'Events'}</h1>
+    <h1>{mine ? 'My events' : 'Events'}</h1>
     <p style="max-width:58ch;font-size:1.12rem">Community events and tournaments.</p>
     {canHost(user) && <a class="btn primary" href="/new">+ New event</a>}
   </section>

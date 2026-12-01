@@ -1,7 +1,7 @@
 // Pokémon, item and move names (built by scripts/dex.mjs from @pkmn/dex).
 import data from '../data/dex.json' with { type: 'json' };
 
-export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[]; c: string };
+export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[]; c: string; fo?: string; bf?: string };
 export const mons = data.mons as Mon[];
 export const items: string[] = data.items;
 export const abilities: string[] = data.abilities;
@@ -44,3 +44,17 @@ export const letterOf = (m: Mon, ironSurname = true) => {
   if (ironSurname && /^Iron /.test(base)) return base.slice(5, 6).toUpperCase();
   return base.slice(0, 1).toUpperCase();
 };
+
+// Form names the way ARdex shows them (aeronregion-dex src/lib/data.ts formLabel): "Landorus (Therian)", "Alolan Ninetales", "Mega Charizard X".
+const REGION: Record<string, string> = { Alola: 'Alolan', Galar: 'Galarian', Hisui: 'Hisuian', Paldea: 'Paldean' };
+export const formLabel = (m: Pick<Mon, 'b' | 'fo'>) => {
+  if (!m.fo) return m.b;
+  const [first, ...rest] = m.fo.split('-');
+  if (REGION[first]) return `${REGION[first]} ${m.b}${rest.length ? ` (${rest.join(' ')})` : ''}`;
+  if (first === 'Mega') return `Mega ${m.b}${rest.length ? ' ' + rest.join(' ') : ''}`;
+  if (m.fo.endsWith('-Mega')) return `Mega ${m.b} (${m.fo.replace(/-Mega$/, '').replace(/-/g, ' ')})`;
+  if (first === 'Primal') return `Primal ${m.b}`;
+  return `${m.b} (${m.fo.replace(/-/g, ' ')})`;
+};
+/** The base form named when it matters: "Landorus (Incarnate)". */
+export const exactLabel = (m: Mon) => (!m.fo && m.bf ? `${m.b} (${m.bf})` : formLabel(m));

@@ -5,7 +5,7 @@ import EvHead from '../../../components/EvHead.astro';
 import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent } from '../../../lib/server';
-import { checkTeam, isBanned } from '../../../lib/team';
+import { checkTeam, isBanned, restrictedBy } from '../../../lib/team';
 import { resolveTeamText } from '../../../lib/pokepaste';
 import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX } from '../../../lib/dex';
 import { str, msg } from '../../../lib/page';
@@ -50,7 +50,10 @@ if (Astro.request.method === 'POST') {
 const d = ev.rules.draw;
 const st = entry?.draw ?? null;
 // Pokémon the player may use (for the letters / type they kept)
+const showTera = ev.rules.team.require.tera || ev.rules.style === 'vgc';
 const legal = st?.stage === 'done' ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
+// Names the team builder suggests: the draw's legal list, or everyone not banned
+const allowed = (st?.stage === 'done' ? legal : mons.filter((m) => !isBanned(m, ev.rules.team.bans) && !/-(Mega|Gmax|Totem)$|-Mega-/.test(m.n))).map((m) => m.n);
 const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829', Water: '#2980ef', Electric: '#fac000', Grass: '#3fa129', Ice: '#3dcef3', Fighting: '#ff8000', Poison: '#9141cb', Ground: '#915121', Flying: '#81b9ef', Psychic: '#ef4179', Bug: '#91a119', Rock: '#afa981', Ghost: '#704170', Dragon: '#5060e1', Dark: '#624d4e', Steel: '#60a1b8', Fairy: '#ef70ef' };
 ---
 <Base title={`My entry: ${ev.name}`}>
@@ -78,7 +81,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
             <details>
               <summary style="cursor:pointer;font-weight:600">{legal.length} Pokémon you can use</summary>
               <div style="display:flex;flex-wrap:wrap;gap:.15rem .9rem;margin-top:.6rem;font-size:.85rem">
-                {legal.map((m) => <span style="display:inline-flex;align-items:center;gap:.2rem;min-width:11rem"><img class="box" src={boxIcon(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${artUrl(m)}'`} />{m.n}{isRestricted(m) && <small class="soft" title="Counts as restricted"> (R)</small>}</span>)}
+                {legal.map((m) => <span style="display:inline-flex;align-items:center;gap:.2rem;min-width:11rem"><img class="box" src={boxIcon(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${artUrl(m)}'`} />{m.n}{ev.rules.team.restrictedMax >= 0 && restrictedBy(m, ev.rules.team) && <small class="soft" title="Counts as restricted"> (R)</small>}</span>)}
               </div>
               <p class="soft" style="font-size:.82rem">(R) = counts as restricted. Banned Pokémon are left out. Check the full rules for anything else.</p>
             </details>
@@ -95,8 +98,15 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
           {open ? (
             <form method="post" class="form" id="teamform">
               <input type="hidden" name="action" value="team" />
-              <label>Paste your team from Showdown (Teambuilder → Import/Export), or a PokéPaste link{ev.rules.team.fullSets ? '. Include moves, abilities and items' : ' (names are enough)'}
-                <textarea class="field" name="team" id="teamtext" rows="16" spellcheck="false" placeholder={'Iron Hands @ Assault Vest\nAbility: Quark Drive\nLevel: 50\nTera Type: Grass\n- Fake Out\n- Drain Punch\n- Wild Charge\n- Heavy Slam'}>{entry.team_text ?? ''}</textarea>
+              <div class="modetabs" role="tablist">
+                <button type="button" class="mt on" data-mode="build" role="tab">Build it here</button>
+                <button type="button" class="mt" data-mode="paste" role="tab">Paste Showdown text or a PokéPaste link</button>
+              </div>
+              <div id="builder" data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)}>
+                <p class="empty">Loading the team builder…</p>
+              </div>
+              <label id="pastebox" hidden>Paste your team from Showdown (Teambuilder → Import/Export), or a PokéPaste link. EVs and natures are ignored.
+                <textarea class="field" name="team" id="teamtext" rows="16" spellcheck="false" placeholder={'Iron Hands @ Assault Vest\nAbility: Quark Drive\nTera Type: Grass\n- Fake Out\n- Drain Punch\n- Wild Charge\n- Heavy Slam'}>{entry.team_text ?? ''}</textarea>
               </label>
               <div id="live" class="soft" style="font-size:.88rem" aria-live="polite"></div>
               <div class="row"><button class="btn primary">Submit team</button><a class="btn" href="https://dex.aeronregion.net/team/" target="_blank" rel="noopener">Build it in the ARdex Teambuilder ↗</a></div>
@@ -249,6 +259,92 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     }
     render();
   }
+
+  // Team builder (ARdex-style set cards, no EVs or natures). Writes Showdown text into the textarea, which is what gets submitted.
+  const bEl = document.getElementById('builder');
+  if (bEl) (async () => {
+    const { autocomplete } = await import('../../../scripts/ac');
+    const TD: { mons: [string, string, string, string, string[], string][]; items: [string, string][]; moves: [string, string][]; learn: number[][] } = await fetch('/teamdata.json').then((r) => r.json());
+    const size = Number(bEl.dataset.size), tera = !!bEl.dataset.tera, req = JSON.parse(bEl.dataset.req!);
+    const allowed = new Set<string>(JSON.parse(bEl.dataset.allowed!));
+    const idf = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const monBy = new Map(TD.mons.map((m, i) => [idf(m[0]), i]));
+    TD.mons.forEach((m, i) => { if (!monBy.has(idf(m[5]))) monBy.set(idf(m[5]), i); });
+    const itemBy = new Map(TD.items.map((m) => [idf(m[0]), m]));
+    const moveBy = new Map(TD.moves.map((m) => [idf(m[0]), m]));
+    const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy', 'Stellar'];
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    type Slot = { species: string; item: string; ability: string; tera: string; moves: string[] };
+    const blank = (): Slot => ({ species: '', item: '', ability: '', tera: '', moves: ['', '', '', ''] });
+    const parse = (text: string): Slot[] => text.replace(/\r/g, '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean).flatMap((b) => {
+      const lines = b.split('\n').map((l) => l.trim()).filter(Boolean);
+      if (lines.length > 1 || /@|:/.test(lines[0])) {
+        const s = blank(); let first = lines.shift()!; const at = first.indexOf(' @ ');
+        if (at >= 0) { s.item = first.slice(at + 3).trim(); first = first.slice(0, at); }
+        first = first.replace(/\s*\((M|F)\)\s*$/, ''); const nk = first.match(/\(([^()]+)\)\s*$/); s.species = (nk ? nk[1] : first).trim();
+        const mv: string[] = [];
+        for (const l of lines) { if (l.startsWith('- ')) mv.push(l.slice(2).trim()); else if (/^Ability:/i.test(l)) s.ability = l.slice(8).trim(); else if (/^Tera Type:/i.test(l)) s.tera = l.slice(10).trim(); }
+        s.moves = [...mv, '', '', '', ''].slice(0, 4); return [s];
+      }
+      return lines[0].split(/[\n,]/).map((n) => ({ ...blank(), species: n.trim() }));
+    });
+    const ta = document.getElementById('teamtext') as HTMLTextAreaElement;
+    let slots: Slot[] = parse(ta.value);
+    while (slots.length < size) slots.push(blank());
+    slots = slots.slice(0, size);
+    const toText = () => slots.filter((s) => s.species).map((s) => [
+      s.species + (s.item ? ` @ ${s.item}` : ''), ...(s.ability ? [`Ability: ${s.ability}`] : []), ...(s.tera ? [`Tera Type: ${s.tera}`] : []),
+      ...s.moves.filter(Boolean).map((m) => `- ${m}`)].join('\n')).join('\n\n');
+    const sync = () => { ta.value = toText(); ta.dispatchEvent(new Event('input')); };
+    const monItems = TD.mons.filter((m) => allowed.has(m[0])).map((m) => ({ label: m[5], value: m[0], icon: m[1], fb: m[2], type: m[3] }));
+    const itemItems = TD.items.map((m) => ({ label: m[0], icon: m[1] }));
+    const card = (i: number) => {
+      const s = slots[i]; const mi = monBy.get(idf(s.species)); const m = mi !== undefined ? TD.mons[mi] : null;
+      return `<div class="setcard" data-i="${i}">
+        <div class="art">${m ? `<img src="${m[2]}" alt="">` : `<span class="soft">${i + 1}</span>`}</div>
+        <div class="fields">
+          <label>Pokémon<input class="field" data-f="species" value="${esc(m ? m[5] : s.species)}" placeholder="Pick a Pokémon…"></label>
+          <label>Item${req.item ? '' : ' <small>optional</small>'}<span class="withicon">${s.item && itemBy.get(idf(s.item)) ? `<img src="${itemBy.get(idf(s.item))![1]}" alt="">` : ''}<input class="field" data-f="item" value="${esc(s.item)}" placeholder="Item…"></span></label>
+          <label>Ability<select class="field" data-f="ability"><option value="">${m ? 'Pick…' : '–'}</option>${(m?.[4] ?? []).map((a) => `<option${a === s.ability ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+          ${tera ? `<label>Tera type<select class="field" data-f="tera"><option value="">–</option>${TYPES.map((t) => `<option${t === s.tera ? ' selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+        </div>
+        <div class="moves">${s.moves.map((mv, k) => { const mt = moveBy.get(idf(mv)); return `<label class="mv">${mt ? `<span class="chip" data-type="${mt[1]}">${mt[1]}</span>` : '<span class="chip blankchip"></span>'}<input class="field" data-f="move" data-k="${k}" value="${esc(mv)}" placeholder="Move ${k + 1}"></label>`; }).join('')}</div>
+        ${s.species ? `<button type="button" class="btn sm2 clr" data-clear="${i}" aria-label="Clear this slot">Clear</button>` : ''}
+      </div>`;
+    };
+    const wire = (el: HTMLElement) => {
+      const i = Number(el.dataset.i), s = slots[i];
+      const sp = el.querySelector<HTMLInputElement>('[data-f=species]')!;
+      autocomplete(sp, () => monItems, (it) => { slots[i] = { ...blank(), species: it.value ?? it.label }; redraw(i); sync(); setTimeout(() => (cards.children[i] as HTMLElement).querySelector<HTMLInputElement>('[data-f=item]')?.focus(), 0); }, 14);
+      const it = el.querySelector<HTMLInputElement>('[data-f=item]')!;
+      autocomplete(it, () => itemItems, (x) => { s.item = x.label; redraw(i); sync(); });
+      it.addEventListener('change', () => { if (!it.value.trim()) { s.item = ''; redraw(i); sync(); } });
+      el.querySelector<HTMLSelectElement>('[data-f=ability]')!.addEventListener('change', (e) => { s.ability = (e.target as HTMLSelectElement).value; sync(); });
+      el.querySelector<HTMLSelectElement>('[data-f=tera]')?.addEventListener('change', (e) => { s.tera = (e.target as HTMLSelectElement).value; sync(); });
+      const mi = monBy.get(idf(s.species));
+      const pool = mi !== undefined ? TD.learn[mi].map((k) => TD.moves[k]) : TD.moves;
+      const moveItems = pool.map((m) => ({ label: m[0], type: m[1] })).sort((a, b) => a.label.localeCompare(b.label));
+      el.querySelectorAll<HTMLInputElement>('[data-f=move]').forEach((inp) => {
+        const k = Number(inp.dataset.k);
+        autocomplete(inp, () => moveItems.filter((x) => !s.moves.includes(x.label) || s.moves[k] === x.label), (x) => { s.moves[k] = x.label; redraw(i); sync(); });
+        inp.addEventListener('change', () => { if (!inp.value.trim()) { s.moves[k] = ''; redraw(i); sync(); } });
+      });
+      el.querySelector('[data-clear]')?.addEventListener('click', () => { slots[i] = blank(); redraw(i); sync(); });
+    };
+    const cards = document.createElement('div'); cards.className = 'setcards';
+    const redraw = (i: number) => { const tmp = document.createElement('div'); tmp.innerHTML = card(i); const el = tmp.firstElementChild as HTMLElement; cards.children[i].replaceWith(el); wire(el); };
+    cards.innerHTML = slots.map((_, i) => card(i)).join('');
+    bEl.innerHTML = ''; bEl.appendChild(cards);
+    [...cards.children].forEach((el) => wire(el as HTMLElement));
+    // mode tabs
+    const pasteBox = document.getElementById('pastebox')!;
+    document.querySelectorAll<HTMLButtonElement>('.modetabs .mt').forEach((b) => b.addEventListener('click', () => {
+      document.querySelectorAll('.modetabs .mt').forEach((x) => x.classList.toggle('on', x === b));
+      const paste = b.dataset.mode === 'paste';
+      pasteBox.hidden = !paste; bEl.hidden = paste;
+      if (!paste) { slots = parse(ta.value); while (slots.length < size) slots.push(blank()); slots = slots.slice(0, size); cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); }
+    }));
+  })();
 
   // Live team check while typing
   const ta = document.getElementById('teamtext') as HTMLTextAreaElement | null;

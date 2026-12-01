@@ -1,6 +1,6 @@
 // Showdown team text -> sets, and checks against an event's rules and the player's draw.
-import { findMon, findItem, findMove, toId, letterOf, isRestricted, type Mon } from './dex.ts';
-import type { Rules } from './rules.ts';
+import { findMon, findItem, findMove, toId, letterOf, type Mon } from './dex.ts';
+import { OHKO_MOVES, type Rules } from './rules.ts';
 
 export type PokeSet = { species: string; nickname?: string; item?: string; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; moves: string[] };
 
@@ -53,6 +53,9 @@ export function exportTeam(sets: PokeSet[], namesOnly = false): string {
 /** Ban entry matches: "Kyogre" = every Kyogre form; "=Landorus" = only that exact form. */
 export const isBanned = (m: Mon, bans: string[]) => bans.some((b) => b.startsWith('=') ? toId(b.slice(1)) === toId(m.n) : toId(b) === toId(m.b) || toId(b) === toId(m.n));
 
+/** Counts as restricted under this event's rules (its groups, plus the extra list). */
+export const restrictedBy = (m: Mon, t: Rules['team']) => (!!m.g && t.restrictedGroups.some((g) => m.g!.includes(g))) || isBanned(m, t.restrictedExtra);
+
 /**
  * Checks a team. `kept` is what the player drew and kept (letters or a type).
  * Returns the cleaned sets (canonical names) and a list of problems; an empty list means it's legal.
@@ -74,13 +77,14 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (s.ability && !m.ab.some((a) => toId(a) === toId(s.ability!))) errors.push(`${m.n} can't have ${s.ability}.`);
     else if (s.ability) set.ability = m.ab.find((a) => toId(a) === toId(s.ability!));
     if (isBanned(m, t.bans)) errors.push(`${m.n} is banned.`);
-    for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv))) errors.push(`${m.n}: ${mv} is banned.`);
+    for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) errors.push(`${m.n}: ${mv} is banned.`);
     if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) errors.push(`${m.n}: ${set.item} is banned.`);
     if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) errors.push(`${m.n}: ${set.ability} is banned.`);
-    if (t.fullSets) {
-      if (!set.ability) errors.push(`${m.n}: add its ability.`);
-      if (!set.moves.length) errors.push(`${m.n}: add its moves.`);
-    }
+    const req = t.require ?? { item: t.fullSets, ability: t.fullSets, moves: t.fullSets, tera: false };
+    if (req.item && !set.item) errors.push(`${m.n}: add its item.`);
+    if (req.ability && !set.ability) errors.push(`${m.n}: add its ability.`);
+    if (req.moves && !set.moves.length) errors.push(`${m.n}: add its moves.`);
+    if (req.tera && !set.tera) errors.push(`${m.n}: add its Tera type.`);
     if (set.moves.length > 4) errors.push(`${m.n} has more than 4 moves.`);
     // Draw restriction
     if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname))) errors.push(`${m.n} doesn't start with ${kept.join(' or ')}.`);
@@ -98,8 +102,8 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     for (const s of sets) if (s.item) { if (seen.has(s.item)) errors.push(`Item Clause: ${s.item} is held twice.`); seen.add(s.item); }
   }
   if (t.restrictedMax >= 0) {
-    const r = mons.filter(isRestricted);
-    if (r.length > t.restrictedMax) errors.push(`Only ${t.restrictedMax} restricted Pokémon allowed (Legendary, Mythical, Ultra Beast, Paradox); this team has ${r.length}: ${r.map((m) => m.n).join(', ')}.`);
+    const r = mons.filter((m) => restrictedBy(m, { ...t, restrictedGroups: t.restrictedGroups ?? ['L', 'M', 'P', 'U'], restrictedExtra: t.restrictedExtra ?? [] }));
+    if (r.length > t.restrictedMax) errors.push(`Only ${t.restrictedMax} restricted Pokémon allowed; this team has ${r.length}: ${r.map((m) => m.n).join(', ')}.`);
   }
   return { sets, errors: [...new Set(errors)] };
 }

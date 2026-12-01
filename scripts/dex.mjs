@@ -15,7 +15,7 @@ for (const s of Dex.species.all()) {
   if (s.num <= 0 || s.isNonstandard === 'CAP' || s.isNonstandard === 'Custom' || s.isNonstandard === 'LGPE') continue;
   if (s.battleOnly && !/Mega/.test(s.forme)) continue;
   const tags = [...new Set(s.tags.map((t) => TAGS[t]).filter(Boolean))].join('');
-  mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: art.get(s.name) ?? String(s.num), ab: Object.values(s.abilities), c: COLORS[s.num] ?? 'Gray' });
+  mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: art.get(s.name) ?? String(s.num), ab: Object.values(s.abilities), c: COLORS[s.num] ?? 'Gray', ...(s.forme && { fo: s.forme }), ...(s.baseForme && { bf: s.baseForme }) });
 }
 const items = Dex.items.all().filter((i) => i.isNonstandard !== 'CAP').map((i) => i.name);
 const moves = Dex.moves.all().filter((m) => !m.isZ && !m.isMax && m.isNonstandard !== 'CAP').map((m) => [m.name, m.type]);

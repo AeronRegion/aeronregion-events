@@ -5,9 +5,9 @@ import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
 import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone } from '../../../lib/bracket';
-import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel } from '../../../lib/rules';
+import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
-import { TYPES, mons, boxIcon, artUrl, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
+import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
 import { str, num, bool, lines, msg, localToIso } from '../../../lib/page';
 import { fmtDateTime } from '../../../lib/fmt';
 
@@ -61,7 +61,14 @@ if (Astro.request.method === 'POST') {
         r.draw = { kind, count: Math.max(1, num(f, 'dcount', 2)), keep: Math.max(1, num(f, 'dkeep', 2)), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: str(f, 'dredraw').split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), ironSurname: bool(f, 'diron') };
         if (r.draw.keep > r.draw.count) r.draw.keep = r.draw.count;
         if (kind !== 'none' && r.draw.pool.length < r.draw.count) return back('The draw pool needs at least as many entries as are drawn.', 'bad');
-        r.team = { size: Math.max(1, num(f, 'tsize', 6)), restrictedMax: num(f, 'trestricted', -1), level: num(f, 'tlevel', 50), itemClause: bool(f, 'titem'), speciesClause: bool(f, 'tspecies'), fullSets: bool(f, 'tfull'), bans: lines(str(f, 'tbans')), banMoves: lines(str(f, 'tbanmoves')), banAbilities: lines(str(f, 'tbanabilities')), banItems: lines(str(f, 'tbanitems')) };
+        const require = { item: bool(f, 'req_item'), ability: bool(f, 'req_ability'), moves: bool(f, 'req_moves'), tera: bool(f, 'req_tera') };
+        const bans = lines(str(f, 'tbans'));
+        r.team = { size: Math.max(1, num(f, 'tsize', 6)), restrictedMax: num(f, 'trestricted', -1), level: num(f, 'tlevel', 50), itemClause: bool(f, 'titem'), speciesClause: bool(f, 'tspecies'),
+          fullSets: require.item && require.ability && require.moves, require,
+          restrictedGroups: ['L', 'M', 'P', 'U'].filter((g) => f.getAll('rgroups').includes(g)),
+          restrictedExtra: lines(str(f, 'trextra')).filter((x) => !bans.includes(x)),
+          banOHKO: bool(f, 'tohko'),
+          bans, banMoves: lines(str(f, 'tbanmoves')), banAbilities: lines(str(f, 'tbanabilities')), banItems: lines(str(f, 'tbanitems')) };
         await set('rules_json = ?', JSON.stringify(r));
         // re-check every submitted team against the new rules
         for (const e of await getEntries(ev.id)) if (e.team_text != null) {
@@ -155,7 +162,7 @@ const legal = entries.filter((e) => e.sets?.length && !e.errors?.length).length;
 const r = ev.rules;
 // Lists for the ban pickers (same names and icons as ARdex)
 const pickData = JSON.stringify({
-  mons: mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m), m.t.join('/')]),
+  mons: mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m), m.t.join('/'), formLabel(m), exactLabel(m), m.bf ?? '']),
   moves: moveList.map(([n, t]) => [n, t]),
   abilities: abilities.map((n) => [n]),
   items: items.map((n) => [n, itemIcon(n)]),
@@ -283,19 +290,40 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           <div class="three">
             <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" value={r.team.size} /></label>
             <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
-            <label>Legendaries allowed <select class="field" name="trestricted">{[-1, 0, 1, 2, 3, 4, 5, 6].map((n) => <option value={n} selected={r.team.restrictedMax === n}>{n < 0 ? 'Any number' : n}</option>)}</select></label>
           </div>
-          <p class="hint">Legendaries counts Legendary, Mythical, Ultra Beast and Paradox Pokémon.</p>
-          <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No duplicate Pokémon</label>
+          <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No two Pokémon with the same Pokédex number</label>
           <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> No duplicate items</label>
-          <label class="check"><input type="checkbox" name="tfull" checked={r.team.fullSets} /> Require full sets (not just names)</label>
+          <span class="sublbl" style="margin-top:.4rem">Players must fill in, for each Pokémon <small class="soft" style="font-weight:400">(EVs and nature are never needed)</small></span>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="req_item" checked={r.team.require.item} /> Item</label>
+            <label class="check"><input type="checkbox" name="req_ability" checked={r.team.require.ability} /> Ability</label>
+            <label class="check"><input type="checkbox" name="req_moves" checked={r.team.require.moves} /> Moves</label>
+            <label class="check"><input type="checkbox" name="req_tera" checked={r.team.require.tera} /> Tera type</label>
+          </div>
+        </fieldset>
+
+        <fieldset><legend>Restricted slots</legend>
+          <div class="three">
+            <label>Restricted slots <select class="field" name="trestricted" id="trestricted">{[-1, 0, 1, 2, 3, 4, 5, 6].map((n) => <option value={n} selected={r.team.restrictedMax === n}>{n < 0 ? 'No limit' : `${n} per team`}</option>)}</select></label>
+          </div>
+          <div data-restr>
+            <span class="sublbl">Counts as restricted</span>
+            <div class="checks">{RESTRICT_GROUPS.map(([g, l]) => <label class="check"><input type="checkbox" name="rgroups" value={g} checked={r.team.restrictedGroups.includes(g)} /> {l}</label>)}</div>
+            <div class="picker" data-kind="mons" data-name="trextra" style="margin-top:.6rem">
+              <span class="lbl">Also restricted <small>other Pokémon that use a restricted slot</small></span>
+              <div class="chips"></div>
+              <div class="row"><input class="field pin" placeholder="Add a Pokémon…" autocomplete="off" /></div>
+              <textarea name="trextra" hidden>{r.team.restrictedExtra.join('\n')}</textarea>
+            </div>
+            <details class="more"><summary id="restrcount">Restricted Pokémon</summary><div class="banicons" id="restrlist" style="margin-top:.5rem"></div><p class="hint">Banned Pokémon aren't listed here.</p></details>
+          </div>
         </fieldset>
       </section>
 
       <section class="panel form">
         <h2>Ban list <span class="savestate" aria-live="polite"></span></h2>
         <div class="picker" data-kind="mons" data-name="tbans">
-          <span class="lbl">Pokémon <small>type a name and press Enter; click "all forms" to switch to just that form</small></span>
+          <span class="lbl">Pokémon <small>type a name and pick it; "all forms" bans every form, click it to ban only the base form (e.g. Landorus (Incarnate))</small></span>
           <div class="chips"></div>
           <div class="row">
             <input class="field pin" placeholder="Add a Pokémon…" autocomplete="off" />
@@ -307,6 +335,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         </div>
         <div class="picker" data-kind="moves" data-name="tbanmoves">
           <span class="lbl">Moves</span>
+          <label class="check"><input type="checkbox" name="tohko" checked={r.team.banOHKO} /> Ban OHKO moves (Fissure, Guillotine, Horn Drill, Sheer Cold)</label>
           <div class="chips"></div>
           <div class="row"><input class="field pin" placeholder="Add a move…" autocomplete="off" /></div>
           <textarea name="tbanmoves" hidden>{r.team.banMoves.join('\n')}</textarea>
@@ -442,6 +471,26 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   const syncBt = () => document.querySelectorAll<HTMLElement>('[data-bt]').forEach((el) => (el.hidden = bt!.value !== el.dataset.bt));
   bt?.addEventListener('change', syncBt); if (bt) syncBt();
 
+  // Restricted slots: show the settings only with a limit, and list who counts (minus banned Pokémon)
+  const rsel = document.getElementById('trestricted') as HTMLSelectElement | null;
+  const restrBox = document.querySelector<HTMLElement>('[data-restr]');
+  const restrList = () => {
+    if (!rsel || !restrBox) return;
+    restrBox.hidden = rsel.value === '-1';
+    const all: string[][] = (JSON.parse(document.getElementById('pickdata')?.textContent || '{}').mons) ?? [];
+    const lines = (n: string) => ((document.querySelector(`textarea[name=${n}]`) as HTMLTextAreaElement)?.value ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const idf = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const hit = (m: string[], list: string[]) => list.some((b) => b.startsWith('=') ? idf(b.slice(1)) === idf(m[0]) : idf(b) === idf(m[1]) || idf(b) === idf(m[0]));
+    const groups = [...document.querySelectorAll<HTMLInputElement>('input[name=rgroups]:checked')].map((c) => c.value);
+    const bans = lines('tbans'), extra = lines('trextra');
+    const seen = new Set<string>();
+    const list = all.filter((m) => (m[3] && groups.some((g) => m[3].includes(g))) || hit(m, extra)).filter((m) => !hit(m, bans) && !/-(Mega|Gmax|Totem)/.test(m[0]))
+      .filter((m) => !seen.has(m[1]) && !!seen.add(m[1])); // one entry per species (forms count the same)
+    document.getElementById('restrcount')!.textContent = `${list.length} Pokémon count as restricted (show)`;
+    document.getElementById('restrlist')!.innerHTML = list.map((m) => `<span class="banicon"><img src="${m[2]}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')"><span>${m[1]}</span></span>`).join('');
+  };
+  document.addEventListener('change', (e) => { const t = e.target as HTMLElement; if (t.matches('#trestricted, input[name=rgroups], textarea[name=tbans], textarea[name=trextra]')) restrList(); });
+
   // Ban pickers (ARdex style): chips with icons, autocomplete from the full lists.
   // Pokémon: "Kyogre" = every form, "=Landorus" = only that exact form.
   const PD: Record<string, string[][]> = JSON.parse(document.getElementById('pickdata')?.textContent || '{}');
@@ -450,7 +499,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
   document.querySelectorAll<HTMLElement>('.picker').forEach((pk) => {
     const kind = pk.dataset.kind!; const list = PD[kind] ?? [];
     const ta = pk.querySelector('textarea')!; const chips = pk.querySelector('.chips')!; const inp = pk.querySelector<HTMLInputElement>('.pin')!;
-    const acItems: AcItem[] = list.map((m) => kind === 'mons' ? { label: m[0], icon: m[2], fb: m[4], type: m[5] }
+    const acItems: AcItem[] = list.map((m) => kind === 'mons' ? { label: m[6], value: m[0], icon: m[2], fb: m[4], type: m[5] }
       : kind === 'moves' ? { label: m[0], type: m[1] } : kind === 'items' ? { label: m[0], icon: m[1] } : { label: m[0] });
     const byId = new Map(list.map((m) => [id(m[0]), m]));
     const forms = new Map<string, number>(); if (kind === 'mons') list.forEach((m) => forms.set(m[1], (forms.get(m[1]) ?? 0) + 1));
@@ -461,18 +510,18 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       if (ready) ta.dispatchEvent(new Event('change', { bubbles: true }));
       chips.innerHTML = vals.length ? vals.map((v, i) => {
         const exact = kind === 'mons' && v.startsWith('='); const m = byId.get(id(exact ? v.slice(1) : v));
-        const name = m ? m[0] : v.replace(/^=/, '');
+        const name = m ? (kind === 'mons' ? (exact ? m[7] : m[6]) : m[0]) : v.replace(/^=/, '');
         let icon = '';
         if (kind === 'mons' && m) icon = `<img src="${m[2]}" alt="" onerror="this.onerror=null;this.src='${m[4]}';this.classList.add('art')">`;
         else if (kind === 'items' && m) icon = `<img class="item" src="${m[1]}" alt="" onerror="this.style.display='none'">`;
         else if (kind === 'moves' && m) icon = `<span class="chip" data-type="${m[1]}">${m[1]}</span>`;
         const many = kind === 'mons' && m && (forms.get(m[1]) ?? 1) > 1 && m[0] === m[1];
-        const scope = many ? `<button type="button" class="scope" data-i="${i}" title="Switch between every form and only this form">${exact ? 'this form only' : 'all forms'}</button>` : '';
+        const scope = many ? `<button type="button" class="scope" data-i="${i}" title="Switch between every form and only this form">${exact ? 'just this form' : 'all forms'}</button>` : '';
         return `<span class="chip2">${icon}${esc(name)}${scope}<button type="button" class="x" data-x="${i}" aria-label="Remove ${esc(name)}">×</button></span>`;
       }).join('') : '<span class="soft">None.</span>';
     };
     const add = (name: string) => { const m = byId.get(id(name)); if (!m) return false; if (!vals.some((v) => id(v.replace(/^=/, '')) === id(m[0]))) vals.push(m[0]); return true; };
-    autocomplete(inp, () => acItems, (it) => { add(it.label); draw(); inp.focus(); });
+    autocomplete(inp, () => acItems, (it) => { add(it.value ?? it.label); draw(); inp.focus(); });
     inp.addEventListener('change', (e) => e.stopPropagation());
     inp.addEventListener('input', (e) => e.stopPropagation());
     pk.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((btn) => btn.addEventListener('click', () => { list.filter((m) => m[3] === btn.dataset.group && m[0] === m[1]).forEach((m) => add(m[0])); draw(); }));
@@ -484,4 +533,5 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     });
     draw(); ready = true;
   });
+  restrList();
 </script>

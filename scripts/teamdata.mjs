@@ -1,0 +1,48 @@
+// Builds public/teamdata.json for the entry page's team builder: Pokémon (icon, types, abilities),
+// items (sprite), moves (type) and which moves each Pokémon can learn (any game; forms fall back to their base form,
+// evolutions include their pre-evolutions' moves). Run after scripts/dex.mjs.
+import { Dex } from '@pkmn/dex';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const data = JSON.parse(readFileSync('src/data/dex.json', 'utf8'));
+const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites';
+const id = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const moves = data.moves; // [name, type]
+const moveIdx = new Map(moves.map(([n], i) => [id(n), i]));
+const cache = new Map();
+async function learn(name) {
+  if (cache.has(name)) return cache.get(name);
+  const out = new Set();
+  let sp = Dex.species.get(name);
+  const seen = new Set();
+  while (sp?.exists && !seen.has(sp.id)) {
+    seen.add(sp.id);
+    let ls = (await Dex.learnsets.get(sp.id))?.learnset;
+    if (!ls && sp.baseSpecies !== sp.name) ls = (await Dex.learnsets.get(id(sp.baseSpecies)))?.learnset;
+    if (!ls && sp.changesFrom) ls = (await Dex.learnsets.get(id(sp.changesFrom)))?.learnset;
+    for (const m of Object.keys(ls ?? {})) if (moveIdx.has(m)) out.add(moveIdx.get(m));
+    sp = sp.prevo ? Dex.species.get(sp.prevo) : (sp.baseSpecies !== sp.name ? Dex.species.get(sp.baseSpecies) : null);
+  }
+  const arr = [...out].sort((a, b) => a - b);
+  cache.set(name, arr);
+  return arr;
+}
+const REGION = { Alola: 'Alolan', Galar: 'Galarian', Hisui: 'Hisuian', Paldea: 'Paldean' };
+// same as ARdex's formLabel (src/lib/dex.ts formLabel)
+const formLabel = (m) => {
+  if (!m.fo) return m.b;
+  const [first, ...rest] = m.fo.split('-');
+  if (REGION[first]) return `${REGION[first]} ${m.b}${rest.length ? ` (${rest.join(' ')})` : ''}`;
+  if (first === 'Mega') return `Mega ${m.b}${rest.length ? ' ' + rest.join(' ') : ''}`;
+  if (m.fo.endsWith('-Mega')) return `Mega ${m.b} (${m.fo.replace(/-Mega$/, '').replace(/-/g, ' ')})`;
+  if (first === 'Primal') return `Primal ${m.b}`;
+  return `${m.b} (${m.fo.replace(/-/g, ' ')})`;
+};
+const mons = [], learnsets = [];
+for (const m of data.mons) {
+  mons.push([m.n, `${SPR}/pokemon/versions/generation-vii/icons/${m.a}.png`, `${SPR}/pokemon/other/home/${m.a}.png`, m.t.join('/'), m.ab, formLabel(m)]);
+  learnsets.push(await learn(m.n));
+}
+const items = data.items.map((n) => [n, `${SPR}/items/${n.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`]);
+writeFileSync('public/teamdata.json', JSON.stringify({ mons, items, moves, learn: learnsets }));
+console.log(`teamdata: ${mons.length} Pokémon, ${learnsets.filter((l) => !l.length).length} without moves`);

@@ -4,7 +4,7 @@ import EvHead from '../../../components/EvHead.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, runsEvent, type User } from '../../../lib/server';
 import { describe } from '../../../lib/rules';
-import { mons, findMon, boxIcon, artUrl } from '../../../lib/dex';
+import { mons, findMon, boxIcon, artUrl, formLabel, exactLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
@@ -19,7 +19,7 @@ const SHOW = ['Format', 'Restricted', 'Banned moves', 'Banned abilities', 'Banne
 const banned = (ev?.rules.team.bans ?? []).map((b) => {
   const exact = b.startsWith('='); const m = findMon(exact ? b.slice(1) : b);
   const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
-  return { label: `${m?.n ?? b.replace(/^=/, '')}${exact && forms > 1 ? ' (this form)' : ''}`, icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' };
+  return { label: m ? (exact && forms > 1 ? exactLabel(m) : formLabel(m)) : b.replace(/^=/, ''), icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' };
 });
 ---
 <Base title={ev.name} description={ev.description.slice(0, 160) || `${ev.name}: Aeron Region event`}>
