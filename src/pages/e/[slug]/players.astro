@@ -1,4 +1,5 @@
 ---
+import { fullyRevealed } from '../../../lib/draw';
 import Avatar from '../../../components/Avatar.astro';
 import { COLOR_HEX } from '../../../lib/dex';
 import Base from '../../../layouts/Base.astro';
@@ -26,7 +27,7 @@ const kind = ev.rules.draw.kind;
           <tr>
             <td class="n">{i + 1}</td>
             <td><span class="who"><Avatar ign={e.ign} fallback={e.avatar} /><Who nick={e.nick} ign={e.ign} /></span></td>
-            {kind !== 'none' && <td>{e.draw?.stage === 'done' ? (kind === 'letters' ? <span class="letters">{e.draw.kept.map((l) => <span class="lt">{l}</span>)}</span> : kind === 'colors' ? e.draw.kept.map((c) => <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span>) : e.draw.kept.map((t) => <span class="chip" data-type={t}>{t}</span>)) : <span class="soft">{e.draw ? 'Choosing…' : 'Not drawn'}</span>}</td>}
+            {kind !== 'none' && <td>{e.draw?.stage === 'done' && fullyRevealed(e.draw) ? (kind === 'letters' ? <span class="letters">{e.draw.kept.map((l) => <span class="lt">{l}</span>)}</span> : kind === 'colors' ? e.draw.kept.map((c) => <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span>) : e.draw.kept.map((t) => <span class="chip" data-type={t}>{t}</span>)) : <span class="soft">{e.draw ? 'Choosing…' : 'Not drawn'}</span>}</td>}
             <td>
               {e.sets?.length ? <span class="sprites subs" title="Teams stay hidden here so they can't be spoiled; open the Sheet to see one">{e.sets.map(() => <img src="https://play.pokemonshowdown.com/sprites/substitutes/gen5/substitute.png" alt="Hidden Pokémon" loading="lazy" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png'" />)}</span>
                 : e.submitted_at ? (host && e.errors?.length ? <span style="color:#b3261e">{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span>Submitted</span>) : <span class="soft">No team yet</span>}

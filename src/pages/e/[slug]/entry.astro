@@ -6,6 +6,7 @@ import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent, recalledDraw } from '../../../lib/server';
 import { checkTeam, isBanned, restrictedBy } from '../../../lib/team';
+import { fullyRevealed } from '../../../lib/draw';
 import { OHKO_MOVES } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
 import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel } from '../../../lib/dex';
@@ -38,7 +39,7 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect(msg(Astro.url, old ? "You're back in. Your earlier draw is kept: draws can't be rerolled by leaving." : hasDraw ? "You're in! Now spin for your draw." : "You're in! Now submit your team."));
   }
   if (action === 'team' && entry) {
-    if (hasDraw && entry.draw?.stage !== 'done') return Astro.redirect(msg(Astro.url, 'Finish your draw first.', 'bad'));
+    if (hasDraw && (entry.draw?.stage !== 'done' || !fullyRevealed(entry.draw))) return Astro.redirect(msg(Astro.url, 'Finish your draw first.', 'bad'));
     let text: string;
     try { text = (await resolveTeamText(str(f, 'team').slice(0, 8000))).text; } catch (e: any) { return Astro.redirect(msg(Astro.url, e.message, 'bad')); }
     const r = checkTeam(text, ev.rules, entry.draw?.kept ?? []);
@@ -79,9 +80,10 @@ const letterTier: Record<string, number> = (() => {
 const RARITY = [['Gold', '#e4ae39'], ['Red', '#eb4b4b'], ['Pink', '#d32ce6'], ['Purple', '#8847ff'], ['Blue', '#4b69ff']] as const;
 const legend = RARITY.map(([name, col], k) => ({ name, col, letters: Object.keys(letterTier).filter((L) => letterTier[L] === 4 - k).sort((a, b) => letterCount[b] - letterCount[a]) })).filter((r) => r.letters.length);
 const showTera = ev.rules.team.require.tera || ev.rules.style === 'vgc';
-const legal = st?.stage === 'done' ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
+const opened = fullyRevealed(st);
+const legal = st?.stage === 'done' && opened ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
 // Names the team builder suggests: the draw's legal list, or everyone not banned
-const allowed = (st?.stage === 'done' ? legal : mons.filter((m) => !isBanned(m, ev.rules.team.bans) && !/-(Mega|Gmax|Totem)$|-Mega-/.test(m.n))).map((m) => m.n);
+const allowed = (st?.stage === 'done' && opened ? legal : mons.filter((m) => !isBanned(m, ev.rules.team.bans) && !/-(Mega|Gmax|Totem)$|-Mega-/.test(m.n))).map((m) => m.n);
 const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829', Water: '#2980ef', Electric: '#fac000', Grass: '#3fa129', Ice: '#3dcef3', Fighting: '#ff8000', Poison: '#9141cb', Ground: '#915121', Flying: '#81b9ef', Psychic: '#ef4179', Bug: '#91a119', Rock: '#afa981', Ghost: '#704170', Dragon: '#5060e1', Dark: '#624d4e', Steel: '#60a1b8', Fairy: '#ef70ef' };
 ---
 <Base title={`Team Submission: ${ev.name}`}>
@@ -111,7 +113,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
               </details>
             )}
           </div>
-          {st?.stage === 'done' && (
+          {st?.stage === 'done' && opened && (
             <details>
               <summary style="cursor:pointer;font-weight:600">{legal.length} Pokémon you can use</summary>
               <div style="display:flex;flex-wrap:wrap;gap:.15rem .9rem;margin-top:.6rem;font-size:.85rem">
@@ -123,7 +125,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         </section>
       )}
 
-      {(!hasDraw || st?.stage === 'done') && (
+      {(!hasDraw || (st?.stage === 'done' && opened)) && (
         <section class="panel">
           <h2>Your team</h2>
           {entry.submitted_at && (entry.errors?.length
@@ -258,26 +260,44 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
 
     function render() {
       drawnEl.innerHTML = ''; ctl.innerHTML = ''; msgEl.textContent = ''; msgEl.style.color = '';
+      // One click per item (Grant: click twice for the suspense). The server rolls and saves the whole draw on the first
+      // click, so nothing can be rerolled; each later click opens the next one and is recorded, so a page refresh
+      // shows only what has been opened and the next click still spins.
+      const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+      const NOUN = kind === 'letters' ? 'letter' : kind === 'types' ? 'type' : 'color';
+      const label = (k: number) => (count > 1 ? `Draw your ${ORD[k]} ${NOUN}` : `Draw your ${NOUN}`);
+      const waitClick = (text: string) => new Promise<void>((res) => { ctl.querySelectorAll('button:not(.mute)').forEach((b) => b.remove()); const b = btn(text, true, () => { b.disabled = true; res(); }); ctl.prepend(b); });
+      const openRest = async (d: any, from: number, reels: HTMLElement[]) => {
+        for (let k = from; k < d.drawn.length; k++) {
+          await waitClick(label(k));
+          lock();
+          await spin(reels[k], d.drawn[k], 6500);
+          drawnEl.appendChild(card(d.drawn[k]));
+          d = await api({ action: 'reveal' });
+        }
+        draw = d; spun = true; render();
+      };
       if (!draw) {
         if (box!.dataset.open !== '1') { msgEl.textContent = 'Registration is closed.'; return; }
         const reels = Array.from({ length: count }, makeReel);
-        // One click per case (Grant: click twice for the suspense). The server rolls and saves the whole draw on the
-        // first click, so nothing can be rerolled; the later clicks only reveal what was already drawn.
-        const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
-        const NOUN = kind === 'letters' ? 'letter' : kind === 'types' ? 'type' : 'color';
-        const waitClick = (label: string) => new Promise<void>((res) => { ctl.querySelectorAll('button:not(.mute)').forEach((b) => b.remove()); const b = btn(label, true, () => { b.disabled = true; res(); }); ctl.prepend(b); });
-        btn(count > 1 ? `Draw your ${ORD[0]} ${NOUN}` : `Draw your ${NOUN}`, true, async () => {
+        btn(label(0), true, async () => {
           lock();
           try {
             const d = await api({ action: 'roll' });
-            for (let k = 0; k < d.drawn.length; k++) {
-              if (k) await waitClick(`Draw your ${ORD[k]} ${NOUN}`);
-              await spin(reels[k], d.drawn[k], 6500);
-              drawnEl.appendChild(card(d.drawn[k]));
-            }
-            draw = d; spun = true; render();
+            await spin(reels[0], d.drawn[0], 6500);
+            drawnEl.appendChild(card(d.drawn[0]));
+            if (d.drawn.length > 1) await openRest(d, 1, reels); else { draw = d; spun = true; render(); }
           } catch (e) { fail(e); }
         });
+        soundBtn();
+        return;
+      }
+      const shown = draw.revealed ?? draw.drawn.length;
+      if (shown < draw.drawn.length) {
+        // came back mid-draw: show what's open, the next click spins the next one
+        const reels: HTMLElement[] = [];
+        for (let k = 0; k < draw.drawn.length; k++) { const r = makeReel(); reels.push(r); if (k < shown) { r.remove(); drawnEl.appendChild(card(draw.drawn[k])); } }
+        openRest(draw, shown, reels).catch(fail);
         soundBtn();
         return;
       }

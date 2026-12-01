@@ -7,7 +7,11 @@ export type DrawState = {
   redrawn?: { from: string; to: string };
   at: string;             // ISO time of the draw
   stage: 'pick' | 'redraw' | 'done';
+  revealed?: number;      // how many of `drawn` the player has opened so far (one click each); missing = all
 };
+
+/** All drawn entries have been opened (old draws have no counter). */
+export const fullyRevealed = (st: DrawState | null | undefined) => !!st && (st.revealed ?? st.drawn.length) >= st.drawn.length;
 
 const randInt = (n: number) => {
   const a = new Uint32Array(1);
@@ -32,7 +36,7 @@ export function roll(r: DrawRules, takenByOthers: string[]): DrawState {
     const partners = new Set((r.neverPair ?? []).filter((set) => set.includes(x)).flat());
     for (let j = left.length - 1; j >= 0; j--) if (partners.has(left[j])) left.splice(j, 1);
   }
-  const st: DrawState = { drawn, kept: [], at: new Date().toISOString(), stage: 'pick' };
+  const st: DrawState = { drawn, kept: [], at: new Date().toISOString(), stage: 'pick', revealed: 1 };
   if (canRedraw(r, drawn)) st.stage = 'redraw';
   else if (r.keep >= r.count) { st.kept = [...drawn]; st.stage = 'done'; }
   return st;
