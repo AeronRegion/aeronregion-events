@@ -20,6 +20,8 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
 - Dates: "07 NOV 2026"; times show in the viewer's own time zone (<When>). Percentages two decimals.
 - Never trust the browser: draws happen in /api/draw on the server and are saved before the case strip scrolls.
 - DEV_LOGIN must never be set in production.
+- Local preview: wrangler dev reads .dev.vars next to dist/server/wrangler.json, so `cp .dev.vars dist/server/` after each build (else /auth/dev is a 404 and the seed silently does nothing). Draws need action=reveal per strip before pick.
+- Security (site test 01 DEC 2026): user-entered links go through safeUrl (lib/page.ts); JSON inside <script> via set:html must escape "<"; server-side length caps, not just maxlength. Test with fetch POSTs that skip the browser.
 
 ## Locked decisions
 - Accounts: Google (listed first) and Discord sign-in with their logos, one account can link both. Name shows as "Nickname (in-game name)" with the in-game name in italics (components/Who.astro); brackets and sheet rooms use the in-game name. Player icons are Minecraft heads from the in-game name (components/Avatar.astro, fmt.ts mcHead via mc-heads.net), Discord/Google picture as fallback. Roles player / host / admin; ADMIN_DISCORD_IDS / ADMIN_EMAILS bootstrap admins.
