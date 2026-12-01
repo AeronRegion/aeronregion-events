@@ -508,3 +508,31 @@ html[data-theme='dark'] .pl-row.on { background: rgb(255 255 255 / .08); }
 .setcard .art > img, .setcard .art > .soft { background: var(--row); width: 96px; height: 96px; display: grid; place-items: center; }
 .setcard .shinytag { position: absolute; top: 2px; right: 4px; color: #e6b422; font-size: 1.1rem; text-shadow: 0 1px 0 #000; }
 .setcard .check.shiny { font-size: .8rem; display: flex; gap: .3rem; align-items: center; color: var(--ink); }
+/* builder: tighter boxes */
+.setcard { grid-template-columns: 80px minmax(0, 1fr) minmax(0, 1.15fr); gap: .6rem; padding: .5rem; }
+.setcard .art { width: 80px; grid-template-rows: 80px auto; }
+.setcard .art > img, .setcard .art > .soft { width: 80px; height: 80px; }
+.setcard .clr { width: 80px; left: .5rem; bottom: .5rem; }
+.setcard label { font-size: .72rem; gap: .1rem; }
+.setcard .field { font-size: .85rem; padding: .18rem .45rem; min-height: 0; height: 1.8rem; }
+.setcard .fields, .setcard .moves { gap: .25rem; }
+.setcard .mv { grid-template-columns: 80px minmax(0, 1fr); }
+.setcards { gap: .5rem; }
+.randbtn { margin-left: auto; align-self: center; }
+/* Tera grid popup */
+.teragrid { position: absolute; z-index: 40; top: 100%; left: 0; width: min(25rem, 92vw); display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 4px; background: var(--card); border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgb(0 0 0 / .18); }
+.teragrid button { font: inherit; font-size: .78rem; display: flex; align-items: center; gap: .3rem; padding: .2rem .3rem; background: none; border: 1px solid transparent; color: var(--ink); cursor: pointer; text-align: left; }
+.teragrid button:hover { background: var(--petal-deep); border-color: var(--line); }
+html[data-theme='dark'] .teragrid button:hover { background: rgb(255 255 255 / .06); }
+.teragrid .tsym.tera { width: 20px; height: 20px; background-size: auto 20px; background-position: -4.8px center; flex: none; }
+/* move list: Showdown-style columns */
+.pl-head.mvl, .pl-row.mvl { grid-template-columns: minmax(8rem, 11rem) 84px 34px 2.4rem 2.4rem 2rem 1fr; }
+.pl-row.mvl .r, .pl-head.mvl .r { text-align: right; font-variant-numeric: tabular-nums; }
+.pl-row.mvl .pl-a { font-size: .78rem; line-height: 1.2; }
+.pl-row.mvl .cat { line-height: 0; }
+html[data-theme='dark'] .pl-row.mvl .cat image { filter: drop-shadow(0 0 1px rgb(255 255 255 / .5)); }
+@media (max-width: 760px) { .pl-head.mvl, .pl-row.mvl { grid-template-columns: 1fr 84px 34px 2.4rem; } .pl-row.mvl > :nth-child(n+5), .pl-head.mvl > :nth-child(n+5) { display: none; } }
+/* item dropdown: description under the name */
+.ac-row .ac-s { flex-basis: 100%; }
+.ac-row { flex-wrap: wrap; }
+.ac-row .ac-s { padding-left: calc(40px + .5rem); font-size: .75rem; line-height: 1.2; margin-top: -.15rem; }

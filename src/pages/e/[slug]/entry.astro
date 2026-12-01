@@ -6,6 +6,7 @@ import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent } from '../../../lib/server';
 import { checkTeam, isBanned, restrictedBy } from '../../../lib/team';
+import { OHKO_MOVES } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
 import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
@@ -102,8 +103,9 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
               <div class="modetabs" role="tablist">
                 <button type="button" class="mt on" data-mode="build" role="tab">Build it here</button>
                 <button type="button" class="mt" data-mode="paste" role="tab">Paste Showdown text or a PokéPaste link</button>
+                <button type="button" class="btn sm2 randbtn" id="randomize" title="Roll a whole new random team from the Pokémon you can use">🎲 Random team</button>
               </div>
-              <div id="builder" data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)}>
+              <div id="builder" data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify(ev.rules.team.banItems ?? [])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])}>
                 <p class="empty">Loading the team builder…</p>
               </div>
               <label id="pastebox" hidden>Paste your team from Showdown (Teambuilder → Import/Export), or a PokéPaste link. EVs and natures are ignored.
@@ -265,8 +267,15 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
   const bEl = document.getElementById('builder');
   if (bEl) (async () => {
     const { autocomplete } = await import('../../../scripts/ac');
-    const TD: { mons: [string, string, string, string, string[], string, number[], string][]; items: [string, string][]; moves: [string, string][]; learn: number[][]; abilities: Record<string, string> } = await fetch('/teamdata.json').then((r) => r.json());
+    const TD: { mons: [string, string, string, string, string[], string, number[], string][]; items: [string, string, string][]; moves: [string, string, string, number | null, number | null, number, string][]; learn: number[][]; abilities: Record<string, string> } = await fetch('/teamdata.json').then((r) => r.json());
     const size = Number(bEl.dataset.size), tera = !!bEl.dataset.tera, req = JSON.parse(bEl.dataset.req!);
+    // banned moves, items and abilities never show up in the builder's lists
+    const idb = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const banM = new Set((JSON.parse(bEl.dataset.banmoves || '[]') as string[]).map(idb)), banI = new Set((JSON.parse(bEl.dataset.banitems || '[]') as string[]).map(idb)), banA = new Set((JSON.parse(bEl.dataset.banabilities || '[]') as string[]).map(idb));
+    TD.items = TD.items.filter((it) => !banI.has(idb(it[0])));
+    const banMoveIdx = new Set(TD.moves.map((m, k) => (banM.has(idb(m[0])) ? k : -1)).filter((k) => k >= 0));
+    TD.learn = TD.learn.map((l) => l.filter((k) => !banMoveIdx.has(k)));
+    TD.mons.forEach((m) => { m[4] = m[4].filter((a) => !banA.has(idb(a))); });
     const allowed = new Set<string>(JSON.parse(bEl.dataset.allowed!));
     const idf = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
     const monBy = new Map(TD.mons.map((m, i) => [idf(m[0]), i]));
@@ -298,7 +307,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       ...s.moves.filter(Boolean).map((m) => `- ${m}`)].join('\n')).join('\n\n');
     const sync = () => { ta.value = toText(); ta.dispatchEvent(new Event('input')); };
     const monItems = TD.mons.filter((m) => allowed.has(m[0])).map((m) => ({ label: m[5], value: m[0], icon: m[1], fb: m[2], type: m[3] }));
-    const itemItems = TD.items.map((m) => ({ label: m[0], icon: m[1] }));
+    const itemItems = TD.items.map((m) => ({ label: m[0], icon: m[1], sub: m[2] }));
     const card = (i: number) => {
       const s = slots[i]; const mi = monBy.get(idf(s.species)); const m = mi !== undefined ? TD.mons[mi] : null;
       return `<div class="setcard" data-i="${i}">
@@ -326,7 +335,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       if (monRow) openAbil(ab, el, monRow, (a) => { s.ability = a; ab.value = a; sync(); });
       el.querySelector<HTMLInputElement>('[data-f=shiny]')?.addEventListener('change', (e) => { s.shiny = (e.target as HTMLInputElement).checked; redraw(i); sync(); });
       const te = el.querySelector<HTMLInputElement>('[data-f=tera]');
-      if (te && monRow) openList(te, el, () => `<div class="pl-head tl"><span>Tera type</span></div>` + TYPES.map((t) => `<div class="pl-row tl${t === s.tera ? ' on' : ''}" data-n="${t}" role="option"><i class="tsym tera" data-type="${t}"></i><span class="chip" data-type="${t}">${t}</span><span class="pl-n">${t}</span></div>`).join(''), (t) => { s.tera = t; redraw(i); sync(); }, false);
+      if (te && monRow) teraGrid(te, (t) => { s.tera = t; redraw(i); sync(); });
       const mi = monBy.get(idf(s.species));
       const pool = mi !== undefined ? TD.learn[mi].map((k) => TD.moves[k]) : TD.moves;
       const movesSorted = [...pool].sort((a, b) => a[0].localeCompare(b[0]));
@@ -336,8 +345,8 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         openList(inp, el, (q) => {
           const t = q.trim().toLowerCase();
           const rows = movesSorted.filter((m) => (!s.moves.includes(m[0]) || s.moves[k] === m[0]) && (!t || m[0].toLowerCase().includes(t)));
-          return `<div class="pl-head mvl"><span>Type</span><span>Move${monRow ? ` <small>(${rows.length} ${monRow[5]} can learn)</small>` : ''}</span></div>` +
-            (rows.length ? rows.map((m) => `<div class="pl-row mvl${m[0] === s.moves[k] ? ' on' : ''}" data-n="${esc(m[0])}" role="option"><span class="chip" data-type="${m[1]}">${m[1]}</span><span class="pl-n">${esc(m[0])}</span></div>`).join('') : '<p class="empty" style="padding:.6rem">No move matches that.</p>');
+          return `<div class="pl-head mvl"><span>Move${monRow ? ` <small>(${rows.length} ${esc(monRow[5])} can learn)</small>` : ''}</span><span>Type</span><span>Cat</span><span class="r">Pow</span><span class="r">Acc</span><span class="r">PP</span><span>Effect</span></div>` +
+            (rows.length ? rows.map((m) => `<div class="pl-row mvl${m[0] === s.moves[k] ? ' on' : ''}" data-n="${esc(m[0])}" role="option"><span class="pl-n">${esc(m[0])}</span><span class="chip" data-type="${m[1]}">${m[1]}</span><span class="cat">${catIcon(m[2])}</span><span class="r">${m[3] ?? '—'}</span><span class="r">${m[4] ?? '—'}</span><span class="r">${m[5]}</span><span class="pl-a">${esc(m[6])}</span></div>`).join('') : '<p class="empty" style="padding:.6rem">No move matches that.</p>');
         }, (mv) => { s.moves[k] = mv; redraw(i); sync(); setTimeout(() => (cards.children[i] as HTMLElement).querySelectorAll<HTMLInputElement>('[data-f=move]')[k + 1]?.focus(), 0); }, true);
         inp.addEventListener('change', () => { if (!inp.value.trim() && s.moves[k]) { s.moves[k] = ''; redraw(i); sync(); } });
       });
@@ -371,7 +380,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         if (e.key === 'Escape') pl.hidden = true;
         if (e.key === 'Enter') { e.preventDefault(); const first = pl.querySelector<HTMLElement>('.pl-row'); if (first) { pl.hidden = true; cb(first.dataset.n!); } }
       });
-      inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) pl.hidden = true; }, 150));
+      inp.addEventListener('blur', () => setTimeout(() => { if (pickIn === inp && document.activeElement !== inp) pl.hidden = true; }, 150));
     };
     pl.addEventListener('mousedown', (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>('.pl-row'); if (!row) return;
@@ -387,8 +396,26 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       inp.addEventListener('focus', show);
       inp.addEventListener('click', () => { if (pl.hidden || pickIn !== inp) show(); });
       inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') pl.hidden = true; });
-      inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) pl.hidden = true; }, 150));
+      inp.addEventListener('blur', () => setTimeout(() => { if (pickIn === inp && document.activeElement !== inp) pl.hidden = true; }, 150));
     };
+    // Tera type: a small grid of hexagons under the box (no big list)
+    const teraGrid = (inp: HTMLInputElement, cb: (t: string) => void) => {
+      const box = document.createElement('div'); box.className = 'teragrid'; box.hidden = true;
+      box.innerHTML = TYPES.map((t) => `<button type="button" data-t="${t}" title="${t}"><i class="tsym tera" data-type="${t}"></i><span>${t}</span></button>`).join('');
+      inp.closest('label')!.style.position = 'relative'; inp.closest('label')!.appendChild(box);
+      const open = () => { pl.hidden = true; box.hidden = false; };
+      inp.addEventListener('focus', open); inp.addEventListener('click', open);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') box.hidden = true; });
+      inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) box.hidden = true; }, 150));
+      box.addEventListener('mousedown', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-t]'); if (!b) return; e.preventDefault(); box.hidden = true; cb(b.dataset.t!); });
+    };
+    // Move category icons, same as ARdex (src/lib/ac.ts CAT_SVG; physical is PokemonDB's PNG)
+    const CAT: Record<string, string> = {
+      Physical: '<image href="/icons/move-physical.png" x="3.5" y="0" width="21" height="14"/>',
+      Special: '<g transform="rotate(-14 14 7)" fill="none" stroke="#3f6fd6" stroke-width="1.2"><ellipse cx="14" cy="7" rx="8.2" ry="4.6"/><ellipse cx="14" cy="7" rx="5.4" ry="2.9"/><ellipse cx="14" cy="7" rx="2.5" ry="1.3" fill="#3f6fd6"/></g>',
+      Status: '<g transform="rotate(-28 14 7)"><ellipse cx="14" cy="7" rx="7.4" ry="4.4" fill="#4d4d4d"/><ellipse cx="15.9" cy="7" rx="5.1" ry="3.6" fill="#ececec"/><ellipse cx="14" cy="7" rx="7.4" ry="4.4" fill="none" stroke="#4d4d4d" stroke-width=".9"/></g>',
+    };
+    const catIcon = (c: string) => `<svg viewBox="0 0 28 14" width="30" height="15" role="img" aria-label="${c}"><title>${c}</title>${CAT[c] ?? ''}</svg>`;
     // Generic list under a card: html(query) draws it, typing filters when `typing` is on, click/Enter picks
     const openList = (inp: HTMLInputElement, card: HTMLElement, html: (q: string) => string, cb: (v: string) => void, typing: boolean) => {
       const show = (q = '') => { pickCb = cb; pickIn = inp; card.after(pl); pl.innerHTML = html(q); pl.hidden = false; };
@@ -399,13 +426,38 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         if (e.key === 'Escape') pl.hidden = true;
         if (e.key === 'Enter') { e.preventDefault(); const first = pl.querySelector<HTMLElement>('.pl-row'); if (first) { pl.hidden = true; cb(first.dataset.n!); } }
       });
-      inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) pl.hidden = true; }, 150));
+      inp.addEventListener('blur', () => setTimeout(() => { if (pickIn === inp && document.activeElement !== inp) pl.hidden = true; }, 150));
     };
     const cards = document.createElement('div'); cards.className = 'setcards';
     const redraw = (i: number) => { const tmp = document.createElement('div'); tmp.innerHTML = card(i); const el = tmp.firstElementChild as HTMLElement; cards.children[i].replaceWith(el); wire(el); };
     cards.innerHTML = slots.map((_, i) => card(i)).join('');
     bEl.innerHTML = ''; bEl.appendChild(cards);
+    if (parse(ta.value).length > size) sync(); // extra Pokémon beyond the team size are dropped
     [...cards.children].forEach((el) => wire(el as HTMLElement));
+    // Random team: fills empty slots with random usable Pokémon (no repeats, restricted limit kept), an ability, item, Tera and four moves
+    document.getElementById('randomize')?.addEventListener('click', () => {
+      const pickR = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+      const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let j = b.length - 1; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [b[j], b[r]] = [b[r], b[j]]; } return b; };
+      slots = slots.map(() => blank()); // a whole new team each click
+      const takenNums = new Set<string>();
+      const restrMax = Number(bEl.dataset.rmax ?? -1); const restricted = new Set<string>(JSON.parse(bEl.dataset.restricted || '[]'));
+      let rCount = 0;
+      const usedItems = new Set<string>();
+      const pool = shuffle(usable.filter((m) => !/-(Mega|Gmax|Primal)/.test(m[0])));
+      slots.forEach((sl, i) => {
+        if (sl.species) return;
+        const m = pool.find((c) => !takenNums.has(c[1]) && (restrMax < 0 || !restricted.has(c[0]) || rCount < restrMax));
+        if (!m) return;
+        takenNums.add(m[1]); if (restricted.has(m[0])) rCount++;
+        const mi = monBy.get(idf(m[0]))!;
+        const learn = shuffle(TD.learn[mi].map((k) => TD.moves[k]).filter((mv) => mv[2] !== 'Status' || Math.random() < .35));
+        const item = pickR(TD.items.filter((it) => !usedItems.has(it[0]) && !/ite$|ite [XY]$|Z$|Orb$|Memory|Plate|Drive|Mask|Crystal|Gem|Fossil|Mail|Ball$/.test(it[0])))[0];
+        usedItems.add(item);
+        slots[i] = { species: m[0], item, ability: pickR(m[4]), tera: tera ? pickR(TYPES.slice(0, 18)) : '', shiny: Math.random() < 1 / 64, moves: [...learn.slice(0, 4).map((x) => x[0]), '', '', '', ''].slice(0, 4) };
+      });
+      cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); sync();
+    });
+
     // mode tabs
     const pasteBox = document.getElementById('pastebox')!;
     document.querySelectorAll<HTMLButtonElement>('.modetabs .mt').forEach((b) => b.addEventListener('click', () => {
