@@ -467,3 +467,4 @@ html[data-theme='dark'] .btn.signin, html[data-theme='dark'] .btn.signin:hover {
 .lkey .lk { display: inline-block; width: .8rem; height: .8rem; border: 1px solid #000; vertical-align: -1px; margin: 0 .15rem 0 .6rem; }
 .lkey .lk.in { background: #fff; } .lkey .lk.out { background: #b3261e; } .lkey .lk.rd { background: #2f6fe4; }
 #restrlist { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+.chip2.nev { font-family: var(--font-pixel); font-weight: 700; padding-left: .5rem; }

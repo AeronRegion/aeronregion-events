@@ -26,3 +26,4 @@
 - 30 NOV 2026: Letter row is two-state (active white / inactive red). "Never drawn together" pairs (e.g. QU): once one is drawn the other can't come out in that draw (draw.neverPair, tested); old U+Q redraw sets convert to this. Alphabet preset uses it.
 - 30 NOV 2026: "Unique letters/types/colors: no two players get the same one" wording; letter override Clear has no confirm.
 - 30 NOV 2026: Restricted list shows every form on its own with ARdex names (Ogerpon (Hearthflame), Zacian (Crowned)…); groups include all their forms; add/remove works per form (base forms saved as "=Name").
+- 30 NOV 2026: Never drawn together is a chip input (type QU, Enter).

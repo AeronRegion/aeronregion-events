@@ -283,8 +283,12 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
             <span class="sublbl">Letters <small class="soft" style="font-weight:400">click a letter to make it active or inactive</small></span>
             <div class="lrow" id="lrow" role="group" aria-label="Active letters"></div>
             <p class="hint lkey"><span class="lk in"></span> active <span class="lk out"></span> inactive</p>
-            <label>Never drawn together <small>pairs like "QU" (separate several with commas): once one is drawn, the other can't come out in the same draw</small>
-              <input class="field" name="dnever" value={(r.draw.neverPair ?? []).map((p) => p.join('')).join(', ')} placeholder="QU" style="max-width:16rem" /></label>
+            <div class="ovr">
+              <span class="sublbl">Never drawn together <small class="soft" style="font-weight:400">type letters like QU and press Enter: once one is drawn, the other can't come out in the same draw</small></span>
+              <div class="chips" id="nevchips"></div>
+              <div class="row"><input class="field" id="nevin" maxlength="6" placeholder="QU" autocomplete="off" style="width:8rem;text-transform:uppercase" /></div>
+              <input type="hidden" name="dnever" id="dnever" value={(r.draw.neverPair ?? []).map((p) => p.join('')).join(', ')} />
+            </div>
             <input type="hidden" name="dpool" id="dpool" value={r.draw.kind === 'letters' ? r.draw.pool.join(' ') : LETTERS.join(' ')} />
           </div>
           <div data-for="types"><span class="sublbl">Types in the draw</span>
@@ -511,6 +515,24 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     // the redraw text box is only for type/color draws now
     const syncR = () => document.querySelectorAll<HTMLElement>('[data-notletters]').forEach((el) => (el.hidden = (document.getElementById('dkind') as HTMLSelectElement).value !== 'types' && (document.getElementById('dkind') as HTMLSelectElement).value !== 'colors'));
     document.getElementById('dkind')?.addEventListener('change', syncR); syncR();
+  }
+
+  // Never drawn together: chips like "Q + U"
+  const nIn = document.getElementById('dnever') as HTMLInputElement | null;
+  if (nIn) {
+    let pairs = nIn.value.toUpperCase().split(/[^A-Z]+/).filter((p) => p.length > 1);
+    const nc = document.getElementById('nevchips')!, ni = document.getElementById('nevin') as HTMLInputElement;
+    const drawN = () => { nc.innerHTML = pairs.length ? pairs.map((p, i) => `<span class="chip2 nev">${p.split('').join(' + ')}<button type="button" class="x" data-nx="${i}" aria-label="Remove ${p}">×</button></span>`).join('') : '<span class="soft">None.</span>'; };
+    const saveN = () => { nIn.value = pairs.join(', '); nIn.dispatchEvent(new Event('change', { bubbles: true })); };
+    ni.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      const p = [...new Set(ni.value.toUpperCase().replace(/[^A-Z]/g, '').split(''))].join('');
+      if (p.length > 1 && !pairs.includes(p)) { pairs.push(p); drawN(); saveN(); }
+      ni.value = '';
+    });
+    ni.addEventListener('input', (e) => e.stopPropagation()); ni.addEventListener('change', (e) => e.stopPropagation());
+    nc.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.dataset.nx) { pairs.splice(+t.dataset.nx, 1); drawN(); saveN(); } });
+    drawN();
   }
 
   // Letter overrides: pick a Pokémon, choose its letter. Saved as "Name=L" lines.
