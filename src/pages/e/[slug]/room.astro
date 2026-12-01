@@ -19,7 +19,7 @@ if (ctx.canEnter && !ctx.me) {
 ---
 <Base title={`Battle: ${ev.name}`}>
   <EvHead ev={ev} tab="room" />
-  <p class="soft" style="margin-top:-.8rem">Challenge your opponent here. Once you both accept, there's a 10-second countdown, then both sheets show for {Math.round(room.reveal_seconds / 60)} minutes so you can pick your four.</p>
+  <p class="soft" style="margin-top:-.8rem">Challenge your opponent here. Once you both accept, there's a 5-second countdown, then both sheets show for {Math.round(room.reveal_seconds / 60)} minutes so you can pick your four.</p>
   {!ctx.canEnter && (
     <div class="panel" style="max-width:30rem"><p style="margin-top:0">{ctx.why}</p>{!user ? <a class="btn primary" href={`/login?next=${Astro.url.pathname}`}>Sign in</a> : <a class="btn primary" href={`/e/${ev.slug}/entry`}>Team Submission</a>}</div>
   )}

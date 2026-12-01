@@ -1,5 +1,5 @@
 // Sheet room lobby (teamsheets.app flow): polls /api/room/<slug> every 2 s and draws players, challenges,
-// the 10 s countdown, the reveal (both sheets, timer, Ready), battle (End battle), chat and admin tools.
+// the 5 s countdown, the reveal (both sheets, timer, Ready), battle (End battle), chat and admin tools.
 type Card = { label: string; href: string; art: string; box: string; types: string[]; tera?: string; ability?: string; item?: string; itemIcon?: string; moves: { name: string; type: string | null }[] };
 type P = { name: string; status: 'lobby' | 'challenge' | 'battle'; admin: boolean; muted: boolean; away: boolean; count: number; me: boolean; bracket: boolean };
 type State = {
@@ -57,13 +57,13 @@ if (root) {
     if (!m) return '';
     const opp = esc(m.opponent);
     if (m.phase === 'pending') return m.incoming
-      ? `<div class="stagebox"><h2>Challenge from ${opp}</h2><p>Once the 10-second countdown ends, your submitted team will be revealed to ${opp}. This can't be undone after accepting.</p>
+      ? `<div class="stagebox"><h2>Challenge from ${opp}</h2><p>Once the 5-second countdown ends, your submitted team will be revealed to ${opp}. This can't be undone after accepting.</p>
          <div class="row"><button class="btn primary" data-act="accept">Accept</button><button class="btn" data-act="decline">Decline</button></div></div>`
       : `<div class="stagebox"><h2>Waiting for ${opp} to accept…</h2><div class="row"><button class="btn" data-act="cancel">Cancel challenge</button></div></div>`;
     if (m.phase === 'countdown') return `<div class="stagebox"><h2>Matched with ${opp}</h2><p class="bigcount" data-until="${m.revealAt}">${Math.ceil((m.revealAt - now()) / 1000)}</p><p class="soft">Sheets are revealed when the countdown ends.</p></div>`;
     if (m.phase === 'reveal') return `<div class="stagebox revealbox"><div class="row" style="justify-content:space-between;align-items:center">
         <h2 style="margin:0">You vs ${opp}</h2><span class="timer"><b data-until="${m.revealUntil}">${mmss(m.revealUntil - now())}</b> left to pick your four</span>
-        ${m.readyMe ? `<span class="soft">Ready. Waiting for ${opp}${m.readyOpp ? '' : '…'}</span>` : `<button class="btn primary" data-act="ready">Ready – back to lobby</button>`}</div>
+        ${m.readyMe ? `<span class="soft">Closed. Waiting for ${opp} to close too${m.readyOpp ? '' : '…'}</span>` : `<button class="btn primary" data-act="ready">Close, back to lobby</button>`}</div>
         <div class="vs" style="margin-top:1rem">${m.oppSheet ? sheet(m.opponent, m.oppSheet, s.room.mode === 'closed', 'Opponent') : ''}${m.mySheet ? sheet(`${s.me!.name} (you)`, m.mySheet, s.room.mode === 'closed') : ''}</div></div>`;
     if (m.phase === 'battle') return `<div class="stagebox battle"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">In battle vs ${opp}</h2>
         <button class="btn primary" data-act="end">End battle</button></div><p class="soft" style="margin:.4rem 0 0">Click End battle once it's over so you can take your next match.</p>

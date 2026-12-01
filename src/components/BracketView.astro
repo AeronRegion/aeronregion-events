@@ -3,8 +3,13 @@
 // 244px columns, 200x45 match boxes with seed | name | score rows, elbow connectors, byes not drawn,
 // hovering a player highlights them everywhere. Swiss / round robin: standings + round tables.
 import { BYE, standings, type Bracket, type Match } from '../lib/bracket';
-type Props = { br: Bracket; names: Record<string, string>; base: string; me?: string | null; avatars?: Record<string, string | null> };
-const { br, names, base, me, avatars = {} } = Astro.props as Props;
+type Props = { br: Bracket; names: Record<string, string>; base: string; me?: string | null; avatars?: Record<string, string | null>; draws?: Record<string, string[]>; drawKind?: string };
+const { br, names, base, me, avatars = {}, draws = {}, drawKind = 'none' } = Astro.props as Props;
+import { COLOR_HEX } from '../lib/dex';
+import DrawTag from './DrawTag.astro';
+// Draw badges after the name: letters as text, types as small type-colored tags (3 letters), colors as swatches
+const TCOL: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829', Water: '#2980ef', Electric: '#fac000', Grass: '#3fa129', Ice: '#3dcef3', Fighting: '#ff8000', Poison: '#9141cb', Ground: '#915121', Flying: '#81b9ef', Psychic: '#ef4179', Bug: '#91a119', Rock: '#afa981', Ghost: '#704170', Dragon: '#5060e1', Dark: '#624d4e', Steel: '#60a1b8', Fairy: '#ef70ef' };
+const badgeW = (id: string) => { const d = draws[id] ?? []; if (!d.length || drawKind === 'none') return 0; return drawKind === 'letters' ? 6 + d.length * 9 : drawKind === 'types' ? d.length * 27 : d.length * 12; };
 
 const COL = 244, PITCH = 54, MH = 49, TOP = 14;
 const seedOf = (id: string) => br.players.indexOf(id) + 1;
@@ -111,7 +116,7 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
     <div style="overflow-x:auto"><table class="data">
       <thead><tr><th class="n" style="width:3rem">Rank</th><th>Player</th><th class="n">W–L</th><th>History</th><th class="n">Opp. win %</th><th class="n">Game win %</th></tr></thead>
       <tbody>{table.map((s, i) => (
-        <tr><td class="n"><b>{ranks[i]}</b></td><td>{names[s.id]}{s.dropped && <span class="soft"> (dropped)</span>}</td><td class="n">{s.w}–{s.l}</td>
+        <tr><td class="n"><b>{ranks[i]}</b></td><td>{names[s.id]}<DrawTag kept={draws[s.id]} kind={drawKind} />{s.dropped && <span class="soft"> (dropped)</span>}</td><td class="n">{s.w}–{s.l}</td>
           <td><span class="hist">{history(s.id).map((h) => <b class:list={{ l: h === 'L' }}>{h}</b>)}</span></td><td class="n">{pct(s.omw)}</td><td class="n">{pct(s.gwp)}</td></tr>
       ))}</tbody>
     </table></div>
@@ -137,12 +142,21 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
             return (
               <g class:list={['p', { me: !!me && who === me }]} data-p={real(who) ? who : undefined} transform={`translate(0 ${ry})`}>
                 <title>{real(who) ? names[who!] : feederText(m.id, slot)}</title>
-                <clipPath id={clip}><rect x={av ? 76 : 52} y="0" width={av ? 117 : 141} height="22" /></clipPath>
+                <clipPath id={clip}><rect x={av ? 76 : 52} y="0" width={(av ? 117 : 141) - (real(who) ? badgeW(who!) : 0)} height="22" /></clipPath>
                 <rect class="prow" x="26" y="0" width="200" height="22" />
                 <rect class="seedbg" x="26" y="0" width="24" height="22" />
                 <text class="seed" x="38" y="15" text-anchor="middle">{real(who) ? seedOf(who!) : ''}</text>
                 {av && <image href={av} x="54" y="2" width="18" height="18" />}
                 <text class:list={['pname', { w: won, tbd: !real(who) }]} x={av ? 77 : 56} y="15" clip-path={`url(#${clip})`}>{real(who) ? names[who!] : feederText(m.id, slot)}</text>
+                {real(who) && badgeW(who!) > 0 && (() => {
+                  const d = draws[who!]; const w = badgeW(who!); const x0 = 195 - w;
+                  return <g class="dbadge" transform={`translate(${x0} 4)`}>
+                    {drawKind === 'letters' && <><rect width={w - 2} height="14" rx="2" class="dlet" /><text x={(w - 2) / 2} y="11" text-anchor="middle" class="dlett">{d.join(' ')}</text></>}
+                    {drawKind === 'types' && d.map((t, k) => <><rect x={k * 27} width="25" height="14" rx="3" fill={TCOL[t] ?? '#888'} /><text x={k * 27 + 12.5} y="10.5" text-anchor="middle" class="dtyp">{t.slice(0, 3).toUpperCase()}</text></>)}
+                    {drawKind === 'colors' && d.map((c, k) => <rect x={k * 12} y="2" width="10" height="10" fill={COLOR_HEX[c] ?? '#888'} stroke="#000" stroke-width="1"><title>{c}</title></rect>)}
+                    <title>{d.join(', ')}</title>
+                  </g>;
+                })()}
                 <rect class:list={['scbg', { w: won }]} x="197" y="0" width="29" height="22" />
                 <text class="sc" x="211.5" y="15.5" text-anchor="middle">{score}</text>
               </g>
@@ -173,9 +187,9 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
       <tbody>{rr.filter((m) => m.r === r).map((m) => (
         <tr>
           <td class="soft">{num.get(m.id) ?? ''}</td>
-          <td style={m.win === 'a' ? 'font-weight:800' : ''}>{nm(m.a)}{me && m.a === me && ' (you)'}</td>
+          <td style={m.win === 'a' ? 'font-weight:800' : ''}>{nm(m.a)}{m.a && <DrawTag kept={draws[m.a]} kind={drawKind} />}{me && m.a === me && ' (you)'}</td>
           <td class="n">{m.b === BYE ? '' : m.win ? `${m.sa}–${m.sb}` : '–'}</td>
-          <td style={m.win === 'b' ? 'font-weight:800' : ''}>{nm(m.b)}{me && m.b === me && ' (you)'}</td>
+          <td style={m.win === 'b' ? 'font-weight:800' : ''}>{nm(m.b)}{m.b && <DrawTag kept={draws[m.b]} kind={drawKind} />}{me && m.b === me && ' (you)'}</td>
           <td>{real(m.a) && real(m.b) && <a class="btn sm2" href={`${base}/m/${m.id}`}>{m.win ? 'View' : 'Open'}</a>}</td>
         </tr>
       ))}</tbody>

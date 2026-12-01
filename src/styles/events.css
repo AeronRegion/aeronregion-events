@@ -541,3 +541,10 @@ html[data-theme='dark'] .pl-row.mvl .cat image { filter: drop-shadow(0 0 1px rgb
 .pl-row.itl .pl-a { font-size: .8rem; color: var(--ink); }
 .drawedit { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; } .drawedit .dchips { display: inline-flex; gap: .25rem; } .drawedit .field { height: 1.7rem; padding: .1rem .4rem; }
 .drawedit form { display: inline-flex; align-items: center; margin: 0; }
+svg.br .dlet { fill: var(--blossom); stroke: #000; stroke-width: 1; }
+svg.br .dlett { fill: #2e1a20; font-size: 10px; font-weight: 800; letter-spacing: .5px; }
+svg.br .dtyp { fill: #fff; font-size: 8px; font-weight: 700; }
+.drawtag { display: inline-flex; gap: 3px; margin-left: .45rem; vertical-align: middle; }
+.lt.sm { width: 1.25rem; height: 1.25rem; font-size: .72rem; border-width: 1px; }
+.swatch.sm { width: .85rem; height: .85rem; border-width: 1px; }
+.drawtag .chip[data-type] { transform: scale(.85); transform-origin: left center; margin-right: -10px; }

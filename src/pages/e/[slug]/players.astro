@@ -20,7 +20,8 @@ const kind = ev.rules.draw.kind;
     <div style="overflow-x:auto"><table class="data">
       <thead><tr><th class="n" style="width:2.5rem">#</th><th>Player</th>{kind !== 'none' && <th>{kind === 'letters' ? 'Letters' : kind === 'colors' ? 'Color' : 'Type'}</th>}<th>Team</th><th style="width:6rem"></th></tr></thead>
       <tbody>{entries.map((e, i) => {
-        const access = sheetAccess(ev, user, e.user_id);
+        // Teams stay hidden here (bring 6 pick 4: opponents only see them in Battle). Hosts and the owner still see theirs.
+        const access = host || e.user_id === user?.id ? sheetAccess(ev, user, e.user_id) : 'none';
         return (
           <tr>
             <td class="n">{i + 1}</td>

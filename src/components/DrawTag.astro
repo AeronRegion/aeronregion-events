@@ -1,0 +1,6 @@
+---
+// A player's kept draw as small tags: letters, type labels or color swatches.
+import { COLOR_HEX } from '../lib/dex';
+const { kept = [], kind } = Astro.props as { kept?: string[]; kind: string };
+---
+{kept.length > 0 && kind !== 'none' && <span class="drawtag">{kind === 'letters' ? kept.map((l) => <span class="lt sm">{l}</span>) : kind === 'colors' ? kept.map((c) => <span class="swatch sm" style={`background:${COLOR_HEX[c]}`} title={c}></span>) : kept.map((t) => <span class="chip" data-type={t}>{t}</span>)}</span>}

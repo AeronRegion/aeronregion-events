@@ -74,8 +74,8 @@ export const canHost = (u: User | null) => u?.role === 'host' || u?.role === 'mo
 /** Moderators manage players and hosts (can make someone a host, never a moderator or admin). */
 export const canManageUsers = (u: User | null) => u?.role === 'moderator' || u?.role === 'admin';
 export const isAdmin = (u: User | null) => u?.role === 'admin';
-/** Admins, the event's creator and its co-hosts run an event. */
-export const runsEvent = (u: User | null, ev: Ev) => !!u && (u.role === 'admin' || ev.created_by === u.id || ev.hosts.includes(u.id));
+/** Admins and moderators run every event; hosts run the events they created or were added to. */
+export const runsEvent = (u: User | null, ev: Ev) => !!u && (u.role === 'admin' || u.role === 'moderator' || ev.created_by === u.id || ev.hosts.includes(u.id));
 
 // ── Events and entries ────────────────────────────────────────
 export async function getEvent(slug: string): Promise<Ev | null> {

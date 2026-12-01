@@ -36,8 +36,10 @@ export async function eventRoom(ev: Ev): Promise<Room> {
   const slug = `e-${ev.slug}`.slice(0, 48);
   const have = await getRoom(slug);
   const mode = ev.rules.sheets === 'open' ? 'open' : 'closed';
-  if (have) { if (have.mode !== mode) await db().prepare('UPDATE rooms SET mode = ? WHERE id = ?').bind(mode, have.id).run(); return { ...have, mode }; }
-  await db().prepare('INSERT OR IGNORE INTO rooms (id, slug, name, mode, reveal_seconds, password_hash, access_key, admin_code_hash, event_id, created_by) VALUES (?, ?, ?, ?, 180, NULL, ?, ?, ?, ?)')
+  // Event rooms show the sheets for 15 minutes (Grant, 30 NOV 2026)
+  const REVEAL = 900;
+  if (have) { if (have.mode !== mode || have.reveal_seconds !== REVEAL) await db().prepare('UPDATE rooms SET mode = ?, reveal_seconds = ? WHERE id = ?').bind(mode, REVEAL, have.id).run(); return { ...have, mode, reveal_seconds: REVEAL }; }
+  await db().prepare(`INSERT OR IGNORE INTO rooms (id, slug, name, mode, reveal_seconds, password_hash, access_key, admin_code_hash, event_id, created_by) VALUES (?, ?, ?, ?, ${REVEAL}, NULL, ?, ?, ?, ?)`)
     .bind(uid(), slug, ev.name, mode, shortId(32), await sha256(shortId(16)), ev.id, ev.created_by).run();
   return (await getRoom(slug))!;
 }
@@ -132,7 +134,7 @@ async function settle(room: Room, ms: RoomMatch[], names: Map<string, string>) {
 export async function state(ctx: Ctx, sinceChat: number) {
   const { room, me } = ctx;
   if (me) await db().prepare('UPDATE room_players SET last_seen = ? WHERE room_id = ? AND name_lc = ?').bind(now(), room.id, me.name_lc).run();
-  const players = (await db().prepare('SELECT * FROM room_players WHERE room_id = ? ORDER BY name_lc').bind(room.id).all<Player>()).results;
+  const players = await withEventTeams(room, (await db().prepare('SELECT * FROM room_players WHERE room_id = ? ORDER BY name_lc').bind(room.id).all<Player>()).results);
   const names = new Map(players.map((p) => [p.name_lc, p.name]));
   const ms = await liveMatches(room);
   await settle(room, ms, names);
@@ -266,11 +268,21 @@ export async function act(ctx: Ctx, cookies: AstroCookies, body: any): Promise<s
   return 'Unknown action.';
 }
 
+/** Event rooms always show each player's CURRENT submitted team (they may have joined the lobby before submitting). */
+async function withEventTeams(room: Room, players: Player[]): Promise<Player[]> {
+  if (!room.event_id) return players;
+  const rows = (await db().prepare('SELECT user_id, team_json FROM entries WHERE event_id = ? AND team_json IS NOT NULL').bind(room.event_id).all<{ user_id: string; team_json: string }>()).results;
+  const byUser = new Map(rows.map((r) => [r.user_id, r.team_json]));
+  return players.map((p) => (p.user_id && byUser.has(p.user_id) ? { ...p, team_json: byUser.get(p.user_id)! } : p));
+}
+
 /** Admins can look at anyone's full team. */
 export async function viewTeam(ctx: Ctx, name: string) {
   if (!(ctx.me?.is_admin || ctx.host)) return null;
   const p = await db().prepare('SELECT * FROM room_players WHERE room_id = ? AND name_lc = ?').bind(ctx.room.id, lc(name)).first<Player>();
-  return p ? cardData(JSON.parse(p.team_json), false) : null;
+  if (!p) return null;
+  const [q] = await withEventTeams(ctx.room, [p]);
+  return cardData(JSON.parse(q.team_json), false);
 }
 
 export const recentRooms = () => db().prepare(`SELECT r.slug, r.name, r.mode, r.created_at, (SELECT COUNT(*) FROM room_players p WHERE p.room_id = r.id) AS players

@@ -1,6 +1,6 @@
-// Timing of a sheet-room match (same as teamsheets.app): accept -> 10 s countdown -> sheets revealed for
+// Timing of a sheet-room match (same as teamsheets.app): accept -> 5 s countdown -> sheets revealed for
 // reveal_seconds (pick your four) -> battle. "Ready" from both players ends the reveal early.
-export const COUNTDOWN_MS = 10_000;
+export const COUNTDOWN_MS = 5_000; // Grant, 30 NOV 2026: 5 s
 
 export type RoomMatch = {
   id: number; a: string; b: string; status: 'pending' | 'declined' | 'cancelled' | 'live' | 'done';

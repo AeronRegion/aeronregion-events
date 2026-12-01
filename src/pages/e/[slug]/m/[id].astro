@@ -41,18 +41,7 @@ if (Astro.request.method === 'POST' && ev.status === 'live') {
       await log(ev.id, user!.id, 'set', `${id} ${sa}-${sb}`);
       return Astro.redirect(msg(Astro.url, 'Result saved.'));
     }
-    if (action === 'report' && side && !m.win) {
-      if (!valid) throw new Error(`Best of ${ev.rules.bracket.bestOf}: the winner needs ${need} wins (e.g. ${need}-0 or ${need}-${need - 1}).`);
-      await db().prepare('INSERT INTO reports (event_id, match_id, user_id, sa, sb) VALUES (?, ?, ?, ?, ?) ON CONFLICT (event_id, match_id, user_id) DO UPDATE SET sa = excluded.sa, sb = excluded.sb, at = datetime(\'now\')').bind(ev.id, id, user!.id, sa, sb).run();
-      await log(ev.id, user!.id, 'report', `${id} ${sa}-${sb}`);
-      const other = reports.find((r) => r.user_id !== user!.id && (r.user_id === A.user_id || r.user_id === B.user_id));
-      if (other && other.sa === sa && other.sb === sb) {
-        await saveBracket(ev, setResult(ev.bracket, id, sa, sb));
-        await db().prepare('DELETE FROM reports WHERE event_id = ? AND match_id = ?').bind(ev.id, id).run();
-        return Astro.redirect(msg(Astro.url, 'Both players agree: result saved and the bracket moved on.'));
-      }
-      return Astro.redirect(msg(Astro.url, other ? "Your report doesn't match your opponent's. A host will sort it out." : 'Reported. It counts once your opponent reports the same score (or a host confirms).'));
-    }
+    // players don't report scores: hosts enter them (Grant, 30 NOV 2026)
   } catch (e: any) {
     return Astro.redirect(msg(Astro.url, e.message, 'bad'));
   }
@@ -71,19 +60,19 @@ const disagree = repA && repB && (repA.sa !== repB.sa || repA.sb !== repB.sb);
   <h2 style="margin-bottom:.3rem">{A.ign} <span class="soft" style="font-weight:400">vs</span> {B.ign}</h2>
   <p class="soft" style="margin-top:0">Match {id} · best of {ev.rules.bracket.bestOf}{m.win ? ` · ${m.win === 'a' ? A.ign : B.ign} won ${Math.max(m.sa!, m.sb!)}–${Math.min(m.sa!, m.sb!)}` : ''}</p>
   {ev.private_note && (side || host) && <p class="notice"><b>For players:</b> <span class="desc">{ev.private_note}</span></p>}
-  {(side || host) && ev.status === 'live' && ev.rules.sheets !== 'hidden' && <p class="row" style="margin-bottom:1rem"><a class="btn primary" href={`${base}/room`}>Open the sheet room</a><span class="soft" style="font-size:.9rem">Challenge your opponent there: after a 10-second countdown you both see the sheets and pick four.</span></p>}
+  {(side || host) && ev.status === 'live' && ev.rules.sheets !== 'hidden' && <p class="row" style="margin-bottom:1rem"><a class="btn primary" href={`${base}/room`}>Open Battle</a><span class="soft" style="font-size:.9rem">Challenge your opponent there: after a 5-second countdown you both see the sheets and pick four.</span></p>}
 
-  {!m.win && ev.status === 'live' && (side || host) && (
+  {!m.win && ev.status === 'live' && side && !host && <p class="notice">A host enters the result of this match. Tell a host your score when you're done.</p>}
+  {!m.win && ev.status === 'live' && host && (
     <div class="panel" style="margin-bottom:1rem">
-      <h3>Report the score</h3>
+      <h3>Enter the result</h3>
       {disagree && <p class="notice bad">The two reports don't match ({A.ign}: {repA!.sa}–{repA!.sb}, {B.ign}: {repB!.sa}–{repB!.sb}). {host ? 'Set the right score below.' : 'A host will decide.'}</p>}
       {!disagree && (repA || repB) && <p class="soft">{repA ? `${A.ign} reported ${repA.sa}–${repA.sb}. ` : ''}{repB ? `${B.ign} reported ${repB.sa}–${repB.sb}.` : ''}</p>}
       <form method="post" class="row">
-        <input type="hidden" name="action" value={side ? 'report' : 'set'} />
+        <input type="hidden" name="action" value="set" />
         <span class="score"><label>{A.ign} <input class="field" type="number" name="sa" min="0" max={need} required value={mine?.sa ?? ''} /></label> – <label><input class="field" type="number" name="sb" min="0" max={need} required value={mine?.sb ?? ''} /> {B.ign}</label></span>
-        <button class="btn primary">{side ? (mine ? 'Update report' : 'Report') : 'Save result'}</button>
+        <button class="btn primary">Save result</button>
       </form>
-      {side && host && <p class="soft" style="font-size:.85rem;margin:.6rem 0 0">You're playing in this match, so your score is a report too. Another host can confirm it, or your opponent reports the same.</p>}
     </div>
   )}
   {m.win && host && ev.status === 'live' && (
