@@ -492,6 +492,17 @@ html[data-theme='dark'] .pl-row:hover { background: rgb(255 255 255 / .06); }
 .pl-s span { display: grid; }
 .pl-s small { font-size: .6rem; color: var(--ink-soft); line-height: 1; }
 .pl-head .pl-s small { display: none; }
+.pl-sort { all: unset; box-sizing: border-box; cursor: pointer; font: inherit; white-space: nowrap; padding: 2px 4px; border-radius: 3px; }
+.pl-s .pl-sort { text-align: right; padding: 2px 0; position: relative; }
+.pl-s .pl-sort.sorted::after { position: absolute; left: 1px; top: 50%; transform: translateY(-50%); font-size: .6rem; } /* arrow at the left edge of its own column, so the stat columns don't move */
+.pl-s .pl-sort { display: block; padding-right: 2px; }
+.pl-sort:hover { color: var(--ink); background: rgb(0 0 0 / .06); }
+.pl-sort:active { box-shadow: inset 0 1px 2px rgb(0 0 0 / .25); }
+.pl-sort:focus-visible { outline: 2px solid #2b7bd8; outline-offset: 1px; }
+.pl-sort.sorted { color: var(--ink); font-weight: 800; background: rgb(0 0 0 / .08); }
+.pl-sort.sorted[data-dir='1']::after { content: ' ▾'; }
+.pl-sort.sorted[data-dir='-1']::after { content: ' ▴'; }
+html[data-theme='dark'] .pl-sort:hover, html[data-theme='dark'] .pl-sort.sorted { background: rgb(255 255 255 / .08); }
 @media (max-width: 760px) { .pl-head, .pl-row { grid-template-columns: 40px 1fr 168px; } .pl-a, .pl-s { display: none; } }
 .pl-head.ab, .pl-row.ab { grid-template-columns: minmax(10rem, 14rem) 1fr; }
 .pl-row.ab .pl-a { font-size: .85rem; color: var(--ink); }

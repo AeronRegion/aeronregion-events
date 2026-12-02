@@ -454,10 +454,18 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       <span class="pl-s">${m[6].map((v, k) => `<span><small>${SL[k]}</small>${v}</span>`).join('')}<span><small>BST</small>${m[6].reduce((a, b) => a + b, 0)}</span></span>
     </div>`;
     let pickCb: ((n: string) => void) | null = null, pickIn: HTMLInputElement | null = null;
+    // Sortable headings like the ARdex Teambuilder: Name A-Z, stats highest first; click again to flip, a third time back to the normal order
+    let sortBy: { by: string; dir: number } | null = null;
+    const sortVal = (m: typeof usable[number], by: string) => (by === 'name' ? m[5] : by === 'bst' ? m[6].reduce((a, b) => a + b, 0) : m[6][+by]);
+    const sortList = (list: typeof usable) => {
+      const st = sortBy; if (!st) return list;
+      return [...list].sort((a, b) => { const va = sortVal(a, st.by), vb = sortVal(b, st.by); const c = typeof va === 'number' ? (vb as number) - va : String(va).localeCompare(String(vb)); return st.dir * c || a[5].localeCompare(b[5]); });
+    };
+    const sh = (by: string, label: string) => `<button type="button" class="pl-sort${sortBy?.by === by ? ' sorted' : ''}" data-s="${by}" data-dir="${sortBy?.by === by ? sortBy.dir : ''}" title="Sort by ${label}">${label}</button>`;
     const fillPick = (q: string) => {
       const t = q.trim().toLowerCase();
-      const list = t ? usable.filter((m) => m[5].toLowerCase().includes(t) || m[0].toLowerCase().includes(t)) : usable;
-      pl.innerHTML = `<div class="pl-head"><span></span><span>Name</span><span>Types</span><span>Abilities</span><span class="pl-s">${SL.map((x) => `<span>${x}</span>`).join('')}<span>BST</span></span></div>` +
+      const list = sortList(t ? usable.filter((m) => m[5].toLowerCase().includes(t) || m[0].toLowerCase().includes(t)) : usable);
+      pl.innerHTML = `<div class="pl-head"><span></span><span>${sh('name', 'Name')}</span><span>Types</span><span>Abilities</span><span class="pl-s">${SL.map((x, k) => sh(String(k), x)).join('')}${sh('bst', 'BST')}</span></div>` +
         (list.length ? list.map(rowHTML).join('') : '<p class="empty" style="padding:.6rem">No Pokémon you can use match that.</p>');
     };
     const openPick = (inp: HTMLInputElement, card: HTMLElement, cb: (n: string) => void) => {
@@ -472,6 +480,12 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       inp.addEventListener('blur', () => setTimeout(() => { if (pickIn === inp && document.activeElement !== inp) pl.hidden = true; }, 150));
     };
     pl.addEventListener('mousedown', (e) => {
+      const sb = (e.target as HTMLElement).closest<HTMLElement>('.pl-sort');
+      if (sb) { // keep the Pokémon box focused so the list stays open
+        e.preventDefault(); const by = sb.dataset.s!;
+        sortBy = sortBy?.by === by ? (sortBy.dir === 1 ? { by, dir: -1 } : null) : { by, dir: 1 };
+        fillPick(pickIn && pickIn.value !== pickIn.defaultValue ? pickIn.value : ''); return;
+      }
       const row = (e.target as HTMLElement).closest<HTMLElement>('.pl-row'); if (!row) return;
       e.preventDefault(); pl.hidden = true; pickCb?.(row.dataset.n!);
     });
