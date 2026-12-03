@@ -21,12 +21,14 @@ const formArt = (s, fallback) => {
   return fallback;
 };
 const TAGS = { 'Restricted Legendary': 'L', 'Sub-Legendary': 'L', 'Mythical': 'M', 'Ultra Beast': 'U', 'Paradox': 'P' };
+// @pkmn/dex leaves the tags off the Indigo Disk / DLC paradoxes; without them they don't count toward restricted slots (03 DEC 2026).
+const EXTRA_TAGS = { 'Iron Crown': 'P', 'Iron Boulder': 'P', 'Gouging Fire': 'P', 'Raging Bolt': 'P' };
 const mons = [];
 for (const s of Dex.species.all()) {
   if (s.num <= 0 || s.isNonstandard === 'CAP' || s.isNonstandard === 'Custom' || s.isNonstandard === 'LGPE') continue;
   if (/Gmax|Totem/.test(s.forme)) continue;
   if (art.size && !art.has(s.name)) continue; // same Pokémon and forms as ARdex // battle-only forms (Crowned, Primal, Mega…) stay so form toggles match ARdex
-  const tags = [...new Set(s.tags.map((t) => TAGS[t]).filter(Boolean))].join('');
+  const tags = [...new Set([...s.tags.map((t) => TAGS[t]), EXTRA_TAGS[s.baseSpecies]].filter(Boolean))].join('');
   mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: formArt(s, art.get(s.name) ?? String(s.num)), ab: Object.values(s.abilities), c: COLORS[s.num] ?? 'Gray', ...(s.forme && { fo: s.forme }), ...(s.baseForme && { bf: s.baseForme }) });
 }
 const items = Dex.items.all().filter((i) => i.isNonstandard !== 'CAP').map((i) => i.name);

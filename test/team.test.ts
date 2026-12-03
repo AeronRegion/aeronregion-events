@@ -47,6 +47,19 @@ test('catches wrong letters, bans, clauses and restricted count', () => {
   assert.match(e, /Only 2 restricted/);
 });
 
+test('DLC paradoxes count toward restricted slots (Iron Crown, Iron Boulder)', () => {
+  for (const n of ['Iron Crown', 'Iron Boulder', 'Gouging Fire', 'Raging Bolt', 'Walking Wake', 'Iron Leaves']) assert.equal(findMon(n)!.g, 'P', n);
+  const team = [
+    set('Iron Crown', 'Booster Energy', 'Quark Drive'),
+    set('Tornadus', 'Covert Cloak', 'Prankster'),
+    set('Ting-Lu', 'Assault Vest', 'Vessel of Ruin'),
+    set('Torkoal', 'Charcoal', 'Drought'),
+    set('Clefairy', 'Eviolite', 'Friend Guard'),
+    set('Typhlosion-Hisui', 'Choice Scarf', 'Blaze'),
+  ].join('\n\n');
+  assert.match(checkTeam(team, alpha, ['T', 'C']).errors.join('\n'), /Only 2 restricted/);
+});
+
 test('problems are tagged with the slot and box they belong to', () => {
   const team = [
     set('Iron Hands', 'Leftovers', 'Quark Drive'),
