@@ -15,7 +15,9 @@
     "GOOGLE_CLIENT_ID": "868540046184-slgft4s4f9rmqe99c2cgkpi02qug16r9.apps.googleusercontent.com",
     // Accounts that are always admin (Discord user ids / Google emails), comma separated
     "ADMIN_DISCORD_IDS": "",
-    "ADMIN_EMAILS": ""
+    "ADMIN_EMAILS": "",
+    // ARdex Admin section (dex.aeronregion.net/admin/): AR account ids allowed in, comma separated. Grant only (03 DEC 2026)
+    "DEX_ADMIN_USERS": ""
   }
   // Secrets (dashboard: Worker > Settings > Variables and Secrets): DISCORD_CLIENT_SECRET, GOOGLE_CLIENT_SECRET
 }

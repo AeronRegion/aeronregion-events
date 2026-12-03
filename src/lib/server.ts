@@ -6,7 +6,7 @@ import type { DrawState } from './draw.ts';
 import type { PokeSet } from './team.ts';
 
 export type Env = {
-  DB: D1Database; SITE_URL: string; ADMIN_DISCORD_IDS: string; ADMIN_EMAILS: string;
+  DB: D1Database; SITE_URL: string; ADMIN_DISCORD_IDS: string; ADMIN_EMAILS: string; DEX_ADMIN_USERS?: string;
   DISCORD_CLIENT_ID?: string; DISCORD_CLIENT_SECRET?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string;
   DEV_LOGIN?: string;
 };
