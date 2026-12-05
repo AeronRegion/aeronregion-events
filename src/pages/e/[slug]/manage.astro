@@ -84,7 +84,9 @@ if (Astro.request.method === 'POST') {
         const to = str(f, 'to');
         if (!['draft', 'open', 'closed', 'done', 'live'].includes(to)) return back('Unknown status.', 'bad');
         if (to === 'live' && !ev.bracket) return back('Start the bracket instead.', 'bad');
-        await set('status = ?', to);
+        // reopening after the deadline passed clears the deadline, else entries stay locked under a "Registration open" badge
+        if (to === 'open' && ev.reg_closes_at && Date.parse(ev.reg_closes_at) <= Date.now()) await set('status = ?, reg_closes_at = NULL', to);
+        else await set('status = ?', to);
         await log(ev.id, user!.id, 'status', to);
         return back(`Status: ${to}.`);
       }
@@ -243,6 +245,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         {ev.status === 'live' && br && <a class="btn" href={`${base}/bracket`}>Open bracket</a>}
         {ev.status === 'live' && br?.stage === 'done' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="done" /><button class="btn primary">Mark finished</button></form>}
         {ev.status === 'open' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="closed" /><button class="btn">Close sign-ups</button></form>}
+        {pastDeadline && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn primary">Reopen sign-ups (clears the passed deadline)</button></form>}
         {ev.status === 'closed' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn">Reopen sign-ups</button></form>}
         {ev.status === 'done' && br && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="live" /><button class="btn">Reopen</button></form>}
         {ev.status !== 'draft' && !br && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="draft" /><button class="btn">Hide (back to draft)</button></form>}
