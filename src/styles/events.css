@@ -531,6 +531,12 @@ html[data-theme='dark'] .pl-row.on { background: rgb(255 255 255 / .08); }
 .setcards { gap: .5rem; }
 .randbtn { margin-left: auto; align-self: center; }
 .dexbtn { margin-left: .4rem; align-self: center; }
+/* saved teams row on Team Submission: load list, name, save */
+.saverow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .6rem; }
+.saverow #savedsel { flex: 1 1 16rem; min-width: 0; }
+.saverow #savename { flex: 0 1 14rem; min-width: 8rem; }
+.saverow .savemsg { font-size: .85rem; }
+.saverow .savemsg.bad { color: #c9605a; }
 /* Tera grid popup */
 .teragrid { position: absolute; z-index: 40; top: 100%; left: 0; width: min(25rem, 92vw); display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 4px; background: var(--card); border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgb(0 0 0 / .18); }
 .teragrid button { font: inherit; font-size: .78rem; display: flex; align-items: center; gap: .3rem; padding: .2rem .3rem; background: none; border: 1px solid transparent; color: var(--ink); cursor: pointer; text-align: left; }

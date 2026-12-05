@@ -142,6 +142,13 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
                 <button type="button" class="btn sm2 randbtn" id="randomize" title="Roll a whole new random team from the Pokémon you can use">🎲 Random team</button>
                 <a class="btn sm2 dexbtn" href={`https://dex.aeronregion.net/team/${d.kind === 'letters' && st?.kept?.length ? `?letters=${st.kept.join('')}` : ''}`} target="_blank" rel="noopener" title="Open the ARdex Teambuilder in a new tab">ARdex Teambuilder ↗</a>
               </div>
+              <div class="saverow" id="saverow">
+                <select class="field" id="savedsel" aria-label="Load a saved team" disabled><option value="">Loading your saved teams…</option></select>
+                <input class="field" id="savename" maxlength="60" placeholder="Team name" aria-label="Team name" value={ev.name.slice(0, 60)} />
+                <button type="button" class="btn sm2" id="savebtn" title="Save this team to your account. Saving again under the same name updates it.">Save to my teams</button>
+                <span class="soft savemsg" id="savemsg" aria-live="polite"></span>
+              </div>
+              <p class="hint" style="margin:-.3rem 0 .6rem">Saved teams stay on your account (also in the ARdex Teambuilder). Saving doesn't enter the team: use Submit team for that.</p>
               <div id="builder" data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify(ev.rules.team.banItems ?? [])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])}>
                 <p class="empty">Loading the team builder…</p>
               </div>
@@ -586,6 +593,13 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); sync();
     });
 
+    // saved teams (below) load straight into the boxes
+    const loadText = (text: string) => {
+      ta.value = text; slots = parse(text); while (slots.length < size) slots.push(blank()); slots = slots.slice(0, size);
+      cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); ta.dispatchEvent(new Event('input'));
+    };
+    window.dispatchEvent(new CustomEvent('teambuilder-ready', { detail: { TD, parse, size, load: loadText } }));
+
     // mode tabs
     const pasteBox = document.getElementById('pastebox')!;
     document.querySelectorAll<HTMLButtonElement>('.modetabs .mt').forEach((b) => b.addEventListener('click', () => {
@@ -595,6 +609,70 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       if (!paste) { slots = parse(ta.value); while (slots.length < size) slots.push(blank()); slots = slots.slice(0, size); cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); markIssues(); }
     }));
   })();
+
+  // Saved teams (Grant, 04 DEC 2026): the account's team list, shared with the ARdex Teambuilder (/api/dex/teams, dex_teams).
+  // Load one into the builder, or save the current team (same name = update it, keeping ARdex's EVs/natures; new name = new team).
+  window.addEventListener('teambuilder-ready', (e) => {
+    const B = (e as CustomEvent).detail as { TD: any; parse: (t: string) => any[]; size: number; load: (text: string) => void };
+    const ta = document.getElementById('teamtext') as HTMLTextAreaElement;
+    const sel = document.getElementById('savedsel') as HTMLSelectElement, nameIn = document.getElementById('savename') as HTMLInputElement;
+    const btn = document.getElementById('savebtn') as HTMLButtonElement, msgEl = document.getElementById('savemsg')!;
+    const idf = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const monName = new Map<string, string>(B.TD.mons.map((m: any) => [idf(m[0]), m[0]]));
+    const moveName = new Map<string, string>(B.TD.moves.map((m: any) => [idf(m[0]), m[0]]));
+    // ARdex stores move ids ("hiddenpower-fire" for Hidden Power); the builder uses names
+    const toMoveId = (n: string) => { const hp = n.match(/^Hidden Power (\w+)$/i); return hp ? `hiddenpower-${hp[1].toLowerCase()}` : idf(n); };
+    const fromMoveId = (id: string) => { const hp = id.match(/^hiddenpower-(\w+)$/); return hp ? `Hidden Power ${hp[1][0].toUpperCase()}${hp[1].slice(1)}` : moveName.get(id) ?? id; };
+    type DMon = { sp: string; ab?: string; item?: string; moves?: string[]; tera?: string; shiny?: boolean; [k: string]: unknown };
+    type DTeam = { id: string; name?: string; fmt?: string; mons?: DMon[]; u?: number; [k: string]: unknown };
+    let teams: DTeam[] = [];
+    const say = (t: string, bad = false) => { msgEl.textContent = t; msgEl.classList.toggle('bad', bad); };
+    const fill = () => {
+      const list = teams.filter((t) => (t.mons ?? []).some((m) => m?.sp)).sort((a, b) => (b.u ?? 0) - (a.u ?? 0));
+      sel.innerHTML = `<option value="">${list.length ? `Load a saved team (${list.length})…` : 'No saved teams yet'}</option>` +
+        list.map((t) => `<option value="${esc(t.id)}">${esc(t.name || 'Untitled team')}: ${(t.mons ?? []).filter((m) => m?.sp).map((m) => esc(monName.get(m.sp) ?? m.sp)).join(', ')}</option>`).join('');
+      sel.disabled = !list.length;
+    };
+    const api = (body?: unknown) => fetch('/api/dex/teams', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status === 401 ? 'Sign in again to use saved teams.' : "Couldn't reach your saved teams. Try again."))));
+    api().then((r) => { teams = r.teams ?? []; fill(); }).catch((err) => { sel.innerHTML = '<option value="">Saved teams unavailable</option>'; say(err.message, true); });
+
+    sel.addEventListener('change', () => {
+      const t = teams.find((x) => x.id === sel.value); if (!t) return;
+      const mons = (t.mons ?? []).filter((m) => m?.sp && monName.has(m.sp));
+      const text = mons.slice(0, B.size).map((m) => [
+        monName.get(m.sp)! + (m.item ? ` @ ${m.item}` : ''), ...(m.ab ? [`Ability: ${m.ab}`] : []), ...(m.shiny ? ['Shiny: Yes'] : []), ...(m.tera ? [`Tera Type: ${m.tera}`] : []),
+        ...(m.moves ?? []).filter(Boolean).map((id) => `- ${fromMoveId(id)}`)].join('\n')).join('\n\n');
+      B.load(text); nameIn.value = (t.name || '').slice(0, 60);
+      const extra = mons.length - B.size, missing = (t.mons ?? []).filter((m) => m?.sp && !monName.has(m.sp)).length;
+      say(`Loaded "${t.name || 'Untitled team'}".${extra > 0 ? ` Only the first ${B.size} fit this event.` : ''}${missing ? ` ${missing} Pokémon couldn't be found.` : ''} Submit team to enter it.`);
+      sel.value = '';
+    });
+
+    const save = async () => {
+      const name = nameIn.value.trim().slice(0, 60) || 'Untitled team';
+      const sets = B.parse(ta.value).filter((x) => x.species && monName.has(idf(x.species)));
+      if (!sets.length) { say('Add at least one Pokémon before saving.', true); return; }
+      btn.disabled = true; say('Saving…');
+      try { teams = (await api()).teams ?? teams; } catch {} // latest copy, so ARdex edits made since this page opened aren't overwritten
+      const old = teams.find((t) => (t.name || 'Untitled team').toLowerCase() === name.toLowerCase());
+      const prev = new Map((old?.mons ?? []).map((m) => [m.sp, m]));
+      const mons: DMon[] = sets.map((x) => {
+        const sp = idf(x.species); const base: DMon = prev.get(sp) ? { ...prev.get(sp)! } : { sp, nature: 'Serious', evs: [0, 0, 0, 0, 0, 0], ivs: [31, 31, 31, 31, 31, 31], level: 50 };
+        return { ...base, sp, ab: x.ability, item: x.item, tera: x.tera || (base.tera as string) || '', shiny: x.shiny || undefined, moves: [...x.moves.filter(Boolean).map(toMoveId), '', '', '', ''].slice(0, 4) };
+      });
+      // forms this site doesn't list (e.g. Tatsugiri-Curly) can't be edited here: keep them in the ARdex team
+      for (const m of old?.mons ?? []) if (m?.sp && !monName.has(m.sp)) mons.push(m);
+      const team: DTeam = old ? { ...old, name, mons, u: Date.now() } : { id: Math.random().toString(36).slice(2, 9), name, fmt: 'all', mons, u: Date.now() };
+      delete team.h; // ARdex's change fingerprint: this copy is newer
+      try { const r = await api({ teams: [team], gone: [] }); teams = r.teams ?? []; fill(); say(old ? `Updated "${name}" ✓` : `Saved "${name}" ✓`); }
+      catch (err: any) { say(err.message, true); }
+      finally { btn.disabled = false; }
+    };
+    btn.addEventListener('click', save);
+    nameIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } }); // Enter would submit the team
+  });
 
   // Live team check while typing
   const ta = document.getElementById('teamtext') as HTMLTextAreaElement | null;
