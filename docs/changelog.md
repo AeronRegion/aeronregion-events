@@ -70,3 +70,4 @@
 - 05 DEC 2026: Bracket tab: host "Shuffle seeds" button (same players, new random seeds; only before any score is in, server-checked); bracket box hugs its content, round header spans the whole width with uppercase labels, long names end in an ellipsis.
 - 05 DEC 2026: Reopening sign-ups after the deadline passed now clears the deadline (entries were locked under a "Registration open" badge); Manage shows a Reopen button when the deadline has locked an open event; the status badge says closed once the deadline passes.
 - 05 DEC 2026: Bracket tab: hosts can add a late entrant ("Add to bracket"): they become the lowest seed and play a play-in vs the old last seed; every other pairing and entered result stays (lib/bracket.ts addLate, tested).
+- 05 DEC 2026: Battle room: hosts/admins get an "End battle" button next to any player who is in a battle; it ends that match for both players (chat line: an admin ended X's battle).

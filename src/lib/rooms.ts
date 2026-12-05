@@ -224,6 +224,16 @@ export async function act(ctx: Ctx, cookies: AstroCookies, body: any): Promise<s
       await chat(room, `${me.name}'s battle has ended.`);
       return null;
     }
+    case 'endfor': {
+      // Hosts/admins end someone's battle for both players (e.g. a player left without clicking End battle)
+      if (!isAdmin) return 'Admins only.';
+      if (!target) return "That player isn't in the lobby anymore.";
+      const tm = matchOf(ms, target.name_lc);
+      if (!tm || tm.status !== 'live') return "That player isn't in a battle.";
+      await db().prepare("UPDATE room_matches SET a_done = 1, b_done = 1, status = 'done' WHERE id = ? AND status = 'live'").bind(tm.id).run();
+      await chat(room, `An admin ended ${target.name}'s battle.`);
+      return null;
+    }
     case 'chat': {
       const text = String(body.text ?? '').trim();
       if (!text) return null;

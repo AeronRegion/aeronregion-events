@@ -80,7 +80,7 @@ if (root) {
       <td class="soft">${statusText(p)}</td>
       <td style="text-align:right"><div class="row end">
         ${!p.me && p.status === 'lobby' && !busy ? `<button class="btn sm2${p.bracket ? ' primary' : ''}" data-act="challenge" data-name="${esc(p.name)}">Challenge</button>` : ''}
-        ${s.me!.admin && !p.me ? `<button class="btn sm2" data-view="${esc(p.name)}">View team</button><button class="btn sm2" data-act="${p.muted ? 'unmute' : 'mute'}" data-name="${esc(p.name)}">${p.muted ? 'Unmute' : 'Mute'}</button><button class="btn sm2" data-act="kick" data-name="${esc(p.name)}">Kick</button><button class="btn sm2 danger" data-act="ban" data-name="${esc(p.name)}">Ban</button>` : ''}
+        ${s.me!.admin && !p.me && p.status === 'battle' ? `<button class="btn sm2" data-act="endfor" data-name="${esc(p.name)}">End battle</button>` : ''}${s.me!.admin && !p.me ? `<button class="btn sm2" data-view="${esc(p.name)}">View team</button><button class="btn sm2" data-act="${p.muted ? 'unmute' : 'mute'}" data-name="${esc(p.name)}">${p.muted ? 'Unmute' : 'Mute'}</button><button class="btn sm2" data-act="kick" data-name="${esc(p.name)}">Kick</button><button class="btn sm2 danger" data-act="ban" data-name="${esc(p.name)}">Ban</button>` : ''}
       </div></td></tr>`).join('');
     const chatHtml = chatLog.map((c) => c.name ? `<li><b>${esc(c.name)}:</b> ${esc(c.text)}</li>` : `<li class="sys">${esc(c.text)}</li>`).join('');
     const stg = stage(s);
@@ -124,6 +124,7 @@ if (root) {
     }
     const a = b.dataset.act!;
     if ((a === 'ban' || a === 'kick') && !confirm(`${a === 'ban' ? 'Ban' : 'Kick'} ${b.dataset.name}?`)) return;
+    if (a === 'endfor' && !confirm(`End ${b.dataset.name}'s battle for both players?`)) return;
     if (a === 'leave' && !confirm('Leave the lobby? Your team is cleared.')) return;
     (b as HTMLButtonElement).disabled = true;
     await post({ action: a, name: b.dataset.name });
