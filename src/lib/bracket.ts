@@ -143,6 +143,35 @@ export function reshuffle(br: Bracket, opts: { thirdPlace?: boolean; reset?: boo
   return nb;
 }
 
+/**
+ * Add a late player to a running elimination bracket as the new lowest seed.
+ * Standard seeding nests, so every existing pairing stays the same one round later and only the
+ * old lowest seed gets a play-in against the newcomer (when the size doubles). Results already
+ * entered are replayed onto the new bracket; if one can't be kept, nothing changes.
+ */
+export function addLate(br: Bracket, id: string, opts: { thirdPlace?: boolean; reset?: boolean } = {}): Bracket {
+  if (br.type !== 'single' && br.type !== 'double') throw new Error('Adding a player is only possible in single or double elimination.');
+  if (br.players.includes(id)) throw new Error('That player is already in the bracket.');
+  const third = br.matches.some((m) => m.side === '3');
+  const reset = br.matches.some((m) => m.id === 'F2');
+  let nb = createBracket(br.type, [...br.players, id], { thirdPlace: opts.thirdPlace ?? third, reset: opts.reset ?? reset });
+  nb.dropped = [...br.dropped];
+  const sideOrder = ['W', 'L', '3', 'F'];
+  let todo = br.matches.filter((m) => m.win && m.a !== BYE && m.b !== BYE && m.a && m.b)
+    .sort((x, y) => x.r - y.r || sideOrder.indexOf(x.side) - sideOrder.indexOf(y.side) || x.n - y.n);
+  while (todo.length) {
+    const left: Match[] = [];
+    for (const o of todo) {
+      const t = nb.matches.find((m) => !m.win && m.side === o.side && ((m.a === o.a && m.b === o.b) || (m.a === o.b && m.b === o.a)));
+      if (!t) { left.push(o); continue; }
+      nb = t.a === o.a ? setResult(nb, t.id, o.sa!, o.sb!) : setResult(nb, t.id, o.sb!, o.sa!);
+    }
+    if (left.length === todo.length) throw new Error('A result already entered involves the player who would now get the play-in match, so it can\'t be kept. Clear that score first.');
+    todo = left;
+  }
+  return nb;
+}
+
 const find = (br: Bracket, id: string) => br.matches.find((m) => m.id === id);
 const place = (br: Bracket, to: [string, 'a' | 'b'] | undefined, who: Slot) => { if (!to) return; const t = find(br, to[0]); if (t) t[to[1]] = who; };
 

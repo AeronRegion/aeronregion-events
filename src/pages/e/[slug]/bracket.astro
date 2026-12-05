@@ -21,6 +21,7 @@ const br = ev.bracket;
 const done = br.stage === 'done';
 const host = runsEvent(user, ev);
 const podium = done ? placings(br).slice(0, 3) : [];
+const missing = host && (br.type === 'single' || br.type === 'double') && !done ? entries.filter((e) => !br.players.includes(e.id)) : [];
 const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE') : null;
 ---
 <Base title={`Bracket: ${ev.name}`}>
@@ -35,6 +36,7 @@ const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) 
         {br.type === 'swiss' && br.stage === 'main' && <button type="button" class="btn primary sm2" data-host="next" disabled={!roundDone(br, currentRound(br))}>{currentRound(br) < (br.swissRounds ?? 0) ? `Pair round ${currentRound(br) + 1}` : br.topCut ? `Start top ${br.topCut}` : 'Finish Swiss'}</button>}
         {br.stage === 'done' && <button type="button" class="btn primary sm2" data-host="status" data-to="done">Mark event finished</button>}
         {!hasResults(br) && <button type="button" class="btn sm2" data-host="shuffle" data-confirm="Shuffle the seeds? Every first-round pairing changes." title="New random seeds for the same players (only before any score is in)"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px;margin-right:.35rem"><path fill="currentColor" d="M17 3l4 4-4 4V8h-2.6l-2.2 3.2-1.2-1.7L13.4 6H17zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-2.6L5.6 8H3zm0 12h2.6l2.2-3.2 1.2 1.7L7.6 20H3z"/></svg>Shuffle seeds</button>}
+        {missing.length > 0 && <><select id="lateEntry" class="field sm2" aria-label="Player to add">{missing.map((e) => <option value={e.id}>{e.ign}</option>)}</select><button type="button" class="btn sm2" data-host="addLate" data-confirm="Add this player to the bracket? They play a play-in match against the current last seed; every other pairing stays the same.">Add to bracket</button></>}
         <a class="btn sm2" href={`${base}/manage`}>Manage</a>
       </span>
     </div>
@@ -48,7 +50,7 @@ const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) 
   document.querySelectorAll<HTMLButtonElement>('[data-host]').forEach((b) => b.addEventListener('click', async () => {
     if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
     b.disabled = true;
-    const fd = new FormData(); fd.append('action', b.dataset.host!); if (b.dataset.to) fd.append('to', b.dataset.to);
+    const fd = new FormData(); fd.append('action', b.dataset.host!); if (b.dataset.to) fd.append('to', b.dataset.to); if (b.dataset.host === 'addLate') fd.append('entry', (document.getElementById('lateEntry') as HTMLSelectElement).value);
     const r = await fetch(location.pathname.replace(/\/bracket\/?$/, '/manage'), { method: 'POST', body: fd, headers: { 'x-autosave': '1' } }).then((x) => x.json()).catch(() => ({ kind: 'bad', text: 'Could not save' }));
     if (r.kind === 'ok') location.reload(); else { b.disabled = false; alert(r.text); }
   }));

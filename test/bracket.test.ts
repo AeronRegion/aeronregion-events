@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBracket, setResult, clearResult, nextSwiss, placings, standings, BYE, seedOrder, reshuffle, hasResults, type Bracket } from '../src/lib/bracket.ts';
+import { createBracket, setResult, clearResult, nextSwiss, placings, standings, BYE, seedOrder, reshuffle, hasResults, addLate, type Bracket } from '../src/lib/bracket.ts';
 
 const players = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const ready = (br: Bracket) => br.matches.filter((m) => !m.win && m.a && m.b && m.a !== BYE && m.b !== BYE);
@@ -125,4 +125,29 @@ test('reshuffle keeps players and settings until a result is in', () => {
   const de = reshuffle(createBracket('double', ids.slice(0, 6), { reset: true }));
   assert.equal(de.type, 'double');
   assert.equal(hasResults(de), false); // byes alone don't lock seeding
+});
+
+test('addLate keeps pairings and results; newcomer plays the lowest seed', () => {
+  const ids = Array.from({ length: 16 }, (_, i) => 'p' + i);
+  let br = createBracket('single', ids);
+  const r1 = br.matches.filter((m) => m.r === 1);
+  const pairs = r1.map((m) => [m.a, m.b].sort().join());
+  const low = ids[15];
+  const other = r1.find((m) => m.a !== low && m.b !== low)!;
+  br = setResult(br, other.id, 2, 1);
+  const nb = addLate(br, 'late');
+  assert.equal(nb.players.length, 17);
+  const playIn = nb.matches.filter((m) => m.r === 1 && m.a !== BYE && m.b !== BYE);
+  assert.equal(playIn.length, 1);
+  assert.deepEqual([playIn[0].a, playIn[0].b].sort(), [low, 'late'].sort());
+  // the old round-1 pairings are round 2 now (except the lowest seed's, which waits for the play-in)
+  const r2 = nb.matches.filter((m) => m.r === 2 && m.a && m.b).map((m) => [m.a, m.b].sort().join());
+  for (const p of pairs.filter((p) => !p.split(',').includes(low))) assert.ok(r2.includes(p), p);
+  const kept = nb.matches.find((m) => m.r === 2 && [m.a, m.b].includes(other.a) && [m.a, m.b].includes(other.b))!;
+  assert.equal(kept.win ? (kept.win === 'a' ? kept.a : kept.b) : null, other.a);
+  // a result on the lowest seed's old match can't be kept
+  const lowM = br.matches.find((m) => m.r === 1 && (m.a === low || m.b === low))!;
+  const br2 = setResult(br, lowM.id, 2, 0);
+  assert.throws(() => addLate(br2, 'late'));
+  assert.throws(() => addLate(br, ids[0]));
 });

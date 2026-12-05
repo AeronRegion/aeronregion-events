@@ -5,7 +5,7 @@ import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
 import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, rememberDraw, type User } from '../../../lib/server';
-import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults } from '../../../lib/bracket';
+import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
 import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
@@ -114,6 +114,18 @@ if (Astro.request.method === 'POST') {
         await db().prepare('DELETE FROM reports WHERE event_id = ?').bind(ev.id).run();
         await log(ev.id, user!.id, 'shuffle-seeds', `${br.players.length} players`);
         return back('Seeds shuffled.');
+      }
+      case 'addLate': {
+        // Late entrant joins a running elimination bracket as the lowest seed (play-in vs the old last seed)
+        const br = ev.bracket;
+        if (!br) return back('There is no bracket yet.', 'bad');
+        const en = await db().prepare('SELECT id FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).first<any>();
+        if (!en) return back('Pick a signed-up player.', 'bad');
+        const b = ev.rules.bracket;
+        try { await saveBracket(ev, addLate(br, en.id, { thirdPlace: b.thirdPlace, reset: b.grandFinalReset })); }
+        catch (e: any) { return back(e.message ?? 'Could not add the player.', 'bad'); }
+        await log(ev.id, user!.id, 'add-late', en.id);
+        return back('Player added to the bracket.');
       }
       case 'next': {
         await saveBracket(ev, nextSwiss(ev.bracket!));
