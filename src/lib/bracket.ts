@@ -129,6 +129,20 @@ export function createBracket(type: Bracket['type'], players: string[], opts: { 
   return resolve(br);
 }
 
+/** A real (non-bye) match has a result: once true, seeding is locked. */
+export const hasResults = (br: Bracket) => br.matches.some((m) => m.a !== BYE && m.b !== BYE && (m.win || m.sa != null || m.sb != null));
+
+/** Same players and settings, new random seeds. Only before any real result. */
+export function reshuffle(br: Bracket, opts: { thirdPlace?: boolean; reset?: boolean } = {}): Bracket {
+  if (hasResults(br)) throw new Error('Results are already in; seeding is locked.');
+  const third = br.matches.some((m) => m.side === '3');
+  const reset = br.matches.some((m) => m.id === 'F2');
+  const players = shuffle(br.players.filter((p) => !br.dropped.includes(p))).concat(br.players.filter((p) => br.dropped.includes(p)));
+  const nb = createBracket(br.type, players, { thirdPlace: opts.thirdPlace ?? third, reset: opts.reset ?? reset, swissRounds: br.swissRounds, topCut: br.topCut });
+  nb.dropped = [...br.dropped];
+  return nb;
+}
+
 const find = (br: Bracket, id: string) => br.matches.find((m) => m.id === id);
 const place = (br: Bracket, to: [string, 'a' | 'b'] | undefined, who: Slot) => { if (!to) return; const t = find(br, to[0]); if (t) t[to[1]] = who; };
 

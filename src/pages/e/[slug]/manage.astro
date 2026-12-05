@@ -5,7 +5,7 @@ import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
 import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, rememberDraw, type User } from '../../../lib/server';
-import { createBracket, nextSwiss, shuffle, currentRound, roundDone } from '../../../lib/bracket';
+import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
 import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
@@ -101,6 +101,17 @@ if (Astro.request.method === 'POST') {
         await db().prepare('DELETE FROM reports WHERE event_id = ?').bind(ev.id).run();
         await log(ev.id, user!.id, 'start', `${b.type}, ${players.length} players${onlyLegal && players.length < all.length ? `, left out ${all.length - players.length}` : ''}`);
         return Astro.redirect(msg(new URL(`${base}/bracket`, Astro.url), `Bracket started with ${players.length} players.`));
+      }
+      case 'shuffle': {
+        // New random seeds for the same players; only before any real match has a result
+        const br = ev.bracket;
+        if (!br) return back('There is no bracket yet.', 'bad');
+        if (hasResults(br)) return back('A match already has a result, so seeding is locked. Clear the scores first.', 'bad');
+        const b = ev.rules.bracket;
+        await saveBracket(ev, reshuffle(br, { thirdPlace: b.thirdPlace, reset: b.grandFinalReset }));
+        await db().prepare('DELETE FROM reports WHERE event_id = ?').bind(ev.id).run();
+        await log(ev.id, user!.id, 'shuffle-seeds', `${br.players.length} players`);
+        return back('Seeds shuffled.');
       }
       case 'next': {
         await saveBracket(ev, nextSwiss(ev.bracket!));

@@ -251,12 +251,13 @@ html[data-theme='dark'] .vcard { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .
 @media (max-width: 480px) { .reel { height: 104px; } .tile { width: 76px; height: 80px; font-size: 2rem; } .reel .strip { top: 10px; } }
 
 /* ── Bracket (Challonge-style SVG) ── */
-.bwrap { overflow-x: auto; background: var(--card); border: 2px solid var(--ink); }
+.bwrap { overflow-x: auto; background: var(--card); border: 2px solid var(--ink); width: fit-content; max-width: 100%; box-shadow: 4px 4px 0 var(--brick); }
 .bwrap .rounds { display: flex; background: var(--brick); color: var(--on-brick); font-family: var(--font-ui); font-weight: 600; font-size: .85rem; position: sticky; left: 0; }
-.bwrap .rounds span { flex: none; text-align: center; padding: .35rem 0; }
+.bwrap .rounds span { flex: none; text-align: center; padding: .45rem 0; letter-spacing: .04em; text-transform: uppercase; font-size: .78rem; }
+.bwrap .rounds span + span { border-left: 1px solid color-mix(in srgb, var(--on-brick) 18%, transparent); }
 .bsec { margin: 1.6rem 0 .5rem; font-size: 1.15rem; }
 svg.br { display: block; font-family: var(--font-ui); }
-svg.br .ln { fill: none; stroke: var(--ink); stroke-width: 2; opacity: .55; }
+svg.br .ln { fill: none; stroke: var(--ink); stroke-width: 2; opacity: .55; stroke-linejoin: round; }
 svg.br .mnum { fill: var(--ink-soft); font-size: 11px; font-weight: 600; }
 svg.br .frame { fill: #000; }
 svg.br .prow { fill: var(--row); }
@@ -559,7 +560,7 @@ html[data-theme='dark'] .pl-row.mvl .cat image { filter: drop-shadow(0 0 1px rgb
 .pl-row.itl .pl-a { font-size: .8rem; color: var(--ink); }
 .drawedit { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; } .drawedit .dchips { display: inline-flex; gap: .25rem; } .drawedit .field { height: 1.7rem; padding: .1rem .4rem; }
 .drawedit form { display: inline-flex; align-items: center; margin: 0; }
-svg.br .dlet { fill: var(--blossom); stroke: #000; stroke-width: 1; }
+svg.br .dlet { fill: var(--blossom); stroke: none; }
 svg.br .dlett { fill: #2e1a20; font-size: 10px; font-weight: 800; letter-spacing: .5px; }
 svg.br .dtyp { fill: #fff; font-size: 8px; font-weight: 700; }
 .drawtag { display: inline-flex; gap: 3px; margin-left: .45rem; vertical-align: middle; }

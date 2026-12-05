@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBracket, setResult, clearResult, nextSwiss, placings, standings, BYE, seedOrder, type Bracket } from '../src/lib/bracket.ts';
+import { createBracket, setResult, clearResult, nextSwiss, placings, standings, BYE, seedOrder, reshuffle, hasResults, type Bracket } from '../src/lib/bracket.ts';
 
 const players = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const ready = (br: Bracket) => br.matches.filter((m) => !m.win && m.a && m.b && m.a !== BYE && m.b !== BYE);
@@ -108,4 +108,21 @@ test('Swiss top cut keeps the Swiss finish order for its seeds', () => {
   assert.equal(br.stage, 'cut');
   const top = standings(br).slice(0, 4).map((s) => s.id);
   assert.deepEqual(br.cutOrder, top);
+});
+
+test('reshuffle keeps players and settings until a result is in', () => {
+  const ids = Array.from({ length: 16 }, (_, i) => 'p' + i);
+  const br = createBracket('single', ids, { thirdPlace: true });
+  const nb = reshuffle(br);
+  assert.equal(nb.type, 'single');
+  assert.deepEqual([...nb.players].sort(), [...ids].sort());
+  assert.ok(nb.matches.some((m) => m.side === '3'));
+  assert.equal(hasResults(nb), false);
+  const r1 = nb.matches.find((m) => m.r === 1 && m.a !== BYE && m.b !== BYE)!;
+  const done = setResult(nb, r1.id, 2, 0);
+  assert.equal(hasResults(done), true);
+  assert.throws(() => reshuffle(done));
+  const de = reshuffle(createBracket('double', ids.slice(0, 6), { reset: true }));
+  assert.equal(de.type, 'double');
+  assert.equal(hasResults(de), false); // byes alone don't lock seeding
 });

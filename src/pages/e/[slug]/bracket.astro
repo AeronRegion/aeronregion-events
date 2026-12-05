@@ -5,7 +5,7 @@ import EvHead from '../../../components/EvHead.astro';
 import BracketView from '../../../components/BracketView.astro';
 import { getEvent, getEntries, getEntry, runsEvent } from '../../../lib/server';
 import { roundDone } from '../../../lib/bracket';
-import { placings, currentRound } from '../../../lib/bracket';
+import { placings, currentRound, hasResults } from '../../../lib/bracket';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
 if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
@@ -34,6 +34,7 @@ const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) 
       <span class="row" style="gap:.4rem">
         {br.type === 'swiss' && br.stage === 'main' && <button type="button" class="btn primary sm2" data-host="next" disabled={!roundDone(br, currentRound(br))}>{currentRound(br) < (br.swissRounds ?? 0) ? `Pair round ${currentRound(br) + 1}` : br.topCut ? `Start top ${br.topCut}` : 'Finish Swiss'}</button>}
         {br.stage === 'done' && <button type="button" class="btn primary sm2" data-host="status" data-to="done">Mark event finished</button>}
+        {!hasResults(br) && <button type="button" class="btn sm2" data-host="shuffle" data-confirm="Shuffle the seeds? Every first-round pairing changes." title="New random seeds for the same players (only before any score is in)"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px;margin-right:.35rem"><path fill="currentColor" d="M17 3l4 4-4 4V8h-2.6l-2.2 3.2-1.2-1.7L13.4 6H17zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-2.6L5.6 8H3zm0 12h2.6l2.2-3.2 1.2 1.7L7.6 20H3z"/></svg>Shuffle seeds</button>}
         <a class="btn sm2" href={`${base}/manage`}>Manage</a>
       </span>
     </div>
@@ -45,6 +46,7 @@ const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) 
 <script>
   // Host bracket buttons post to Manage and reload here (bracket managed on its own tab, apart from Battle)
   document.querySelectorAll<HTMLButtonElement>('[data-host]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
     b.disabled = true;
     const fd = new FormData(); fd.append('action', b.dataset.host!); if (b.dataset.to) fd.append('to', b.dataset.to);
     const r = await fetch(location.pathname.replace(/\/bracket\/?$/, '/manage'), { method: 'POST', body: fd, headers: { 'x-autosave': '1' } }).then((x) => x.json()).catch(() => ({ kind: 'bad', text: 'Could not save' }));
