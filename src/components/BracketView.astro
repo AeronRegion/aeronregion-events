@@ -113,6 +113,8 @@ const rr = br.matches.filter((m) => m.side === 'S' || m.side === 'R');
 const rrRounds = [...new Set(rr.map((m) => m.r))].sort((a, b) => b - a);
 const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[s] ?? '?');
 ---
+<div class="btools"><button type="button" class="btn sm2" id="bfs" title="Fill the screen with the bracket, scaled to your screen (Esc to exit)"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h7v2.5H5.5V10H3zm11 0h7v7h-2.5V5.5H14zM3 14h2.5v4.5H10V21H3zm15.5 0H21v7h-7v-2.5h4.5z"/></svg><span class="bfl">Full screen</span></button></div>
+<div class="bfull" id="bfull"><div class="bfbar"><b class="bftitle"></b><button type="button" class="btn sm2" id="bfx">Exit full screen <span class="soft">(Esc)</span></button></div><div class="bscale" id="bscale">
 {(br.type === 'swiss' || br.type === 'roundrobin') && (
   <>
     <h3 class="bsec">Standings</h3>
@@ -207,6 +209,7 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
   </>
 ))}
 
+</div></div>
 {host && (
   <dialog id="scoredlg" class="scoredlg" aria-labelledby="sdtitle">
     <form method="dialog" class="sdhead"><h3 id="sdtitle">Report scores</h3><button class="sdx" aria-label="Close">×</button></form>
@@ -219,6 +222,35 @@ const nm = (s: string | null) => (s == null ? 'TBD' : s === BYE ? 'Bye' : names[
     <div class="sdfoot"><button type="button" class="btn danger sm2" id="sdclear">Clear result</button><button type="button" class="btn primary" id="sdsubmit">Submit scores</button></div>
   </dialog>
 )}
+<script>
+  // Full screen like Challonge: the bracket fills the screen and is scaled to fit it (Grant, 05 DEC 2026: "brackets look a bit squished")
+  const box = document.getElementById('bfull'), inner = document.getElementById('bscale'), btn = document.getElementById('bfs');
+  if (box && inner && btn) {
+    if (!document.fullscreenEnabled) (btn.parentElement as HTMLElement).hidden = true;
+    const fit = () => {
+      inner.style.zoom = '1';
+      if (document.fullscreenElement !== box) return;
+      const bar = (box.querySelector('.bfbar') as HTMLElement).offsetHeight;
+      const w = inner.scrollWidth, h = inner.scrollHeight;
+      const k = Math.min((box.clientWidth - 48) / w, (box.clientHeight - bar - 40) / h);
+      inner.style.zoom = String(Math.max(1, Math.min(3, k)));
+    };
+    btn.addEventListener('click', () => { (box.querySelector('.bftitle') as HTMLElement).textContent = document.querySelector('main h1')?.textContent?.trim() ?? ''; box.requestFullscreen().catch(() => {}); });
+    document.getElementById('bfx')?.addEventListener('click', () => document.exitFullscreen());
+    // Outside full screen, a bracket wider than the page column may use the whole window instead of scrolling sideways
+    const widen = () => box.querySelectorAll<HTMLElement>('.bwrap').forEach((b) => {
+      b.style.marginLeft = ''; b.style.maxWidth = '';
+      if (document.fullscreenElement === box || innerWidth < 700) return;
+      b.style.maxWidth = 'calc(100vw - 40px)';
+      const r = b.getBoundingClientRect(), over = r.right - (document.documentElement.clientWidth - 20);
+      if (over > 0) b.style.marginLeft = -Math.min(over, r.left - 20) + 'px';
+    });
+    const both = () => { widen(); fit(); };
+    widen();
+    document.addEventListener('fullscreenchange', both);
+    addEventListener('resize', both);
+  }
+</script>
 <script>
   // Hover a player: highlight them in every match (Challonge does this)
   document.querySelectorAll<SVGGElement>('svg.br g.p[data-p]').forEach((g) => {

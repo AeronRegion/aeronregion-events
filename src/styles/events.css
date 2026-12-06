@@ -643,3 +643,14 @@ html[data-theme='dark'] .errmark { color: #2e1a20; }
 .errline.ok { color: #2f6b3a; }
 html[data-theme='dark'] .errline.ok { color: #7fc58b; }
 .errlist { margin: .2rem 0 0; padding-left: 1.2rem; font-size: .88rem; color: var(--err); }
+
+/* Bracket full screen (Challonge-style): toolbar button, then the whole bracket scaled to the screen */
+.btools { display: flex; justify-content: flex-end; margin: 0 0 .6rem; }
+.btools .btn svg { vertical-align: -2px; margin-right: .4rem; }
+.bfbar { display: none; }
+.bfull:fullscreen { background: var(--petal); overflow: auto; padding: 0 24px 24px; }
+.bfull:fullscreen .bfbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; position: sticky; top: 0; left: 0; z-index: 2; background: var(--petal); padding: .7rem 0; }
+.bfull:fullscreen .bftitle { font-family: 'Rubik Variable', 'Rubik', system-ui, sans-serif; font-size: 1.2rem; }
+.bfull:fullscreen .bscale { width: fit-content; margin: 0 auto; }
+.bfull:fullscreen .bwrap { max-width: none; overflow: visible; }
+@media (max-width: 700px) { .btools { display: none; } }
