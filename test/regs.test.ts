@@ -72,3 +72,17 @@ test('No regulation (Cobbleverse events): a Mega is usable whenever its base is'
   assert.ok(!usable(findMon('Garchomp-Mega')!, banned), 'banning the species bans its Mega');
   assert.ok(!usable(findMon('Kyogre-Primal')!, t), 'Primal forms stay battle-only');
 });
+
+test('Allow Megas on a regulation event: Megas of allowed Pokémon and their stones pass', () => {
+  const r = rules('sm-doublesuu');
+  assert.ok(!usable(findMon('Gengar-Mega')!, r.team), 'off by default: no Megas in Scarlet/Violet');
+  r.team.allowMegas = true;
+  assert.ok(usable(findMon('Gengar-Mega')!, r.team));
+  const banned = r.team.bans.find((b) => findMon(b.replace(/^=/, ''))) ?? '';
+  const base = findMon(banned.replace(/^=/, ''));
+  if (base && !/-/.test(base.n)) assert.ok(!usable(findMon(base.n + '-Mega') ?? base, r.team), 'banned bases keep their Megas out');
+  const { issues } = checkTeam(set('Gengar', 'Gengarite', 'Cursed Body', ['Shadow Ball']), r, []);
+  assert.ok(!issues.some((x) => x.field === 'item'), JSON.stringify(issues));
+  r.team.allowMegas = false;
+  assert.ok(checkTeam(set('Gengar', 'Gengarite', 'Cursed Body', ['Shadow Ball']), r, []).issues.some((x) => x.field === 'item'), 'without the box the stone is refused');
+});

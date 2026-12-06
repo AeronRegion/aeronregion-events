@@ -81,3 +81,4 @@
 - 06 DEC 2026: /api/dex/events: public list of non-draft events with each one's legal Pokémon (ARdex names, from usable()), for the ARdex Teambuilder Format picker. CORS: dex.aeronregion.net only.
 - 06 DEC 2026: Events list: drafts show "Created by <name>" (Grant asked, to see who made each draft).
 - 06 DEC 2026: Events with no regulation (Cobbleverse): a Mega counts as allowed whenever its base Pokémon is (was never), so the ARdex Teambuilder no longer marks Megas Illegal for those events. Banning a species still bans its Mega. Team entry still uses base + Mega Stone.
+- 06 DEC 2026: Manage > Team: "Allow Megas" checkbox for regulation events (team.allowMegas): any Mega whose base is allowed, and Mega Stones pass the item check even in Scarlet/Violet tiers. Shown on the event page as "Megas: Allowed when the base Pokémon is"; ARdex picks it up through /api/dex/events. Events without a regulation always allow them.
