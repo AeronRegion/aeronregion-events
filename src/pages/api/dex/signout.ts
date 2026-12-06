@@ -1,9 +1,9 @@
-// Sign out from ARdex (fetch with credentials; a cross-site form POST would be stopped by Astro's origin check).
+// Sign out from ARdex or the main site (fetch with credentials; a cross-site form POST would be stopped by Astro's origin check).
 import type { APIRoute } from 'astro';
 import { endSession, SESSION_COOKIE, E } from '../../../lib/server';
-import { DEX_ORIGIN } from '../../../lib/teamsync';
+import { DEX_ORIGIN, MAIN_ORIGIN } from '../../../lib/teamsync';
 
-const ok = (o: string | null) => !!o && (o === DEX_ORIGIN || (E.DEV_LOGIN === '1' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o)));
+const ok = (o: string | null) => !!o && (o === DEX_ORIGIN || o === MAIN_ORIGIN || (E.DEV_LOGIN === '1' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o)));
 const h = (o: string | null): Record<string, string> => (ok(o) ? { 'Access-Control-Allow-Origin': o!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' } : { Vary: 'Origin' });
 
 export const OPTIONS: APIRoute = ({ request }) => new Response(null, { status: 204, headers: h(request.headers.get('Origin')) });

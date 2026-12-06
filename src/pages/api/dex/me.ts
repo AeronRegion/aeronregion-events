@@ -1,12 +1,12 @@
-// Who is signed in, for ARdex: {user: {name, role}} or 401 when signed out.
+// Who is signed in, for ARdex and the main site's Sign in menu: {user: {name, role}} or 401 when signed out.
 // ARdex's Admin section is only for Grant (03 DEC 2026: "just me"): `owner` is true for the account ids listed in
 // DEX_ADMIN_USERS (wrangler.jsonc vars, comma separated). Everyone else, other admins included, gets owner: false.
 import type { APIRoute } from 'astro';
 import { E } from '../../../lib/server';
-import { DEX_ORIGIN } from '../../../lib/teamsync';
+import { DEX_ORIGIN, MAIN_ORIGIN } from '../../../lib/teamsync';
 
 const allowed = (origin: string | null) =>
-  !!origin && (origin === DEX_ORIGIN || (E.DEV_LOGIN === '1' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)));
+  !!origin && (origin === DEX_ORIGIN || origin === MAIN_ORIGIN || (E.DEV_LOGIN === '1' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)));
 const cors = (origin: string | null): Record<string, string> => (allowed(origin)
   ? { 'Access-Control-Allow-Origin': origin!, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' }
   : { Vary: 'Origin' });

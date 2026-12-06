@@ -1,5 +1,6 @@
 ---
 import { mcHead } from '../lib/fmt';
+import ProviderIcon from '../components/ProviderIcon.astro';
 import '../styles/global.css';
 import '../styles/events.css';
 import { canHost, isAdmin, canManageUsers } from '../lib/server';
@@ -63,7 +64,16 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
                 <form method="post" action="/logout"><button>Sign out</button></form>
               </div>
             </div>
-          ) : <a href={`/login?next=${encodeURIComponent(path)}`} class="block">Sign in</a>}</div>
+          ) : (
+            <div class="dd acct">
+              <button type="button" aria-haspopup="true" aria-label="Sign in"><svg class="pi" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="5" r="3" fill="currentColor"/><path d="M2 15c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5z" fill="currentColor"/></svg><span class="un">Sign in</span><span class="car">▾</span></button>
+              <div class="menu amenu">
+                <p>One Aeron Region account for Events, ARdex and aeronregion.net.</p>
+                <a href={`/auth/google?next=${encodeURIComponent(path)}`}><ProviderIcon p="google" />Sign in with Google</a>
+                <a href={`/auth/discord?next=${encodeURIComponent(path)}`}><ProviderIcon p="discord" />Sign in with Discord</a>
+              </div>
+            </div>
+          )}</div>
         </nav>
       </div>
     </header>

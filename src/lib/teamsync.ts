@@ -46,14 +46,16 @@ export function merge(stored: TeamStore, incoming: TeamStore, now = Date.now()):
   return { teams, gone: keep };
 }
 
-/** Where sign-in may send people back to: this site (relative paths) or ARdex. */
+/** Where sign-in may send people back to: this site (relative paths), ARdex or the main site (aeronregion.net has the same Sign in menu since 05 DEC 2026). */
 export const DEX_ORIGIN = 'https://dex.aeronregion.net';
+export const MAIN_ORIGIN = 'https://aeronregion.net';
 export function safeNext(next: string | null | undefined, devOrigins: string[] = []): string {
   const n = next ?? '/';
-  if (n.startsWith('/') && !n.startsWith('//')) return n;
+  // relative paths only; /\x, /<tab>/x and // all read as another host in browsers
+  if (n.startsWith('/') && !/^\/[\/\\]/.test(n) && !/[\\\s]/.test(n)) return n;
   try {
     const u = new URL(n);
-    if (u.origin === DEX_ORIGIN || devOrigins.includes(u.origin)) return u.href;
+    if (u.origin === DEX_ORIGIN || u.origin === MAIN_ORIGIN || devOrigins.includes(u.origin)) return u.href;
   } catch {}
   return '/';
 }
