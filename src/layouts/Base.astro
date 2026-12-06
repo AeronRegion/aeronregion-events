@@ -51,9 +51,11 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
             </div>
           )}
           <button type="button" class="mode" id="mode" aria-label="Switch to dark mode" title="Dark mode"><span class="moon" aria-hidden="true">☾</span><span class="sun" aria-hidden="true">☀</span></button>
-          <a class="outl" href="https://dex.aeronregion.net">ARdex<span aria-hidden="true"> ↗</span></a>
-          <a class="outl two" href="https://aeronregion.net" title="Aeron Region main website"><span class="lbl"><span class="l1">Aeron Region ↗</span><small>Main website</small></span><span class="ar-s" aria-hidden="true">Main site</span></a>
-          {user ? (
+          {/* Site buttons: same order on all three sites (Aeron Region, ARdex, Events); the current site is filled */}
+          <a class="outl" data-s="ar" href="https://aeronregion.net" title="Aeron Region main website"><span class="lbl">Aeron Region</span><span class="ar-s" aria-hidden="true">Main site</span><span class="arr" aria-hidden="true"> ↗</span></a>
+          <a class="outl" data-s="dex" href="https://dex.aeronregion.net">ARdex<span class="arr" aria-hidden="true"> ↗</span></a>
+          <a class="outl cur" data-s="ev" href="/" aria-current="true" title="You're on AR Events">Events</a>
+          <div class="rslot">{user ? (
             <div class="dd acct">
               <button type="button" aria-haspopup="true" class:list={{ active: on('/account') }}>{(user.ign || user.avatar) && <img class="av-h" src={mcHead(user.ign) || user.avatar!} alt="" width="24" height="24" />}<span class="un">{user.nickname || user.ign || user.name}</span><span class="car">▾</span></button>
               <div class="menu">
@@ -61,7 +63,7 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
                 <form method="post" action="/logout"><button>Sign out</button></form>
               </div>
             </div>
-          ) : <a href={`/login?next=${encodeURIComponent(path)}`} class="block">Sign in</a>}
+          ) : <a href={`/login?next=${encodeURIComponent(path)}`} class="block">Sign in</a>}</div>
         </nav>
       </div>
     </header>

@@ -28,6 +28,14 @@ main { padding: 2rem 0 1rem; }
 .av-h { width: 24px; height: 24px; image-rendering: auto; border: 2px solid #000; }
 .outl { font-family: var(--font-ui); font-weight: 600; font-size: .92rem; color: var(--on-brick); text-decoration: none; padding: .32rem .8rem; border: 2px solid var(--brick); white-space: nowrap; }
 .outl:hover { background: var(--brick); color: #fff; }
+.outl:active { box-shadow: inset 0 1px 3px rgb(0 0 0 / .35); }
+.outl:focus-visible { outline: 2px solid #59c4fb; outline-offset: 1px; }
+/* shared top bar (same on aeronregion.net and ARdex): site buttons in a fixed order, current site filled, account in a fixed-width right slot */
+.outl.cur { background: var(--brick); color: #fff; cursor: default; }
+.rslot { display: flex; justify-content: flex-end; }
+@media (max-width: 1200px) { .outl.cur { display: none; } }
+@media (min-width: 1201px) { .rslot { width: 132px; } [data-s] { display: inline-flex; align-items: center; justify-content: center; column-gap: .25em; box-sizing: border-box; white-space: nowrap; } [data-s="ar"] { width: 142px; } [data-s="dex"] { width: 94px; } [data-s="ev"] { width: 98px; } }
+.rslot .acct > button { max-width: 132px; } .rslot .acct .un { overflow: hidden; text-overflow: ellipsis; }
 .mode { background: none; border: 2px solid var(--brick); color: var(--on-brick); font-size: 1rem; line-height: 1; width: 2.1rem; height: 2.1rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .mode:hover { background: var(--brick); }
 .mode .sun { display: none; }
@@ -38,7 +46,9 @@ html[data-theme='dark'] .mode .moon { display: none; }
   .bar { flex-wrap: wrap; height: auto; padding-top: .4rem; column-gap: .5rem; justify-content: flex-start; }
   .nav { display: contents; }
   .brand { flex: 1 1 0; min-width: 0; height: 44px; overflow: hidden; }
-  .mode, .outl, .site-header .block, .nav > .acct { order: 1; }
+  .mode, .outl, .site-header .block, .nav .acct { order: 1; }
+  .rslot { display: contents; }
+  .outl.cur { display: none; }
   .nav > .link, .nav > .dd:not(.acct) { order: 3; margin-right: .9rem; }
   .nav::before { content: ''; order: 2; flex-basis: 100%; height: 0; }
   .link, .dd > button { height: 40px; font-size: .95rem; }
@@ -308,15 +318,12 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
 
 .outl .ar-s { display: none; }
 @media (max-width: 480px) { .outl .ar-s { display: inline; } }
-.outl.two { padding-top: .12rem; padding-bottom: .12rem; line-height: 1.1; }
-.outl.two .lbl { display: grid; text-align: center; }
-.outl.two .l1 { white-space: nowrap; }
-.outl.two small { font-weight: 500; font-size: .68rem; color: var(--on-brick-soft); }
-@media (max-width: 480px) { .outl.two { padding-top: .3rem; padding-bottom: .3rem; } .outl.two .lbl { display: none; } }
 /* phones: the two outside links sit on the tab row (right side) so the name keeps its room */
 @media (max-width: 480px) {
   .nav > .outl { order: 4; height: 30px; align-self: center; display: inline-flex; align-items: center; }
-  .nav > .outl:first-of-type { margin-left: auto; }
+  .nav > [data-s="ar"] { margin-left: auto; }
+  .outl .arr { display: none; }
+  .nav > .outl.cur { display: none; }
 }
 
 /* ── Sheet room lobby ── */
