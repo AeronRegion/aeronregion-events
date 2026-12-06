@@ -61,3 +61,14 @@ test('removing a ban lets the Pokémon back in (pool stays)', () => {
   r.team.bans = r.team.bans.filter((b) => b !== 'Flutter Mane');
   assert.ok(usable(findMon('Flutter Mane')!, r.team));
 });
+
+test('No regulation (Cobbleverse events): a Mega is usable whenever its base is', () => {
+  const t = defaultRules().team;
+  assert.ok(usable(findMon('Garchomp-Mega')!, t));
+  assert.ok(usable(findMon('Charizard-Mega-X')!, t));
+  assert.ok(usable(findMon('Tatsugiri-Curly-Mega')!, t), 'form-named Megas find their base');
+  assert.ok(usable(findMon('Garchomp')!, { ...t, bans: ['=Garchomp-Mega'] }) && !usable(findMon('Garchomp-Mega')!, { ...t, bans: ['=Garchomp-Mega'] }), 'an exact Mega ban leaves the base');
+  const banned = { ...t, bans: ['Garchomp'] };
+  assert.ok(!usable(findMon('Garchomp-Mega')!, banned), 'banning the species bans its Mega');
+  assert.ok(!usable(findMon('Kyogre-Primal')!, t), 'Primal forms stay battle-only');
+});

@@ -65,11 +65,12 @@ export const isBanned = (m: Mon, bans: string[]) => {
   return sets.exact.has(n) || sets.any.has(n) || sets.any.has(base);
 };
 
-/** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form (Megas only where the regulation allows them). */
+/** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form (Megas: the regulation's list, or with no regulation whenever the base is usable). */
 export const usable = (m: Mon, t: Rules['team']) => {
   const reg = regById(t.reg);
   if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n)) return false;
-  if (/-Mega/.test(m.n)) return !!reg && reg.megas.length > 0 && inPool(m, reg);
+  // Megas: a regulation's own Mega list decides; with no regulation (Cobbleverse events) a Mega is usable whenever its base is (Grant, 06 DEC 2026: "if they have a mega, allow them"; form-named ones like Tatsugiri-Curly-Mega use the stored base)
+  if (/-Mega/.test(m.n)) { if (reg) return reg.megas.length > 0 && inPool(m, reg); const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
   return inPool(m, reg);
 };
 
