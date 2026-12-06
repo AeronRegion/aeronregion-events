@@ -1,6 +1,7 @@
 // Showdown team text -> sets, and checks against an event's rules and the player's draw.
 import { findMon, findItem, findMove, toId, letterOf, isMegaStone, type Mon } from './dex.ts';
 import { OHKO_MOVES, type Rules } from './rules.ts';
+import { regById, inPool, itemInGame, GAME_NAME } from './regs.ts';
 
 export type PokeSet = { species: string; nickname?: string; item?: string; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; moves: string[] };
 
@@ -64,6 +65,14 @@ export const isBanned = (m: Mon, bans: string[]) => {
   return sets.exact.has(n) || sets.any.has(n) || sets.any.has(base);
 };
 
+/** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form (Megas only where the regulation allows them). */
+export const usable = (m: Mon, t: Rules['team']) => {
+  const reg = regById(t.reg);
+  if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n)) return false;
+  if (/-Mega/.test(m.n)) return !!reg && reg.megas.length > 0 && inPool(m, reg);
+  return inPool(m, reg);
+};
+
 /** Counts as restricted under this event's rules (its groups, plus the extra list). */
 export const restrictedBy = (m: Mon, t: Rules['team']) => ((!!m.g && t.restrictedGroups.some((g) => m.g!.includes(g))) || isBanned(m, t.restrictedExtra)) && !isBanned(m, t.restrictedExclude ?? []);
 
@@ -79,6 +88,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
   const issues: Issue[] = [];
   const add = (slot: number | null, field: Issue['field'], msg: string, value?: string) => issues.push({ slot, field, msg, ...(value ? { value } : {}) });
   const t = rules.team;
+  const reg = regById(t.reg);
   const sets: PokeSet[] = [];
   const mons: Mon[] = [];
   const slotOf: number[] = []; // sets/mons index -> slot
@@ -93,8 +103,10 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (s.ability && !m.ab.some((a) => toId(a) === toId(s.ability!))) add(i, 'ability', `${m.n} can't have ${s.ability}.`);
     else if (s.ability) set.ability = m.ab.find((a) => toId(a) === toId(s.ability!));
     if (isBanned(m, t.bans)) add(i, 'species', `${m.n} is banned.`);
+    else if (reg && !inPool(m, reg)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
     if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
+    else if (set.item && reg && !itemInGame(set.item, reg)) add(i, 'item', `${m.n}: ${set.item} isn't in ${GAME_NAME[reg.game]} for ${reg.name}.`);
     if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) add(i, 'ability', `${m.n}: ${set.ability} is banned.`);
     const req = t.require ?? { item: t.fullSets, ability: t.fullSets, moves: t.fullSets, tera: false };
     if (req.item && !set.item) add(i, 'item', `${m.n}: add its item.`);

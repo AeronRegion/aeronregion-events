@@ -1,0 +1,65 @@
+// Regulations and tiers hosts can start from (VGC regs A-J, Champions M-A to M-D, Smogon tiers incl. Little Cup).
+// src/data/regs.json is written by ARdex's scripts/regs.mjs from Showdown's own rules; ARdex shows the same data at /formats/.
+import data from '../data/regs.json' with { type: 'json' };
+import { mons, toId, type Mon } from './dex.ts';
+import { defaultRules, formatLabel, regNames, type Rules } from './rules.ts';
+
+export type Reg = {
+  id: string; group: string; name: string; when: string | null; showdown: string; game: 'sv' | 'champions';
+  gameType: string; level: number; teamSize: number; picked: number | null; speciesClause: boolean; itemClause: boolean;
+  restrictedMax: number; restricted: string[]; pool: string[]; megas: string[]; banned: string[]; items: string[]; megaBans: string[];
+  banMoves: string[]; banAbilities: string[]; banItems: string[]; rules: string[];
+};
+// 1v1 (bring 3 pick 1) and 2v2 Doubles (bring 4 pick 2) don't fit the event team formats
+export const REGS = ((data as any).formats as Reg[]).filter((r) => !['sm-1v1', 'sm-2v2doubles'].includes(r.id));
+for (const r of REGS) regNames[r.id] = `${r.name} (${r.group})`;
+export const regById = (id: string | undefined) => (id ? REGS.find((r) => r.id === id) ?? null : null);
+export const REG_GROUPS = [...new Set(REGS.map((r) => r.group))];
+export const regLabel = (r: Reg) => `${r.name}${r.group.startsWith('Smogon') ? '' : ` (${r.group.replace('VGC: ', '')})`}`;
+export const GAME_NAME = { sv: 'Scarlet & Violet', champions: 'Pokémon Champions' } as const;
+
+// Fast lookups (the Worker checks 1,000+ Pokémon per page)
+const cache = new Map<string, { pool: Set<string>; items: Set<string> }>();
+const sets = (r: Reg) => {
+  let c = cache.get(r.id);
+  if (!c) { c = { pool: new Set([...r.pool, ...r.megas].map(toId)), items: new Set(r.items.map(toId)) }; cache.set(r.id, c); }
+  return c;
+};
+/** The Pokémon exists in this regulation's game / Pokédex (bans are checked separately, so hosts can unban). */
+export const inPool = (m: Mon, reg: Reg | null) => !reg || sets(reg).pool.has(toId(m.n));
+/** The item is in this regulation's game. */
+export const itemInGame = (item: string, reg: Reg | null) => !reg || sets(reg).items.has(toId(item));
+
+/** Ban entries for a list of banned forms: the whole species when every form in the pool is banned, else "=Form". */
+function banEntries(r: Reg): string[] {
+  const banned = new Set(r.banned.map(toId)), pool = new Set(r.pool.map(toId));
+  const out: string[] = [], done = new Set<string>();
+  for (const name of r.banned) {
+    const m = mons.find((x) => toId(x.n) === toId(name)); if (!m) continue;
+    if (done.has(m.b)) continue;
+    const forms = mons.filter((x) => x.b === m.b && pool.has(toId(x.n)));
+    if (forms.every((x) => banned.has(toId(x.n)))) { out.push(m.b); done.add(m.b); }
+    else out.push(`=${m.n}`);
+  }
+  return out;
+}
+
+/** Applies a regulation to an event's rules: team settings, bans and restricted list. The draw and bracket stay as they were. */
+export function applyReg(r0: Rules, reg: Reg): Rules {
+  const r: Rules = structuredClone(r0);
+  const d = defaultRules().team;
+  r.team = {
+    ...d, require: r0.team.require ?? d.require, reg: reg.id,
+    size: reg.teamSize, level: reg.level, speciesClause: reg.speciesClause, itemClause: reg.itemClause,
+    restrictedMax: reg.restrictedMax, restrictedGroups: [], restrictedExtra: reg.restricted.map((n) => `=${n}`), restrictedExclude: [],
+    bans: banEntries(reg), banMoves: [...reg.banMoves], banAbilities: [...reg.banAbilities], banItems: [...reg.banItems, ...reg.megaBans], banOHKO: false,
+  };
+  r.team.fullSets = r.team.require.item && r.team.require.ability && r.team.require.moves;
+  r.style = reg.group.startsWith('VGC') ? 'vgc' : reg.gameType === 'doubles' ? 'doubles' : 'singles';
+  r.bring = reg.picked === 4 && reg.teamSize === 6 ? '6p4' : '6v6';
+  r.sheets = reg.rules.includes('Open Team Sheets') ? 'open' : 'closed';
+  r.format = formatLabel(r);
+  return r;
+}
+
+export const ardexUrl = (reg: Reg) => `https://dex.aeronregion.net/formats/${reg.id}/`;

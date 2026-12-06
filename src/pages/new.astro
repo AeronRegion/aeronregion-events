@@ -1,7 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import { db, canHost, uid, log } from '../lib/server';
-import { PRESETS } from '../lib/rules';
+import { PRESETS, defaultRules } from '../lib/rules';
+import { REGS, REG_GROUPS, regById, applyReg } from '../lib/regs';
 import { str, msg, localToIso, num, safeUrl } from '../lib/page';
 const user = Astro.locals.user;
 if (!canHost(user)) return Astro.redirect('/login?next=/new');
@@ -10,7 +11,9 @@ const f0 = Astro.request.method === 'POST' ? await Astro.request.formData() : nu
 if (f0) {
   const name = str(f0, 'name').slice(0, 80);
   const slug = (str(f0, 'slug') || name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
-  const preset = PRESETS[str(f0, 'preset')] ?? PRESETS.vgc;
+  const pick = str(f0, 'preset');
+  const reg = pick.startsWith('reg:') ? regById(pick.slice(4)) : null;
+  const preset = reg ? { rules: () => applyReg(defaultRules(), reg) } : PRESETS[pick] ?? PRESETS.vgc;
   const tz = num(f0, 'tz');
   if (!name || !slug) error = 'Give the event a name.';
   else {
@@ -31,7 +34,7 @@ if (f0) {
   <form method="post" class="panel form" style="max-width:36rem">
     <input type="hidden" name="tz" />
     <label>Name <input class="field" name="name" required maxlength="80" value={f0 ? str(f0, 'name') : ''} placeholder="Alphabet Draw Tournament" /></label>
-    <label>Format <select class="field" name="preset">{['vgc', 'alphabet', 'monotype'].map((k) => <option value={k}>{PRESETS[k].label}</option>)}</select><small>A starting point. Every setting can be changed after.</small></label>
+    <label>Format <select class="field" name="preset"><optgroup label="Aeron Region">{['vgc', 'alphabet', 'monotype'].map((k) => <option value={k}>{PRESETS[k].label}</option>)}</optgroup>{REG_GROUPS.map((g) => <optgroup label={g}>{REGS.filter((x) => x.group === g).map((x) => <option value={`reg:${x.id}`}>{x.name}{x.group.startsWith('Smogon') ? ` (${x.gameType === 'doubles' ? 'doubles' : 'singles'}, Level ${x.level})` : x.when ? ` · ${x.when}` : ''}</option>)}</optgroup>)}</select><small>A starting point. Regulations and Smogon tiers fill in the official bans and restricted list. Every setting can be changed after, and a draw can be added to any of them.</small></label>
     <label>Rules link <small>optional: PDF, Google Doc or Discord post</small><input class="field" name="rules_url" type="url" value={f0 ? str(f0, 'rules_url') : ''} placeholder="https://…" /></label>
     <div class="two">
       <label>Sign-ups close <small>teams lock then</small><input class="field" type="datetime-local" name="closes" /></label>

@@ -28,6 +28,7 @@ export type TeamRules = {
   restrictedExtra: string[];  // more Pokémon that count as restricted (same syntax as bans)
   restrictedExclude?: string[]; // Pokémon taken off the restricted list even though their group counts
   banOHKO: boolean;       // Fissure, Guillotine, Horn Drill, Sheer Cold
+  reg?: string;           // regulation/tier id from regs.json: only Pokémon and items in its game/Pokédex are allowed
 };
 
 export const OHKO_MOVES = ['Fissure', 'Guillotine', 'Horn Drill', 'Sheer Cold'];
@@ -57,6 +58,9 @@ export const STYLES: [Rules['style'], string][] = [['singles', 'Singles'], ['dou
 export const BRINGS: [Rules['bring'], string][] = [['6v6', '6v6'], ['3v3', '3v3'], ['6p4', 'Bring 6 pick 4']];
 export const formatLabel = (r: Pick<Rules, 'style' | 'bring'>) =>
   `${STYLES.find((s) => s[0] === r.style)?.[1] ?? 'VGC'}, ${(BRINGS.find((b) => b[0] === r.bring)?.[1] ?? 'Bring 6 pick 4').replace('Bring', 'bring')}`;
+
+/** Filled in by regs.ts (kept here as names only, so rules.ts doesn't load the regulation data). */
+export const regNames: Record<string, string> = {};
 
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -140,6 +144,7 @@ export function describe(r: Rules): [string, string][] {
     if (d.kind === 'colors') out.push(['Colors', 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia)']);
   }
   const t = r.team;
+  if (t.reg) out.push(['Regulation', regNames[t.reg] ?? t.reg]);
   out.push(['Team', `${t.size} Pokémon, Level ${t.level}${t.speciesClause ? ', no duplicate Pokédex numbers' : ''}${t.itemClause ? ', no duplicate items' : ''}`]);
   if (t.restrictedMax >= 0) out.push(['Restricted slots', `${t.restrictedMax} (${[...RESTRICT_GROUPS.filter(([g]) => t.restrictedGroups.includes(g)).map(([, l]) => l), ...(t.restrictedExtra.length ? ['listed Pokémon'] : [])].join(', ') || 'listed Pokémon'})`]);
   if (t.banOHKO) out.push(['OHKO moves', 'Banned (Fissure, Guillotine, Horn Drill, Sheer Cold)']);

@@ -8,6 +8,7 @@ import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
+import { REGS, REG_GROUPS, regById, applyReg, ardexUrl } from '../../../lib/regs';
 import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
 import { str, num, bool, lines, msg, localToIso, safeUrl } from '../../../lib/page';
 import { fmtDateTime } from '../../../lib/fmt';
@@ -18,6 +19,7 @@ if (!ev) return new Response('Event not found', { status: 404 });
 if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/manage`);
 const base = `/e/${ev.slug}`;
 const auto = Astro.request.headers.get('x-autosave') === '1';
+const curReg = regById(ev.rules.team.reg);
 const back = (text: string, kind: 'ok' | 'bad' = 'ok') => auto
   ? new Response(JSON.stringify({ text, kind }), { status: kind === 'bad' ? 400 : 200, headers: { 'Content-Type': 'application/json' } })
   : Astro.redirect(msg(Astro.url, text, kind));
@@ -48,6 +50,20 @@ if (Astro.request.method === 'POST') {
         await log(ev.id, user!.id, 'details');
         return back('Details saved.');
       }
+      case 'reg': {
+        const id = str(f, 'reg');
+        const reg = regById(id);
+        if (id && !reg) return back('Unknown regulation.', 'bad');
+        let r = normalizeRules(ev.rules);
+        if (reg) r = applyReg(r, reg); else delete r.team.reg;
+        await set('rules_json = ?', JSON.stringify(r));
+        for (const e of await getEntries(ev.id)) if (e.team_text != null) {
+          const c = checkTeam(e.team_text, r, e.draw?.kept ?? []);
+          await db().prepare('UPDATE entries SET team_json = ?, team_errors = ? WHERE id = ?').bind(JSON.stringify(c.sets), JSON.stringify(c.errors), e.id).run();
+        }
+        await log(ev.id, user!.id, 'regulation', id || 'none');
+        return back(reg ? `Now using ${reg.name}: team settings, ban list and restricted list replaced, and every team re-checked.` : 'Regulation removed: any Pokémon not on the ban list is allowed.');
+      }
       case 'rules': {
         const r = normalizeRules(ev.rules);
         r.style = (['singles', 'doubles', 'triples', 'vgc'].includes(str(f, 'style')) ? str(f, 'style') : r.style) as any;
@@ -70,7 +86,7 @@ if (Astro.request.method === 'POST') {
           restrictedExtra: lines(str(f, 'trextra')).filter((x) => !bans.includes(x)),
           restrictedExclude: lines(str(f, 'trexcl')),
           banOHKO: bool(f, 'tohko'),
-          bans, banMoves: lines(str(f, 'tbanmoves')), banAbilities: lines(str(f, 'tbanabilities')), banItems: lines(str(f, 'tbanitems')) };
+          bans, banMoves: lines(str(f, 'tbanmoves')), banAbilities: lines(str(f, 'tbanabilities')), banItems: lines(str(f, 'tbanitems')), reg: r.team.reg };
         await set('rules_json = ?', JSON.stringify(r));
         // re-check every submitted team against the new rules
         for (const e of await getEntries(ev.id)) if (e.team_text != null) {
@@ -290,6 +306,22 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       <label>Note for players <small>optional; only entrants see it (room password…)</small><textarea class="field" name="private_note" rows="2" style="font-family:inherit !important">{ev.private_note}</textarea></label>
       <noscript><div><button class="btn primary">Save</button></div></noscript>
     </form>
+
+    <section class="panel form" id="regulation">
+      <h2>Regulation</h2>
+      {curReg
+        ? <p>Using <b>{curReg.name}</b> <span class="soft">({curReg.group})</span>: only Pokémon and items from its game and Pokédex are allowed, on top of the ban list below. <a href={ardexUrl(curReg)} target="_blank" rel="noopener">Its rules on ARdex ↗</a></p>
+        : <p class="soft">None: any Pokémon not on the ban list is allowed.</p>}
+      <form method="post" class="row" onsubmit="return confirm('Use this regulation? It replaces the team settings, ban list and restricted list (the draw and bracket stay), and re-checks every submitted team.')">
+        <input type="hidden" name="action" value="reg" />
+        <select class="field" name="reg" aria-label="Regulation" style="max-width:22rem">
+          <option value="" selected={!curReg}>None (custom ban list only)</option>
+          {REG_GROUPS.map((g) => <optgroup label={g}>{REGS.filter((x) => x.group === g).map((x) => <option value={x.id} selected={curReg?.id === x.id}>{x.name}{x.when ? ` · ${x.when}` : ''}</option>)}</optgroup>)}
+        </select>
+        <button class="btn">Use this regulation</button>
+      </form>
+      <p class="hint">Fills in the official rules: team size, level, clauses, restricted Pokémon and every banned Pokémon, move, ability and item, from Pokémon Showdown's rules. Change anything after.</p>
+    </section>
 
     <form method="post" data-autosave class="stack">
       <input type="hidden" name="action" value="rules" />

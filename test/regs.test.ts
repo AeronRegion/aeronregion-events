@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkTeam, usable } from '../src/lib/team.ts';
+import { defaultRules, describe } from '../src/lib/rules.ts';
+import { regById, applyReg } from '../src/lib/regs.ts';
+import { findMon } from '../src/lib/dex.ts';
+
+const rules = (id: string) => applyReg(defaultRules(), regById(id)!);
+const set = (name: string, item: string, ability: string, moves = ['Protect']) => `${name} @ ${item}\nAbility: ${ability}\n- ${moves.join('\n- ')}`;
+const six = (sets: string[]) => sets.join('\n\n');
+
+test('Little Cup: unevolved Pokémon only, its own bans, Level 5', () => {
+  const r = rules('sm-lc');
+  assert.equal(r.team.level, 5);
+  assert.equal(r.style, 'singles');
+  assert.ok(usable(findMon('Mudbray')!, r.team));
+  assert.ok(!usable(findMon('Mudsdale')!, r.team), 'evolved Pokémon are out');
+  assert.ok(!usable(findMon('Dunsparce')!, r.team), 'Dunsparce is banned in LC');
+  assert.ok(!usable(findMon('Pikachu')!, r.team), 'middle stages are out');
+  const team = six([set('Mudbray', 'Eviolite', 'Stamina', ['Earthquake']), set('Gastly', 'Focus Sash', 'Levitate', ['Shadow Ball']), set('Snivy', 'Berry Juice', 'Contrary', ['Leaf Storm']),
+    set('Foongus', 'Eviolite', 'Regenerator', ['Spore']), set('Mareanie', 'Choice Scarf', 'Regenerator', ['Toxic']), set('Chinchou', 'Life Orb', 'Volt Absorb', ['Scald'])]);
+  const c = checkTeam(team, r, []);
+  assert.ok(c.errors.some((e) => /Gastly is banned/.test(e)));
+  assert.ok(c.errors.some((e) => /Snivy is banned/.test(e)));
+  assert.ok(c.errors.some((e) => /Sticky Web|Mudbray/.test(e)) === false);
+});
+
+test('Reg H bans Paradox and Legendary Pokémon, allows the rest', () => {
+  const r = rules('reg-h');
+  assert.equal(r.bring, '6p4');
+  assert.equal(r.team.restrictedMax, -1);
+  for (const n of ['Flutter Mane', 'Iron Hands', 'Raging Bolt', 'Chien-Pao', 'Ogerpon', 'Koraidon']) assert.ok(!usable(findMon(n)!, r.team), n);
+  for (const n of ['Incineroar', 'Ursaluna-Bloodmoon', 'Archaludon', 'Sinistcha']) assert.ok(usable(findMon(n)!, r.team), n);
+});
+
+test('Reg A: Paldea Pokédex only', () => {
+  const r = rules('reg-a');
+  assert.ok(usable(findMon('Garchomp')!, r.team));
+  assert.ok(!usable(findMon('Incineroar')!, r.team), 'not in the Paldea Pokédex');
+});
+
+test('Reg G: one restricted Pokémon', () => {
+  const r = rules('reg-g');
+  assert.equal(r.team.restrictedMax, 1);
+  const team = six([set('Miraidon', 'Choice Specs', 'Hadron Engine'), set('Koraidon', 'Life Orb', 'Orichalcum Pulse'), set('Incineroar', 'Sitrus Berry', 'Intimidate'),
+    set('Amoonguss', 'Rocky Helmet', 'Regenerator'), set('Farigiraf', 'Throat Spray', 'Armor Tail'), set('Ursaluna', 'Flame Orb', 'Guts')]);
+  assert.ok(checkTeam(team, r, []).errors.some((e) => /Only 1 restricted/.test(e)));
+  assert.ok(describe(r).some(([k, v]) => k === 'Regulation' && /Regulation G/.test(v)));
+});
+
+test('Champions: items that are not in the game, Mega Stones above the tier', () => {
+  const ma = rules('reg-m-a');
+  const c = checkTeam(set('Incineroar', 'Assault Vest', 'Intimidate'), ma, []);
+  assert.ok(c.errors.some((e) => /Assault Vest isn't in Pokémon Champions/.test(e)), 'Assault Vest came later');
+  const ou = rules('ch-ou');
+  assert.ok(ou.team.banItems.includes('Gengarite'), 'Mega Gengar is Uber in Champions OU');
+});
+
+test('removing a ban lets the Pokémon back in (pool stays)', () => {
+  const r = rules('reg-h');
+  r.team.bans = r.team.bans.filter((b) => b !== 'Flutter Mane');
+  assert.ok(usable(findMon('Flutter Mane')!, r.team));
+});

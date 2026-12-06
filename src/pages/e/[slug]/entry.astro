@@ -5,7 +5,7 @@ import EvHead from '../../../components/EvHead.astro';
 import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, uid, log, runsEvent, recalledDraw } from '../../../lib/server';
-import { checkTeam, isBanned, restrictedBy } from '../../../lib/team';
+import { checkTeam, isBanned, restrictedBy, usable } from '../../../lib/team';
 import { fullyRevealed, publicDraw } from '../../../lib/draw';
 import { OHKO_MOVES } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
@@ -66,7 +66,7 @@ const letterTier: Record<string, number> = (() => {
   if (d.kind !== 'letters') return {};
   const counts = new Map<string, Set<string>>();
   for (const m of mons) {
-    if (isBanned(m, ev.rules.team.bans) || /-(Mega|Gmax|Totem|Primal)/.test(m.n)) continue;
+    if (!usable(m, ev.rules.team) || /-Mega/.test(m.n)) continue;
     const L = letterOf(m, d.ironSurname, d.letterOverrides);
     (counts.get(L) ?? counts.set(L, new Set()).get(L)!).add(m.b);
   }
@@ -81,9 +81,9 @@ const RARITY = [['Gold', '#e4ae39'], ['Red', '#eb4b4b'], ['Pink', '#d32ce6'], ['
 const legend = RARITY.map(([name, col], k) => ({ name, col, letters: Object.keys(letterTier).filter((L) => letterTier[L] === 4 - k).sort((a, b) => letterCount[b] - letterCount[a]) })).filter((r) => r.letters.length);
 const showTera = ev.rules.team.require.tera || ev.rules.style === 'vgc';
 const opened = fullyRevealed(st);
-const legal = st?.stage === 'done' && opened ? mons.filter((m) => !isBanned(m, ev.rules.team.bans) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
+const legal = st?.stage === 'done' && opened ? mons.filter((m) => usable(m, ev.rules.team) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
 // Names the team builder suggests: the draw's legal list, or everyone not banned
-const allowed = (st?.stage === 'done' && opened ? legal : mons.filter((m) => !isBanned(m, ev.rules.team.bans) && !/-(Mega|Gmax|Totem)$|-Mega-/.test(m.n))).map((m) => m.n);
+const allowed = (st?.stage === 'done' && opened ? legal : mons.filter((m) => usable(m, ev.rules.team) && !/-(Mega|Gmax|Totem)$|-Mega-/.test(m.n))).map((m) => m.n);
 const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829', Water: '#2980ef', Electric: '#fac000', Grass: '#3fa129', Ice: '#3dcef3', Fighting: '#ff8000', Poison: '#9141cb', Ground: '#915121', Flying: '#81b9ef', Psychic: '#ef4179', Bug: '#91a119', Rock: '#afa981', Ghost: '#704170', Dragon: '#5060e1', Dark: '#624d4e', Steel: '#60a1b8', Fairy: '#ef70ef' };
 ---
 <Base title={`Team Submission: ${ev.name}`}>
