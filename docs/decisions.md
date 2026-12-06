@@ -16,3 +16,6 @@
 
 ## Bracket full screen (05 DEC 2026)
 Grant: brackets looked squished; Challonge has a full screen button that fits the bracket to your screen. The Bracket tab has a "Full screen" button (hidden on phones and where the browser has no Fullscreen API): the bracket area goes full screen and is zoomed to fit width and height (never below 1x, max 3x). Wide brackets also break out of the 1080px column on desktop so the finals aren't cut off.
+
+## Standard clauses, no player note, plain regulation names (06 DEC 2026)
+Grant asked for clause buttons that add to About, no "Note for players", acronyms explained (LC - Little Cup) and no dates on regulations ("it's messy"). Clause buttons only add text, so anything the site enforces with a real setting (Species/Item Clause checkboxes, one sign-up each, teams locking at sign-up close, move bans like Evasion Clause) is not a button: a text clause could contradict the setting (ban Double Team/Minimize in the move picker instead). No "screenshot your result" clause because hosts enter every result. PU has no expansion (not a real acronym). The private_note column stays in D1 but nothing reads or writes it.

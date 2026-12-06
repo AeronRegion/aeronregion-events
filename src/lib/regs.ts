@@ -15,6 +15,17 @@ export const REGS = ((data as any).formats as Reg[]).filter((r) => !['sm-1v1', '
 for (const r of REGS) regNames[r.id] = `${r.name} (${r.group})`;
 export const regById = (id: string | undefined) => (id ? REGS.find((r) => r.id === id) ?? null : null);
 export const REG_GROUPS = [...new Set(REGS.map((r) => r.group))];
+/** What the short names stand for, shown next to them in pickers (Grant, 06 DEC 2026: "LC - Little Cup"). */
+export const TIER_NAMES: Record<string, string> = {
+  OU: 'OverUsed', UU: 'UnderUsed', RU: 'RarelyUsed', NU: 'NeverUsed', ZU: 'ZeroUsed', LC: 'Little Cup',
+};
+/** "LC (Little Cup)", "Doubles OU (OverUsed)"; names without an acronym stay as they are. No dates. */
+export const regOption = (r: Reg) => {
+  const ab = r.name.split(' ').pop()!;
+  return TIER_NAMES[ab] ? `${r.name} (${TIER_NAMES[ab]})` : r.name;
+};
+/** Picker group names with VGC spelled out once. */
+export const groupLabel = (g: string) => g.replace(/^VGC:/, 'VGC (Video Game Championships):');
 export const regLabel = (r: Reg) => `${r.name}${r.group.startsWith('Smogon') ? '' : ` (${r.group.replace('VGC: ', '')})`}`;
 export const GAME_NAME = { sv: 'Scarlet & Violet', champions: 'Pokémon Champions' } as const;
 

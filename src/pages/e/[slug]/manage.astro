@@ -8,7 +8,8 @@ import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam } from '../../../lib/team';
-import { REGS, REG_GROUPS, regById, applyReg, ardexUrl } from '../../../lib/regs';
+import { REGS, REG_GROUPS, regById, applyReg, ardexUrl, regOption, groupLabel } from '../../../lib/regs';
+import { CLAUSES } from '../../../lib/clauses';
 import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
 import { str, num, bool, lines, msg, localToIso, safeUrl } from '../../../lib/page';
 import { fmtDateTime } from '../../../lib/fmt';
@@ -45,8 +46,8 @@ if (Astro.request.method === 'POST') {
       }
       case 'details': {
         const tz = num(f, 'tz');
-        await set('name = ?, description = ?, rewards = ?, rules_url = ?, private_note = ?, starts_at = ?, reg_closes_at = ?',
-          str(f, 'name').slice(0, 80) || ev.name, str(f, 'description'), str(f, 'rewards'), safeUrl(str(f, 'rules_url')), str(f, 'private_note'), localToIso(str(f, 'starts'), tz), localToIso(str(f, 'closes'), tz));
+        await set('name = ?, description = ?, rewards = ?, rules_url = ?, starts_at = ?, reg_closes_at = ?',
+          str(f, 'name').slice(0, 80) || ev.name, str(f, 'description'), str(f, 'rewards'), safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), tz), localToIso(str(f, 'closes'), tz));
         await log(ev.id, user!.id, 'details');
         return back('Details saved.');
       }
@@ -296,27 +297,30 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         <label>Sign-ups close <small>teams lock then</small><input class="field" type="datetime-local" name="closes" data-iso={ev.reg_closes_at ?? ''} /></label>
         <label>Event starts <small>your local time</small><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></label>
       </div>
-      <label>About <small>optional</small><textarea class="field" name="description" rows="3" style="font-family:inherit !important">{ev.description}</textarea></label>
+      <label>About <small>optional</small><textarea class="field" name="description" id="about" rows="5" style="font-family:inherit !important">{ev.description}</textarea></label>
+      <div class="clauses">
+        <span class="lbl">Standard clauses <small>click to add or remove</small></span>
+        <div class="row">{CLAUSES.map((c) => <button type="button" class="btn sm2 clause" data-text={'• ' + c.text} title={c.text} aria-pressed="false">{c.label}</button>)}</div>
+      </div>
       <div class="prizes">
         <span class="lbl">Prizes <small>optional; one row per place</small></span>
         <div id="prizerows"></div>
         <div><button type="button" class="btn sm2" id="prizeadd">+ Add prize</button></div>
         <textarea name="rewards" id="rewards" hidden>{ev.rewards}</textarea>
       </div>
-      <label>Note for players <small>optional; only entrants see it (room password…)</small><textarea class="field" name="private_note" rows="2" style="font-family:inherit !important">{ev.private_note}</textarea></label>
       <noscript><div><button class="btn primary">Save</button></div></noscript>
     </form>
 
     <section class="panel form" id="regulation">
       <h2>Regulation</h2>
       {curReg
-        ? <p>Using <b>{curReg.name}</b> <span class="soft">({curReg.group})</span>: only Pokémon and items from its game and Pokédex are allowed, on top of the ban list below. <a href={ardexUrl(curReg)} target="_blank" rel="noopener">Its rules on ARdex ↗</a></p>
+        ? <p>Using <b>{regOption(curReg)}</b> <span class="soft">({curReg.group})</span>: only Pokémon and items from its game and Pokédex are allowed, on top of the ban list below. <a href={ardexUrl(curReg)} target="_blank" rel="noopener">Its rules on ARdex ↗</a></p>
         : <p class="soft">None: any Pokémon not on the ban list is allowed.</p>}
       <form method="post" class="row" onsubmit="return confirm('Use this regulation? It replaces the team settings, ban list and restricted list (the draw and bracket stay), and re-checks every submitted team.')">
         <input type="hidden" name="action" value="reg" />
         <select class="field" name="reg" aria-label="Regulation" style="max-width:22rem">
           <option value="" selected={!curReg}>None (custom ban list only)</option>
-          {REG_GROUPS.map((g) => <optgroup label={g}>{REGS.filter((x) => x.group === g).map((x) => <option value={x.id} selected={curReg?.id === x.id}>{x.name}{x.when ? ` · ${x.when}` : ''}</option>)}</optgroup>)}
+          {REG_GROUPS.map((g) => <optgroup label={groupLabel(g)}>{REGS.filter((x) => x.group === g).map((x) => <option value={x.id} selected={curReg?.id === x.id}>{regOption(x)}</option>)}</optgroup>)}
         </select>
         <button class="btn">Use this regulation</button>
       </form>
@@ -341,7 +345,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         <fieldset><legend>Bracket</legend>
           <div class="three">
             <label>Type <select class="field" name="btype" id="btype">{[['single', 'Single elimination'], ['double', 'Double elimination'], ['swiss', 'Swiss'], ['roundrobin', 'Round robin']].map(([v, l]) => <option value={v} selected={r.bracket.type === v}>{l}</option>)}</select></label>
-            <label>Matches <select class="field" name="bestOf">{[1, 3, 5].map((n) => <option value={n} selected={r.bracket.bestOf === n}>BO{n}</option>)}</select></label>
+            <label>Matches <select class="field" name="bestOf">{[1, 3, 5].map((n) => <option value={n} selected={r.bracket.bestOf === n}>BO{n} (best of {n})</option>)}</select></label>
             <label>Seeding <select class="field" name="seeding"><option value="random" selected={r.bracket.seeding === 'random'}>Random</option><option value="signup" selected={r.bracket.seeding === 'signup'}>Sign-up order</option></select></label>
           </div>
           <p class="hint" data-bt="single">Lose once and you're out.</p>
@@ -448,7 +452,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         </div>
         <div class="picker" data-kind="moves" data-name="tbanmoves">
           <span class="lbl">Moves</span>
-          <label class="check"><input type="checkbox" name="tohko" checked={r.team.banOHKO} /> Ban OHKO moves (Fissure, Guillotine, Horn Drill, Sheer Cold)</label>
+          <label class="check"><input type="checkbox" name="tohko" checked={r.team.banOHKO} /> Ban OHKO (one-hit KO) moves (Fissure, Guillotine, Horn Drill, Sheer Cold)</label>
           <div class="chips"></div>
           <div class="row"><input class="field pin" placeholder="Add a move…" autocomplete="off" /></div>
           <textarea name="tbanmoves" hidden>{r.team.banMoves.join('\n')}</textarea>
@@ -560,6 +564,27 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     };
     box.addEventListener('input', (e) => { const t = e.target as HTMLInputElement; if (t.dataset.i) { rows[+t.dataset.i][+t.dataset.k!] = t.value; save(); } });
     box.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.dataset.del) { rows.splice(+t.dataset.del, 1); draw(); } });
+    // Standard clauses: each button adds/removes its "• ..." line in About, then lets the form autosave
+    {
+      const about = document.getElementById('about') as HTMLTextAreaElement | null;
+      const btns = [...document.querySelectorAll<HTMLButtonElement>('button.clause')];
+      const lines = () => about!.value.split('\n');
+      const sync = () => btns.forEach((b) => b.setAttribute('aria-pressed', String(lines().some((l) => l.trim() === b.dataset.text))));
+      if (about) {
+        sync();
+        about.addEventListener('input', sync);
+        btns.forEach((b) => b.addEventListener('click', () => {
+          const t = b.dataset.text!;
+          const ls = lines();
+          const i = ls.findIndex((l) => l.trim() === t);
+          if (i >= 0) ls.splice(i, 1);
+          else { while (ls.length && ls[ls.length - 1].trim() === '') ls.pop(); ls.push(t); }
+          about.value = ls.join('\n');
+          sync();
+          about.dispatchEvent(new Event('change', { bubbles: true }));
+        }));
+      }
+    }
     document.getElementById('prizeadd')!.addEventListener('click', () => { rows.push([ord(rows.length + 1), '']); draw(); (box.querySelector('.prow:last-child input:nth-child(2)') as HTMLInputElement)?.focus(); });
     draw();
   }

@@ -27,7 +27,6 @@ const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) 
 <Base title={`Bracket: ${ev.name}`}>
   <EvHead ev={ev} tab="bracket" />
   {myNext && <p class="notice">Your next match is ready: you vs <b>{names[myNext.a === me ? myNext.b! : myNext.a!]}</b>. Challenge them in <a href={`${base}/room`}>Battle</a>; a host enters the score when you're done.</p>}
-  {ev.private_note && me && <p class="notice"><b>For players:</b> <span class="desc">{ev.private_note}</span></p>}
   {done && <div class="panel band" style="margin-bottom:1.5rem;max-width:30rem"><h2>Results</h2><ol class="podium">{podium.map((p, i) => <li><span class="place">{['1st', '2nd', '3rd'][i]}</span><span class="player">{p.map((x) => names[x]).join(', ')}</span></li>)}</ol></div>}
   {host && ev.status === 'live' && (
     <div class="panel hostbar">
