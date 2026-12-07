@@ -49,23 +49,23 @@ export const grantAccess = (room: Room, cookies: AstroCookies, secure: boolean) 
 /** The creator's browser keeps the admin code so they're admin when they join. */
 export const rememberCreator = (room: Room, code: string, cookies: AstroCookies, secure: boolean) => cookies.set(`rac_${room.slug}`, code, cookieOpts(secure));
 
-export type Ctx = { room: Room; ev: Ev | null; user: User | null; me: Player | null; canEnter: boolean; host: boolean; why?: string };
+export type Ctx = { room: Room; ev: Ev | null; user: User | null; me: Player | null; canEnter: boolean; host: boolean; why?: string; entry?: Awaited<ReturnType<typeof getEntry>> };
 
 /** Who's asking and what they may do. Event rooms: entrants with a submitted team, and hosts. Other rooms: the password cookie. */
 export async function context(room: Room, cookies: AstroCookies, user: User | null): Promise<Ctx> {
   const ev = room.event_id ? await getEventById(room.event_id) : null;
   const host = !!ev && runsEvent(user, ev);
-  let canEnter = false, why: string | undefined;
+  let canEnter = false, why: string | undefined, entry: Ctx['entry'];
   if (ev) {
     if (!user) why = 'Sign in to enter this event\'s room.';
     else if (host) canEnter = true;
-    else { const e = await getEntry(ev.id, user.id); canEnter = !!e?.sets?.length; if (!canEnter) why = e ? 'Submit your team for this event first.' : 'Only players signed up for this event can enter.'; }
+    else { const e = entry = await getEntry(ev.id, user.id); canEnter = !!e?.sets?.length; if (!canEnter) why = e ? 'Submit your team for this event first.' : 'Only players signed up for this event can enter.'; }
   } else canEnter = cookies.get(accessCookie(room))?.value === room.access_key;
   const tok = cookies.get(playerCookie(room))?.value;
   let me = tok ? await db().prepare('SELECT * FROM room_players WHERE room_id = ? AND token_hash = ?').bind(room.id, await sha256(tok)).first<Player>() : null;
   // signed-in players are recognized on any device
   if (!me && user) me = await db().prepare('SELECT * FROM room_players WHERE room_id = ? AND user_id = ?').bind(room.id, user.id).first<Player>();
-  return { room, ev, user, me, canEnter, host, why };
+  return { room, ev, user, me, canEnter, host, why, entry };
 }
 async function getEventById(id: string) {
   const r = await db().prepare('SELECT slug FROM events WHERE id = ?').bind(id).first<{ slug: string }>();
@@ -133,10 +133,12 @@ async function settle(room: Room, ms: RoomMatch[], names: Map<string, string>) {
 /** Everything the lobby page needs, from this player's point of view. */
 export async function state(ctx: Ctx, sinceChat: number) {
   const { room } = ctx;
-  if (ctx.me) await db().prepare('UPDATE room_players SET last_seen = ? WHERE room_id = ? AND name_lc = ?').bind(now(), room.id, ctx.me.name_lc).run();
+  if (ctx.me && now() - ctx.me.last_seen > 20_000) await db().prepare('UPDATE room_players SET last_seen = ? WHERE room_id = ? AND name_lc = ?').bind(now(), room.id, ctx.me.name_lc).run();
   const players = await withEventTeams(room, (await db().prepare('SELECT * FROM room_players WHERE room_id = ? ORDER BY name_lc').bind(room.id).all<Player>()).results, ctx.ev);
   const me = ctx.me ? players.find((p) => p.name_lc === ctx.me!.name_lc) ?? { ...ctx.me, team_json: room.event_id ? '[]' : ctx.me.team_json } : null; // with the current team and admin flag
   const names = new Map(players.map((p) => [p.name_lc, p.name]));
+  const teamOf = new Map<string, PokeSet[]>(); // JSON.parse each team once per poll
+  const team = (p: Player) => { let t = teamOf.get(p.name_lc); if (!t) teamOf.set(p.name_lc, t = JSON.parse(p.team_json)); return t!; };
   const ms = await liveMatches(room);
   await settle(room, ms, names);
   const t = now();
@@ -151,14 +153,14 @@ export async function state(ctx: Ctx, sinceChat: number) {
     match = {
       id: mine.id, phase: ph, incoming: mine.b === me.name_lc, opponent: names.get(oppLc) ?? oppLc,
       revealAt: mine.reveal_at, revealUntil: mine.reveal_until, readyMe: mine.a === me.name_lc ? !!mine.a_ready : !!mine.b_ready, readyOpp: mine.a === me.name_lc ? !!mine.b_ready : !!mine.a_ready,
-      mySheet: show ? cardData(JSON.parse(me.team_json), room.mode === 'closed') : null,
-      oppSheet: show && opp ? cardData(JSON.parse(opp.team_json), room.mode === 'closed') : null,
+      mySheet: show ? cardData(team(me), room.mode === 'closed') : null,
+      oppSheet: show && opp ? cardData(team(opp), room.mode === 'closed') : null,
     };
   }
   // In an event, point each player at their next bracket match
   let bracketOpp: string | null = null;
   if (ctx.ev?.bracket && ctx.user && me) {
-    const e = await getEntry(ctx.ev.id, ctx.user.id);
+    const e = ctx.entry !== undefined ? ctx.entry : await getEntry(ctx.ev.id, ctx.user.id);
     const bm = e && ctx.ev.bracket.matches.find((m) => !m.win && (m.a === e.id || m.b === e.id) && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE');
     if (bm) {
       const oppEntry = await db().prepare('SELECT ign FROM entries WHERE id = ?').bind(bm.a === e!.id ? bm.b : bm.a).first<{ ign: string }>();
@@ -170,8 +172,8 @@ export async function state(ctx: Ctx, sinceChat: number) {
   const bans = isAdmin ? (await db().prepare('SELECT name FROM room_bans WHERE room_id = ?').bind(room.id).all<{ name: string }>()).results.map((b) => b.name) : [];
   return {
     now: t, room: { name: room.name, slug: room.slug, mode: room.mode, revealSeconds: room.reveal_seconds, event: ctx.ev ? { name: ctx.ev.name, slug: ctx.ev.slug } : null },
-    me: me ? { name: me.name, admin: isAdmin, muted: !!me.muted, count: JSON.parse(me.team_json).length, team: cardData(JSON.parse(me.team_json), false) } : null,
-    players: players.map((p) => ({ name: p.name, status: status(p), admin: !!p.is_admin, muted: !!p.muted, away: t - p.last_seen > 90_000, count: JSON.parse(p.team_json).length, me: p.name_lc === me?.name_lc, bracket: !!bracketOpp && lc(bracketOpp) === p.name_lc })),
+    me: me ? { name: me.name, admin: isAdmin, muted: !!me.muted, count: team(me).length, team: cardData(team(me), false) } : null,
+    players: players.map((p) => ({ name: p.name, status: status(p), admin: !!p.is_admin, muted: !!p.muted, away: t - p.last_seen > 90_000, count: team(p).length, me: p.name_lc === me?.name_lc, bracket: !!bracketOpp && lc(bracketOpp) === p.name_lc })),
     match, chat: chatRows, bans,
   };
 }

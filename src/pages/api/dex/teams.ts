@@ -38,7 +38,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const text = await request.text();
   if (text.length > 2_000_000) return json({ error: 'Too much data' }, origin, 413);
   let body: unknown = null; try { body = JSON.parse(text); } catch {}
-  const merged = merge(await load(locals.user.id), clean(body));
+  const stored = await load(locals.user.id);
+  const merged = merge(stored, clean(body));
+  // nothing new from this device: skip the write
+  if (JSON.stringify(merged) === JSON.stringify(stored)) return json({ user: who(locals.user), ...merged }, origin);
   await db().prepare(`INSERT INTO dex_teams (user_id, teams_json, gone_json, updated_at) VALUES (?, ?, ?, datetime('now'))
     ON CONFLICT(user_id) DO UPDATE SET teams_json = excluded.teams_json, gone_json = excluded.gone_json, updated_at = excluded.updated_at`)
     .bind(locals.user.id, JSON.stringify(merged.teams), JSON.stringify(merged.gone)).run();

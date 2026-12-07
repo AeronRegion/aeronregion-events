@@ -1,4 +1,4 @@
-// Sheet room lobby (teamsheets.app flow): polls /api/room/<slug> every 2 s and draws players, challenges,
+// Sheet room lobby (teamsheets.app flow): polls /api/room/<slug> (every 4 s, faster during a challenge) and draws players, challenges,
 // the 5 s countdown, the reveal (both sheets, timer, Ready), battle (End battle), chat and admin tools.
 type Card = { label: string; href: string; art: string; box: string; types: string[]; tera?: string; ability?: string; item?: string; itemIcon?: string; moves: { name: string; type: string | null }[] };
 type P = { name: string; status: 'lobby' | 'challenge' | 'battle'; admin: boolean; muted: boolean; away: boolean; count: number; me: boolean; bracket: boolean };
@@ -36,12 +36,14 @@ if (root) {
     await poll();
   }
 
-  async function poll() {
+  /** Asks the server for the room. false when the ask failed (the caller waits longer before the next one). */
+  async function poll(): Promise<boolean> {
     try {
       const r = await fetch(`${api}?since=${lastChat}`, { cache: 'no-store' });
+      if (r.status >= 500) return false; // overloaded or cut off: keep the last view
       const j: State = await r.json();
-      if (!r.ok) { root!.innerHTML = `<p class="notice bad">${esc(j.error ?? 'Lost the room.')}</p>`; return; }
-      if (!j.me) { location.reload(); return; } // removed from the lobby
+      if (!r.ok) { root!.innerHTML = `<p class="notice bad">${esc(j.error ?? 'Lost the room.')}</p>`; return true; }
+      if (!j.me) { location.reload(); return true; } // removed from the lobby
       offset = j.now - Date.now();
       if (j.chat.length) { chatLog = [...chatLog, ...j.chat].slice(-150); lastChat = j.chat[j.chat.length - 1].id; }
       const wasPhase = st?.match?.phase;
@@ -49,7 +51,8 @@ if (root) {
       const sig = JSON.stringify({ ...j, now: 0, chat: lastChat });
       st = j;
       if (sig !== lastSig) { lastSig = sig; render(wasPhase !== j.match?.phase); }
-    } catch { /* keep the last view; try again on the next tick */ }
+      return true;
+    } catch { return false; /* keep the last view; try again later */ }
   }
 
   function stage(s: State): string {
@@ -142,7 +145,24 @@ if (root) {
       el.textContent = el.classList.contains('bigcount') ? String(Math.max(0, Math.ceil(left / 1000))) : mmss(left);
     });
   }, 250);
-  let tick = 0;
-  setInterval(() => { tick++; const fast = st?.match && (st.match.phase === 'countdown' || st.match.phase === 'pending'); if (fast || tick % 2 === 0) poll(); }, 1000);
-  poll();
+  // How often to ask the server (each ask costs Worker CPU; 2 s for everyone hit the free-plan limit at the 05 DEC 2026 draw):
+  // 1 s during the 5 s countdown, 2 s while a challenge is open, 4 s otherwise, 15 s when the tab is hidden,
+  // and slower after failed asks so a busy server isn't hammered.
+  let tick = 0, fails = 0, busy = false;
+  const every = () => {
+    if (document.hidden) return 15;
+    if (fails) return Math.min(15, 4 * 2 ** (fails - 1));
+    const ph = st?.match?.phase;
+    return ph === 'countdown' ? 1 : ph === 'pending' ? 2 : 4;
+  };
+  const ask = async () => {
+    if (busy) return;
+    busy = true; tick = 0;
+    const ok = await poll();
+    fails = ok ? 0 : fails + 1;
+    busy = false;
+  };
+  setInterval(() => { if (++tick >= every()) ask(); }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
+  ask();
 }
