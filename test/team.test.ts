@@ -125,7 +125,7 @@ test('Floette rules apply only to UU regulations (Grant, 07 DEC 2026)', async ()
   const uu = { ...base, reg: 'sm-doublesuu', bans: [] as string[] };
   const other = { ...base, reg: 'sm-doublesou', bans: [] as string[] };
   const eternal = findMon('Floette-Eternal')!, mega = findMon('Floette-Mega')!;
-  assert.equal(usable(eternal, uu), true);   // allowed because Floette is
+  assert.equal(usable(eternal, uu), false);  // Illegal in Showdown DUU (not in the pool)
   assert.equal(usable(mega, uu), false);     // Mega Floette removed in UU
   assert.equal(usable(mega, other), usable(findMon('Floette')!, other)); // elsewhere it follows the base like any Mega
   const rules = (t: typeof uu) => ({ ...PRESETS.alphabet.rules(), team: t });

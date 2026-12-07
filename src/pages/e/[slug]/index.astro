@@ -25,7 +25,7 @@ const banned = (ev?.rules.team.bans ?? []).map((b) => {
   return { label: m ? (exact && forms > 1 ? exactLabel(m) : formLabel(m)) : b.replace(/^=/, ''), icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' };
 });
 // Not on the ban list but still refused (UU: Megas rated above UU, plus Mega Floette; Grant 07 DEC 2026)
-const refused = !ev || !inUU(ev.rules.team) ? [] : [...REMOVED_MEGAS].map((n) => findMon(n)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }));
+const refused = !ev || !inUU(ev.rules.team) ? [] : [...REMOVED_MEGAS, 'Floette-Eternal'].map((n) => findMon(n)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }));
 // Big countdown: to sign-ups closing while they're open, then to the start
 const now = Date.now();
 const future = (iso: string | null) => !!iso && +new Date(iso) > now;
@@ -61,7 +61,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
         {refused.length > 0 && <>
           <h3 style="margin-top:1.2rem">Also not allowed</h3>
           <div class="banicons">{refused.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
-          <p class="soft" style="margin:.5rem 0 0">These are Megas Smogon rates above UU (plus Mega Floette). Their Mega Stones are refused too. Every other Mega is allowed when its base Pokémon is.</p>
+          <p class="soft" style="margin:.5rem 0 0">These are Megas Smogon rates above UU, plus Mega Floette and Eternal Flower Floette (illegal in Smogon's DUU; regular Floette is fine). Their Mega Stones are refused too. Every other Mega is allowed when its base Pokémon is.</p>
         </>}
         {regById(ev.rules.team.reg) && <p style="margin-top:1rem"><a class="btn sm2" href={ardexUrl(regById(ev.rules.team.reg)!)} target="_blank" rel="noopener">Allowed Pokémon and full {regById(ev.rules.team.reg)!.name} rules on ARdex ↗</a></p>}
         {safeUrl(ev.rules_url) && <p style="margin-top:1rem"><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">Full rules document ↗</a></p>}

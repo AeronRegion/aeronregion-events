@@ -109,14 +109,12 @@ test('Mega Floette (Eternal Flower) is removed from UU events only', () => {
   assert.ok(!checkTeam(set('Floette', 'Floettite', 'Flower Veil', ['Light of Ruin']), o, []).errors.some((e) => /Floettite isn't allowed/.test(e)), 'other events are untouched');
 });
 
-test('Eternal Flower Floette is allowed wherever Floette is, in UU', () => {
-  for (const id of ['sm-uu', 'sm-doublesuu']) assert.ok(usable(findMon('Floette-Eternal')!, rules(id).team), id);
-  const r = rules('sm-doublesuu'); r.team.bans.push('Floette');
-  assert.ok(!usable(findMon('Floette-Eternal')!, r.team), 'banning Floette bans every form');
-  assert.ok(!usable(findMon('Floette-Eternal')!, rules('reg-h').team), 'no special case outside UU');
-});
-
-test('a Doubles UU team with Eternal Flower Floette passes the species check', () => {
+test('Floette is allowed in UU but Eternal Flower Floette is not (illegal in Showdown DUU)', () => {
+  for (const id of ['sm-uu', 'sm-doublesuu']) {
+    assert.ok(usable(findMon('Floette')!, rules(id).team), id);
+    assert.ok(!usable(findMon('Floette-Eternal')!, rules(id).team), id);
+  }
   const c = checkTeam(set('Floette-Eternal', 'Sitrus Berry', 'Flower Veil', ['Moonblast']), rules('sm-doublesuu'), []);
-  assert.ok(!c.errors.some((e) => /Floette/.test(e) && /allowed|banned/.test(e)), c.errors.join('; '));
+  assert.ok(c.errors.some((e) => /Floette-Eternal isn't allowed/.test(e)), c.errors.join('; '));
+  assert.ok(!checkTeam(set('Floette', 'Sitrus Berry', 'Flower Veil', ['Moonblast']), rules('sm-doublesuu'), []).errors.some((e) => /Floette/.test(e) && /allowed|banned/.test(e)));
 });
