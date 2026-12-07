@@ -91,3 +91,10 @@ test('Megas follow their base Pokémon in every regulation (Heatran allowed -> M
   r.team.banItems.push('Heatranite');
   assert.ok(checkTeam(set('Heatran', 'Heatranite', 'Flash Fire', ['Magma Storm']), r, []).errors.some((e) => /Heatranite is banned/.test(e)));
 });
+
+test('Mega Floette (Eternal Flower) is removed from every event', () => {
+  for (const r of [defaultRules(), rules('reg-m-d'), rules('reg-f')]) {
+    assert.ok(!usable(findMon('Floette-Mega')!, r.team));
+    assert.ok(checkTeam(set('Floette-Eternal', 'Floettite', 'Flower Veil', ['Light of Ruin']), r, []).errors.some((e) => /Floettite isn't allowed/.test(e)));
+  }
+});

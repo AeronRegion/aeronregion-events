@@ -65,11 +65,16 @@ export const isBanned = (m: Mon, bans: string[]) => {
   return sets.exact.has(n) || sets.any.has(n) || sets.any.has(base);
 };
 
+/** Megas taken out of every event, with their stones (Grant, 06 DEC 2026: "remove mega eternal flower floette"). */
+export const REMOVED_MEGAS = new Set(['Floette-Mega']);
+export const REMOVED_STONES = new Set(['floettite']);
+
 /** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form. A Mega is usable whenever its base is (Grant, 06 DEC 2026), in every event. */
 export const usable = (m: Mon, t: Rules['team']) => {
   const reg = regById(t.reg);
   if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n)) return false;
   // Megas follow their base Pokémon in every event, regulation or not (Grant, 06 DEC 2026: "update the mega to be allowed if the base form is"); form-named ones like Tatsugiri-Curly-Mega use the stored base. Ban the stone to ban a Mega.
+  if (REMOVED_MEGAS.has(m.n)) return false;
   if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
   return inPool(m, reg);
 };
@@ -107,6 +112,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     else if (reg && !inPool(m, reg)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
     if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
+    else if (set.item && REMOVED_STONES.has(toId(set.item))) add(i, 'item', `${m.n}: ${set.item} isn't allowed (Mega Floette is removed from AR events).`);
     else if (set.item && reg && !itemInGame(set.item, reg) && !isMegaStone(set.item)) add(i, 'item', `${m.n}: ${set.item} isn't in ${GAME_NAME[reg.game]} for ${reg.name}.`);
     if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) add(i, 'ability', `${m.n}: ${set.ability} is banned.`);
     const req = t.require ?? { item: t.fullSets, ability: t.fullSets, moves: t.fullSets, tera: false };
