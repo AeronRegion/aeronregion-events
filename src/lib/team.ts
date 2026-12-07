@@ -67,7 +67,7 @@ export const isBanned = (m: Mon, bans: string[]) => {
 
 /** Floette special cases apply only to the Smogon UU regulations (Grant, 07 DEC 2026: "I meant just for UU"); every other event treats Floette like any Pokémon. */
 export const UU_REGS = new Set(['sm-uu', 'sm-doublesuu']);
-const inUU = (t: Rules['team']) => UU_REGS.has(t.reg ?? '');
+export const inUU = (t: Rules['team']) => UU_REGS.has(t.reg ?? '');
 /** Megas taken out of UU events, with their stones (Grant, 06 DEC 2026: "remove mega eternal flower floette"). */
 export const REMOVED_MEGAS = new Set(['Floette-Mega']);
 export const REMOVED_STONES = new Set(['floettite']);
