@@ -118,3 +118,15 @@ test('Floette is allowed in UU but Eternal Flower Floette is not (illegal in Sho
   assert.ok(c.errors.some((e) => /Floette-Eternal isn't allowed/.test(e)), c.errors.join('; '));
   assert.ok(!checkTeam(set('Floette', 'Sitrus Berry', 'Flower Veil', ['Moonblast']), rules('sm-doublesuu'), []).errors.some((e) => /Floette/.test(e) && /allowed|banned/.test(e)));
 });
+
+test('UU events also allow older Pokémon Smogon rates UU or lower (event rule, not the regulation)', () => {
+  for (const id of ['sm-uu', 'sm-doublesuu']) {
+    const t = rules(id).team;
+    for (const n of ['Pidgeot', 'Machamp', 'Tangela', 'Cubone', 'Pidgeot-Mega', 'Absol-Mega']) assert.ok(usable(findMon(n)!, t), `${n} allowed in ${id}`);
+    for (const n of ['Ferrothorn', 'Tapu Koko', 'Kartana', 'Xerneas', 'Genesect', 'Aegislash-Blade', 'Darmanitan-Zen', 'Alakazam-Mega', 'Lopunny-Mega']) assert.ok(!usable(findMon(n)!, t), `${n} still out of ${id}`);
+  }
+  assert.ok(!usable(findMon('Machamp')!, rules('sm-doublesou').team), 'Doubles OU is unchanged');
+  assert.ok(!usable(findMon('Machamp')!, rules('sm-ou').team), 'OU is unchanged');
+  assert.ok(!checkTeam(set('Machamp', 'Sitrus Berry', 'Guts', ['Close Combat']), rules('sm-doublesuu'), []).errors.some((e) => /Machamp/.test(e) && /allowed|banned/.test(e)));
+  assert.ok(!usable(findMon('Machamp')!, { ...rules('sm-doublesuu').team, bans: ['Machamp'] }), 'hosts can still ban one');
+});

@@ -2,6 +2,7 @@
 import { findMon, findItem, findMove, toId, letterOf, isMegaStone, type Mon } from './dex.ts';
 import { OHKO_MOVES, type Rules } from './rules.ts';
 import { regById, inPool, itemInGame, GAME_NAME } from './regs.ts';
+import olderUU from '../data/older-uu.json' with { type: 'json' };
 
 export type PokeSet = { species: string; nickname?: string; item?: string; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; moves: string[] };
 
@@ -81,6 +82,11 @@ export const REMOVED_STONES = new Set([
   'charizarditex', 'pinsirite', 'gyaradosite', 'gardevoirite', 'mawilite', 'medichamite', 'latiosite', 'galladite',
 ]);
 
+/** Pokémon that aren't in Scarlet & Violet but Smogon's National Dex rates UU or lower (293: RU, LC, NFE, UU, RUBL), allowed in UU events only (Grant, 07 DEC 2026: "I want it included in the event", not in the official regulation, so regs.json is untouched). Names come from Showdown's natDexTier; unrated battle/cosmetic forms and anything rated UUBL or higher stay out. */
+const OLDER_UU = new Set((olderUU as string[]).map(toId));
+export const OLDER_UU_COUNT = OLDER_UU.size;
+export const olderAllowed = (m: Mon, t: Rules['team']) => inUU(t) && OLDER_UU.has(toId(m.n));
+
 /** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form. A Mega is usable whenever its base is (Grant, 06 DEC 2026), in every event. */
 export const usable = (m: Mon, t: Rules['team']) => {
   const reg = regById(t.reg);
@@ -88,7 +94,7 @@ export const usable = (m: Mon, t: Rules['team']) => {
   // Megas follow their base Pokémon in every event, regulation or not (Grant, 06 DEC 2026: "update the mega to be allowed if the base form is"); form-named ones like Tatsugiri-Curly-Mega use the stored base. Ban the stone to ban a Mega.
   if (inUU(t) && REMOVED_MEGAS.has(m.n)) return false;
   if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
-  return inPool(m, reg);
+  return inPool(m, reg) || olderAllowed(m, t);
 };
 
 /** Counts as restricted under this event's rules (its groups, plus the extra list). */
