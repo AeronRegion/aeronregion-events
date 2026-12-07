@@ -75,7 +75,7 @@ test('No regulation (Cobbleverse events): a Mega is usable whenever its base is'
 
 test('Megas of allowed Pokémon and their stones pass in a Smogon tier too', () => {
   const r = rules('sm-doublesuu');
-  assert.ok(usable(findMon('Gengar-Mega')!, r.team) === usable(findMon('Gengar')!, r.team));
+  assert.ok(usable(findMon('Venusaur-Mega')!, r.team) === usable(findMon('Venusaur')!, r.team));
   const banned = r.team.bans.find((b) => findMon(b.replace(/^=/, ''))) ?? '';
   const base = findMon(banned.replace(/^=/, ''));
   if (base && !/-/.test(base.n)) assert.ok(!usable(findMon(base.n + '-Mega') ?? base, r.team), 'banned bases keep their Megas out');
@@ -98,6 +98,13 @@ test('Mega Floette (Eternal Flower) is removed from UU events only', () => {
     assert.ok(!usable(findMon('Floette-Mega')!, r.team), id);
     assert.ok(checkTeam(set('Floette-Eternal', 'Floettite', 'Flower Veil', ['Light of Ruin']), r, []).errors.some((e) => /Floettite isn't allowed/.test(e)), id);
   }
+  for (const [mega, stone] of [['Gengar-Mega', 'Gengarite'], ['Charizard-Mega-X', 'Charizardite X'], ['Garchomp-Mega', 'Garchompite']] as const) {
+    const r = rules('sm-doublesuu');
+    assert.ok(!usable(findMon(mega)!, r.team), mega);
+    assert.ok(checkTeam(set(mega.split('-')[0], stone, 'Levitate', ['Protect']), r, []).errors.some((e) => new RegExp(`${stone} isn't allowed`).test(e)), stone);
+  }
+  for (const mega of ['Venusaur-Mega', 'Slowbro-Mega', 'Sableye-Mega', 'Heracross-Mega']) assert.ok(usable(findMon(mega)!, rules('sm-doublesuu').team), `${mega} allowed in UU`);
+  assert.ok(usable(findMon('Gengar-Mega')!, rules('sm-doublesou').team), 'Gengar-Mega unchanged outside UU');
   const o = rules('sm-ou');
   assert.ok(!checkTeam(set('Floette', 'Floettite', 'Flower Veil', ['Light of Ruin']), o, []).errors.some((e) => /Floettite isn't allowed/.test(e)), 'other events are untouched');
 });

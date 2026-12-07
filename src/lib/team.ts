@@ -68,9 +68,18 @@ export const isBanned = (m: Mon, bans: string[]) => {
 /** Floette special cases apply only to the Smogon UU regulations (Grant, 07 DEC 2026: "I meant just for UU"); every other event treats Floette like any Pokémon. */
 export const UU_REGS = new Set(['sm-uu', 'sm-doublesuu']);
 export const inUU = (t: Rules['team']) => UU_REGS.has(t.reg ?? '');
-/** Megas taken out of UU events, with their stones (Grant, 06 DEC 2026: "remove mega eternal flower floette"). */
-export const REMOVED_MEGAS = new Set(['Floette-Mega']);
-export const REMOVED_STONES = new Set(['floettite']);
+/** Megas taken out of UU events, with their stones. Floette-Mega: Grant, 06 DEC 2026 ("remove mega eternal flower floette"). The rest: Megas Smogon's National Dex tiers rate above UU (UUBL, OU, Uber, AG; Grant approved the list 07 DEC 2026, "only use UU and lower"). Megas rated UU or lower, and Megas Smogon hasn't rated, follow their base like in every other event. */
+export const REMOVED_MEGAS = new Set([
+  'Floette-Mega',
+  'Gengar-Mega', 'Rayquaza-Mega', 'Blastoise-Mega', 'Alakazam-Mega', 'Kangaskhan-Mega', 'Mewtwo-Mega-X', 'Mewtwo-Mega-Y', 'Blaziken-Mega', 'Salamence-Mega', 'Metagross-Mega', 'Lucario-Mega',
+  'Charizard-Mega-Y', 'Scizor-Mega', 'Tyranitar-Mega', 'Lopunny-Mega', 'Diancie-Mega', 'Garchomp-Mega',
+  'Charizard-Mega-X', 'Pinsir-Mega', 'Gyarados-Mega', 'Gardevoir-Mega', 'Mawile-Mega', 'Medicham-Mega', 'Latios-Mega', 'Gallade-Mega',
+]);
+export const REMOVED_STONES = new Set([
+  'floettite', 'gengarite', 'blastoisinite', 'alakazite', 'kangaskhanite', 'mewtwonitex', 'mewtwonitey', 'blazikenite', 'salamencite', 'metagrossite', 'lucarionite',
+  'charizarditey', 'scizorite', 'tyranitarite', 'lopunnite', 'diancite', 'garchompite',
+  'charizarditex', 'pinsirite', 'gyaradosite', 'gardevoirite', 'mawilite', 'medichamite', 'latiosite', 'galladite',
+]);
 
 /** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form. A Mega is usable whenever its base is (Grant, 06 DEC 2026), in every event. */
 export const usable = (m: Mon, t: Rules['team']) => {
@@ -117,7 +126,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     else if (reg && !inPool(m, reg) && !usable(m, t)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
     if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
-    else if (set.item && inUU(t) && REMOVED_STONES.has(toId(set.item))) add(i, 'item', `${m.n}: ${set.item} isn't allowed (Mega Floette is removed from UU events).`);
+    else if (set.item && inUU(t) && REMOVED_STONES.has(toId(set.item))) add(i, 'item', `${m.n}: ${set.item} isn't allowed (its Mega isn't allowed in UU events).`);
     else if (set.item && reg && !itemInGame(set.item, reg) && !isMegaStone(set.item)) add(i, 'item', `${m.n}: ${set.item} isn't in ${GAME_NAME[reg.game]} for ${reg.name}.`);
     if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) add(i, 'ability', `${m.n}: ${set.ability} is banned.`);
     const req = t.require ?? { item: t.fullSets, ability: t.fullSets, moves: t.fullSets, tera: false };
