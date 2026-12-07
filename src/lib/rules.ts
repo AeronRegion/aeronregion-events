@@ -28,7 +28,7 @@ export type TeamRules = {
   restrictedExtra: string[];  // more Pokémon that count as restricted (same syntax as bans)
   restrictedExclude?: string[]; // Pokémon taken off the restricted list even though their group counts
   banOHKO: boolean;       // Fissure, Guillotine, Horn Drill, Sheer Cold
-  allowMegas?: boolean;   // Megas allowed whenever their base is (and Mega Stones even if the regulation's game has none); Grant, 06 DEC 2026
+  allowMegas?: boolean;   // no longer read: Megas always follow their base (Grant, 06 DEC 2026)
   reg?: string;           // regulation/tier id from regs.json: only Pokémon and items in its game/Pokédex are allowed
 };
 
@@ -152,7 +152,7 @@ export function describe(r: Rules): [string, string][] {
   if (t.bans.length) out.push(['Banned Pokémon', t.bans.map((b) => (b.startsWith('=') ? `${b.slice(1)} (only this form)` : b)).join(', ')]);
   if (t.banMoves.length) out.push(['Banned moves', t.banMoves.join(', ')]);
   if (t.banAbilities.length) out.push(['Banned abilities', t.banAbilities.join(', ')]);
-  if (t.allowMegas) out.push(['Megas', 'Allowed when the base Pokémon is']);
+  out.push(['Megas', 'Allowed when the base Pokémon is (ban the Mega Stone to ban one)']);
   if (t.banItems?.length) out.push(['Banned items', t.banItems.join(', ')]);
   out.push(['Team sheets', r.sheets === 'closed' ? 'Closed: opponents see your Pokémon only' : r.sheets === 'open' ? 'Open: opponents see full sets' : 'Hidden: only hosts see teams']);
   return out;

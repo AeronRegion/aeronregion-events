@@ -65,12 +65,12 @@ export const isBanned = (m: Mon, bans: string[]) => {
   return sets.exact.has(n) || sets.any.has(n) || sets.any.has(base);
 };
 
-/** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form (Megas: the regulation's list, or with no regulation whenever the base is usable). */
+/** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form. A Mega is usable whenever its base is (Grant, 06 DEC 2026), in every event. */
 export const usable = (m: Mon, t: Rules['team']) => {
   const reg = regById(t.reg);
   if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n)) return false;
-  // Megas: a regulation's own Mega list decides; with no regulation (Cobbleverse events) a Mega is usable whenever its base is (Grant, 06 DEC 2026: "if they have a mega, allow them"; form-named ones like Tatsugiri-Curly-Mega use the stored base)
-  if (/-Mega/.test(m.n)) { if (reg && !t.allowMegas) return reg.megas.length > 0 && inPool(m, reg); const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
+  // Megas follow their base Pokémon in every event, regulation or not (Grant, 06 DEC 2026: "update the mega to be allowed if the base form is"); form-named ones like Tatsugiri-Curly-Mega use the stored base. Ban the stone to ban a Mega.
+  if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
   return inPool(m, reg);
 };
 
@@ -107,7 +107,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     else if (reg && !inPool(m, reg)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
     if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
-    else if (set.item && reg && !itemInGame(set.item, reg) && !(t.allowMegas && isMegaStone(set.item))) add(i, 'item', `${m.n}: ${set.item} isn't in ${GAME_NAME[reg.game]} for ${reg.name}.`);
+    else if (set.item && reg && !itemInGame(set.item, reg) && !isMegaStone(set.item)) add(i, 'item', `${m.n}: ${set.item} isn't in ${GAME_NAME[reg.game]} for ${reg.name}.`);
     if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) add(i, 'ability', `${m.n}: ${set.ability} is banned.`);
     const req = t.require ?? { item: t.fullSets, ability: t.fullSets, moves: t.fullSets, tera: false };
     if (req.item && !set.item) add(i, 'item', `${m.n}: add its item.`);

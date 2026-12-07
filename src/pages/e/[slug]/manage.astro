@@ -81,7 +81,7 @@ if (Astro.request.method === 'POST') {
         if (kind !== 'none' && r.draw.pool.length < r.draw.count) return back('The draw pool needs at least as many entries as are drawn.', 'bad');
         const require = { item: bool(f, 'req_item'), ability: bool(f, 'req_ability'), moves: bool(f, 'req_moves'), tera: bool(f, 'req_tera') };
         const bans = lines(str(f, 'tbans'));
-        r.team = { size: Math.max(1, num(f, 'tsize', 6)), restrictedMax: num(f, 'trestricted', -1), level: num(f, 'tlevel', 50), itemClause: bool(f, 'titem'), speciesClause: bool(f, 'tspecies'), allowMegas: bool(f, 'tmegas'),
+        r.team = { size: Math.max(1, num(f, 'tsize', 6)), restrictedMax: num(f, 'trestricted', -1), level: num(f, 'tlevel', 50), itemClause: bool(f, 'titem'), speciesClause: bool(f, 'tspecies'),
           fullSets: require.item && require.ability && require.moves, require,
           restrictedGroups: ['L', 'M', 'P', 'U'].filter((g) => f.getAll('rgroups').includes(g)),
           restrictedExtra: lines(str(f, 'trextra')).filter((x) => !bans.includes(x)),
@@ -411,7 +411,6 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           </div>
           <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No two Pokémon with the same Pokédex number</label>
           <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> No duplicate items</label>
-          {r.team.reg && <label class="check"><input type="checkbox" name="tmegas" checked={!!r.team.allowMegas} /> Allow Megas <small class="soft">(any Mega whose base Pokémon is allowed; without a regulation they always are)</small></label>}
           <span class="sublbl" style="margin-top:.4rem">Players must fill in, for each Pokémon <small class="soft" style="font-weight:400">(EVs and nature are never needed)</small></span>
           <div class="checks">
             <label class="check"><input type="checkbox" name="req_item" checked={r.team.require.item} /> Item</label>

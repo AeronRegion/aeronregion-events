@@ -73,16 +73,21 @@ test('No regulation (Cobbleverse events): a Mega is usable whenever its base is'
   assert.ok(!usable(findMon('Kyogre-Primal')!, t), 'Primal forms stay battle-only');
 });
 
-test('Allow Megas on a regulation event: Megas of allowed Pokémon and their stones pass', () => {
+test('Megas of allowed Pokémon and their stones pass in a Smogon tier too', () => {
   const r = rules('sm-doublesuu');
-  assert.ok(!usable(findMon('Gengar-Mega')!, r.team), 'off by default: no Megas in Scarlet/Violet');
-  r.team.allowMegas = true;
-  assert.ok(usable(findMon('Gengar-Mega')!, r.team));
+  assert.ok(usable(findMon('Gengar-Mega')!, r.team) === usable(findMon('Gengar')!, r.team));
   const banned = r.team.bans.find((b) => findMon(b.replace(/^=/, ''))) ?? '';
   const base = findMon(banned.replace(/^=/, ''));
   if (base && !/-/.test(base.n)) assert.ok(!usable(findMon(base.n + '-Mega') ?? base, r.team), 'banned bases keep their Megas out');
-  const { issues } = checkTeam(set('Gengar', 'Gengarite', 'Cursed Body', ['Shadow Ball']), r, []);
-  assert.ok(!issues.some((x) => x.field === 'item'), JSON.stringify(issues));
-  r.team.allowMegas = false;
-  assert.ok(checkTeam(set('Gengar', 'Gengarite', 'Cursed Body', ['Shadow Ball']), r, []).issues.some((x) => x.field === 'item'), 'without the box the stone is refused');
+});
+
+test('Megas follow their base Pokémon in every regulation (Heatran allowed -> Mega Heatran allowed)', () => {
+  const r = rules('reg-g');
+  assert.ok(usable(findMon('Heatran')!, r.team));
+  assert.ok(usable(findMon('Heatran-Mega')!, r.team));
+  assert.ok(!usable(findMon('Mewtwo-Mega-X')!, rules('reg-h').team), 'banned base keeps its Mega out');
+  const c = checkTeam(set('Heatran', 'Heatranite', 'Flash Fire', ['Magma Storm']), r, []);
+  assert.ok(!c.errors.some((e) => /Heatranite/.test(e)), c.errors.join('; '));
+  r.team.banItems.push('Heatranite');
+  assert.ok(checkTeam(set('Heatran', 'Heatranite', 'Flash Fire', ['Magma Storm']), r, []).errors.some((e) => /Heatranite is banned/.test(e)));
 });

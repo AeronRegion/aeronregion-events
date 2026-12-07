@@ -17,7 +17,7 @@ const hostIds = [ev.created_by, ...ev.hosts].filter(Boolean) as string[];
 const hosts = hostIds.length ? (await db().prepare(`SELECT name, ign FROM users WHERE id IN (${hostIds.map(() => '?').join(',')})`).bind(...hostIds).all<User>()).results : [];
 const base = `/e/${ev.slug}`;
 // Event page shows only what the About text and format line don't: restrictions and bans (Grant, 30 NOV 2026)
-const SHOW = ['Format', 'Regulation', 'Restricted slots', 'OHKO moves', 'Letter overrides', 'Banned moves', 'Banned abilities', 'Banned items', 'Team sheets'];
+const SHOW = ['Format', 'Regulation', 'Megas', 'Restricted slots', 'OHKO moves', 'Letter overrides', 'Banned moves', 'Banned abilities', 'Banned items', 'Team sheets'];
 const banned = (ev?.rules.team.bans ?? []).map((b) => {
   const exact = b.startsWith('='); const m = findMon(exact ? b.slice(1) : b);
   const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
