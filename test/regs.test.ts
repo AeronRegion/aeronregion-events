@@ -123,7 +123,7 @@ test('UU events also allow older Pokémon Smogon rates UU or lower (event rule, 
   for (const id of ['sm-uu', 'sm-doublesuu']) {
     const t = rules(id).team;
     for (const n of ['Pidgeot', 'Machamp', 'Tangela', 'Cubone', 'Pidgeot-Mega', 'Absol-Mega']) assert.ok(usable(findMon(n)!, t), `${n} allowed in ${id}`);
-    for (const n of ['Ferrothorn', 'Tapu Koko', 'Kartana', 'Xerneas', 'Genesect', 'Palafin-Hero', 'Alakazam-Mega', 'Lopunny-Mega']) assert.ok(!usable(findMon(n)!, t), `${n} still out of ${id}`);
+    for (const n of ['Ferrothorn', 'Tapu Koko', 'Kartana', 'Xerneas', 'Genesect', 'Palafin', 'Alakazam-Mega', 'Lopunny-Mega']) assert.ok(!usable(findMon(n)!, t), `${n} still out of ${id}`);
   }
   assert.ok(!usable(findMon('Machamp')!, rules('sm-doublesou').team), 'Doubles OU is unchanged');
   assert.ok(!usable(findMon('Machamp')!, rules('sm-ou').team), 'OU is unchanged');
@@ -131,11 +131,11 @@ test('UU events also allow older Pokémon Smogon rates UU or lower (event rule, 
   assert.ok(!usable(findMon('Machamp')!, { ...rules('sm-doublesuu').team, bans: ['Machamp'] }), 'hosts can still ban one');
 });
 
-test('UU events allow battle and cosmetic forms when their base is, except Palafin-Hero and Eternal Flower Floette', () => {
+test('UU events allow battle and cosmetic forms when their base is, except Palafin and Eternal Flower Floette', () => {
   for (const id of ['sm-uu', 'sm-doublesuu']) {
     const t = rules(id).team;
     for (const n of ['Aegislash-Blade', 'Darmanitan-Zen', 'Wishiwashi-School', 'Minior-Meteor', 'Pikachu-Libre', 'Greninja-Ash']) assert.ok(usable(findMon(n)!, t), `${n} allowed in ${id}`);
-    for (const n of ['Palafin-Hero', 'Floette-Eternal', 'Eternatus-Eternamax']) assert.ok(!usable(findMon(n)!, t), `${n} out of ${id}`);
+    for (const n of ['Palafin', 'Palafin-Hero', 'Floette-Eternal', 'Eternatus-Eternamax']) assert.ok(!usable(findMon(n)!, t), `${n} out of ${id}`);
     assert.ok(!usable(findMon('Aegislash-Blade')!, { ...t, bans: ['Aegislash'] }), 'banning the base bans the form');
   }
   assert.ok(!usable(findMon('Aegislash-Blade')!, rules('sm-doublesou').team), 'other formats unchanged');

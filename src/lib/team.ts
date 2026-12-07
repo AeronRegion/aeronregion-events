@@ -76,6 +76,8 @@ export const REMOVED_MEGAS = new Set([
   'Charizard-Mega-Y', 'Scizor-Mega', 'Tyranitar-Mega', 'Lopunny-Mega', 'Diancie-Mega', 'Garchomp-Mega',
   'Charizard-Mega-X', 'Pinsir-Mega', 'Gyarados-Mega', 'Gardevoir-Mega', 'Mawile-Mega', 'Medicham-Mega', 'Latios-Mega', 'Gallade-Mega',
 ]);
+/** Also refused in UU events: Palafin (Grant, 07 DEC 2026: "just remove base form since you can technically still have it hero"; its Hero form comes from switching in battle). */
+export const UU_OUT = new Set(['Palafin', 'Palafin-Hero']);
 export const REMOVED_STONES = new Set([
   'floettite', 'gengarite', 'blastoisinite', 'alakazite', 'kangaskhanite', 'mewtwonitex', 'mewtwonitey', 'blazikenite', 'salamencite', 'metagrossite', 'lucarionite',
   'charizarditey', 'scizorite', 'tyranitarite', 'lopunnite', 'diancite', 'garchompite',
@@ -94,7 +96,7 @@ export const usable = (m: Mon, t: Rules['team']) => {
   const reg = regById(t.reg);
   if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n)) return false;
   // Megas follow their base Pokémon in every event, regulation or not (Grant, 06 DEC 2026: "update the mega to be allowed if the base form is"); form-named ones like Tatsugiri-Curly-Mega use the stored base. Ban the stone to ban a Mega.
-  if (inUU(t) && REMOVED_MEGAS.has(m.n)) return false;
+  if (inUU(t) && (REMOVED_MEGAS.has(m.n) || UU_OUT.has(m.n))) return false;
   if (inUU(t) && BASE_FORMS.has(m.n)) { const base = findMon(m.b); return !!base && usable(base, t); }
   if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
   return inPool(m, reg) || olderAllowed(m, t);
