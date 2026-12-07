@@ -118,3 +118,18 @@ test('names with accents and colons are found (site test 01 DEC 2026)', () => {
   assert.equal(list[0].species, 'Type: Null');
   assert.equal(parseTeam('Incineroar @ Sitrus Berry\nAbility: Intimidate\n- Fake Out')[0].ability, 'Intimidate');
 });
+
+test('Floette rules apply only to UU regulations (Grant, 07 DEC 2026)', async () => {
+  const { usable } = await import('../src/lib/team.ts');
+  const base = PRESETS.alphabet.rules().team;
+  const uu = { ...base, reg: 'sm-doublesuu', bans: [] as string[] };
+  const other = { ...base, reg: 'sm-doublesou', bans: [] as string[] };
+  const eternal = findMon('Floette-Eternal')!, mega = findMon('Floette-Mega')!;
+  assert.equal(usable(eternal, uu), true);   // allowed because Floette is
+  assert.equal(usable(mega, uu), false);     // Mega Floette removed in UU
+  assert.equal(usable(mega, other), usable(findMon('Floette')!, other)); // elsewhere it follows the base like any Mega
+  const rules = (t: typeof uu) => ({ ...PRESETS.alphabet.rules(), team: t });
+  const txt = `Floette @ Floettite\nAbility: Flower Veil\n- Protect`;
+  assert.ok(checkTeam(txt, rules(uu), []).errors.some((e) => /Floettite/.test(e)));
+  assert.ok(!checkTeam(txt, rules(other), []).errors.some((e) => /Floettite/.test(e)));
+});

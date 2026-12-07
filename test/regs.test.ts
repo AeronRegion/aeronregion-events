@@ -92,21 +92,24 @@ test('Megas follow their base Pokémon in every regulation (Heatran allowed -> M
   assert.ok(checkTeam(set('Heatran', 'Heatranite', 'Flash Fire', ['Magma Storm']), r, []).errors.some((e) => /Heatranite is banned/.test(e)));
 });
 
-test('Mega Floette (Eternal Flower) is removed from every event', () => {
-  for (const r of [defaultRules(), rules('reg-m-d'), rules('reg-f')]) {
-    assert.ok(!usable(findMon('Floette-Mega')!, r.team));
-    assert.ok(checkTeam(set('Floette-Eternal', 'Floettite', 'Flower Veil', ['Light of Ruin']), r, []).errors.some((e) => /Floettite isn't allowed/.test(e)));
+test('Mega Floette (Eternal Flower) is removed from UU events only', () => {
+  for (const id of ['sm-uu', 'sm-doublesuu']) {
+    const r = rules(id);
+    assert.ok(!usable(findMon('Floette-Mega')!, r.team), id);
+    assert.ok(checkTeam(set('Floette-Eternal', 'Floettite', 'Flower Veil', ['Light of Ruin']), r, []).errors.some((e) => /Floettite isn't allowed/.test(e)), id);
   }
+  const o = rules('sm-ou');
+  assert.ok(!checkTeam(set('Floette', 'Floettite', 'Flower Veil', ['Light of Ruin']), o, []).errors.some((e) => /Floettite isn't allowed/.test(e)), 'other events are untouched');
 });
 
-test('Eternal Flower Floette is allowed wherever Floette is', () => {
-  for (const id of ['reg-h', 'reg-f', 'sm-ou', 'reg-m-d']) assert.ok(usable(findMon('Floette-Eternal')!, rules(id).team), id);
-  const r = rules('reg-h'); r.team.bans.push('Floette');
+test('Eternal Flower Floette is allowed wherever Floette is, in UU', () => {
+  for (const id of ['sm-uu', 'sm-doublesuu']) assert.ok(usable(findMon('Floette-Eternal')!, rules(id).team), id);
+  const r = rules('sm-doublesuu'); r.team.bans.push('Floette');
   assert.ok(!usable(findMon('Floette-Eternal')!, r.team), 'banning Floette bans every form');
-  assert.ok(!usable(findMon('Floette-Eternal')!, rules('sm-lc').team), 'not in Little Cup');
+  assert.ok(!usable(findMon('Floette-Eternal')!, rules('reg-h').team), 'no special case outside UU');
 });
 
-test('a Reg H team with Eternal Flower Floette passes the species check', () => {
-  const c = checkTeam(set('Floette-Eternal', 'Sitrus Berry', 'Flower Veil', ['Moonblast']), rules('reg-h'), []);
+test('a Doubles UU team with Eternal Flower Floette passes the species check', () => {
+  const c = checkTeam(set('Floette-Eternal', 'Sitrus Berry', 'Flower Veil', ['Moonblast']), rules('sm-doublesuu'), []);
   assert.ok(!c.errors.some((e) => /Floette/.test(e) && /allowed|banned/.test(e)), c.errors.join('; '));
 });
