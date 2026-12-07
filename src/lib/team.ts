@@ -84,6 +84,8 @@ export const REMOVED_STONES = new Set([
 
 /** Pokémon that aren't in Scarlet & Violet but Smogon's National Dex rates UU or lower (293: RU, LC, NFE, UU, RUBL), allowed in UU events only (Grant, 07 DEC 2026: "I want it included in the event", not in the official regulation, so regs.json is untouched). Names come from Showdown's natDexTier; unrated battle/cosmetic forms and anything rated UUBL or higher stay out. */
 const OLDER_UU = new Set((olderUU as string[]).map(toId));
+/** Battle-only and cosmetic forms Smogon doesn't rate. In UU events they're allowed whenever their base Pokémon is (Grant, 07 DEC 2026: "if the base form is allowed for the forms, let the other also be allowed"). Not here on purpose: Floette-Eternal and Palafin-Hero (specifically refused while the base is allowed) and Eternatus-Eternamax (its base is banned). */
+const BASE_FORMS = new Set(['Pikachu-Cosplay', 'Pikachu-Rock-Star', 'Pikachu-Belle', 'Pikachu-Pop-Star', 'Pikachu-PhD', 'Pikachu-Libre', 'Pichu-Spiky-eared', 'Darmanitan-Zen', 'Darmanitan-Galar-Zen', 'Meloetta-Pirouette', 'Greninja-Ash', 'Aegislash-Blade', 'Pumpkaboo-Small', 'Pumpkaboo-Large', 'Pumpkaboo-Super', 'Gourgeist-Small', 'Gourgeist-Large', 'Gourgeist-Super', 'Wishiwashi-School', 'Minior-Meteor', 'Eiscue-Noice']);
 export const OLDER_UU_COUNT = OLDER_UU.size;
 export const olderAllowed = (m: Mon, t: Rules['team']) => inUU(t) && OLDER_UU.has(toId(m.n));
 
@@ -93,6 +95,7 @@ export const usable = (m: Mon, t: Rules['team']) => {
   if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n)) return false;
   // Megas follow their base Pokémon in every event, regulation or not (Grant, 06 DEC 2026: "update the mega to be allowed if the base form is"); form-named ones like Tatsugiri-Curly-Mega use the stored base. Ban the stone to ban a Mega.
   if (inUU(t) && REMOVED_MEGAS.has(m.n)) return false;
+  if (inUU(t) && BASE_FORMS.has(m.n)) { const base = findMon(m.b); return !!base && usable(base, t); }
   if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
   return inPool(m, reg) || olderAllowed(m, t);
 };
