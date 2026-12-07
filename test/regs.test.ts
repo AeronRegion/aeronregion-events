@@ -98,3 +98,15 @@ test('Mega Floette (Eternal Flower) is removed from every event', () => {
     assert.ok(checkTeam(set('Floette-Eternal', 'Floettite', 'Flower Veil', ['Light of Ruin']), r, []).errors.some((e) => /Floettite isn't allowed/.test(e)));
   }
 });
+
+test('Eternal Flower Floette is allowed wherever Floette is', () => {
+  for (const id of ['reg-h', 'reg-f', 'sm-ou', 'reg-m-d']) assert.ok(usable(findMon('Floette-Eternal')!, rules(id).team), id);
+  const r = rules('reg-h'); r.team.bans.push('Floette');
+  assert.ok(!usable(findMon('Floette-Eternal')!, r.team), 'banning Floette bans every form');
+  assert.ok(!usable(findMon('Floette-Eternal')!, rules('sm-lc').team), 'not in Little Cup');
+});
+
+test('a Reg H team with Eternal Flower Floette passes the species check', () => {
+  const c = checkTeam(set('Floette-Eternal', 'Sitrus Berry', 'Flower Veil', ['Moonblast']), rules('reg-h'), []);
+  assert.ok(!c.errors.some((e) => /Floette/.test(e) && /allowed|banned/.test(e)), c.errors.join('; '));
+});

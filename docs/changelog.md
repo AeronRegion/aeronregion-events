@@ -84,3 +84,4 @@
 - 06 DEC 2026: Manage > Team: "Allow Megas" checkbox for regulation events (team.allowMegas): any Mega whose base is allowed, and Mega Stones pass the item check even in Scarlet/Violet tiers. Shown on the event page as "Megas: Allowed when the base Pokémon is"; ARdex picks it up through /api/dex/events. Events without a regulation always allow them.
 - 06 DEC 2026: Megas always follow their base Pokémon (Grant): in every event, regulation or not, a Mega is allowed whenever its base is, and its Mega Stone passes the item check (ban the stone to ban a Mega). The "Allow Megas" checkbox is gone; the event page lists the Mega rule.
 - 06 DEC 2026: Mega Floette (Eternal Flower) removed from every event (Grant): never in the usable lists, and Floettite is refused in team checks.
+- 06 DEC 2026: Eternal Flower Floette is allowed wherever Floette is (Grant), in every regulation and tier, in both the usable lists and the team check (its Mega stays removed).

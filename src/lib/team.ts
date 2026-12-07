@@ -75,6 +75,8 @@ export const usable = (m: Mon, t: Rules['team']) => {
   if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n)) return false;
   // Megas follow their base Pokémon in every event, regulation or not (Grant, 06 DEC 2026: "update the mega to be allowed if the base form is"); form-named ones like Tatsugiri-Curly-Mega use the stored base. Ban the stone to ban a Mega.
   if (REMOVED_MEGAS.has(m.n)) return false;
+  // Eternal Flower Floette is allowed wherever Floette is (Grant, 06 DEC 2026: "make sure the base form is allowed" after removing its Mega)
+  if (m.n === 'Floette-Eternal' && !inPool(m, reg)) { const f = findMon('Floette'); return !!f && usable(f, t); }
   if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
   return inPool(m, reg);
 };
@@ -109,7 +111,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (s.ability && !m.ab.some((a) => toId(a) === toId(s.ability!))) add(i, 'ability', `${m.n} can't have ${s.ability}.`);
     else if (s.ability) set.ability = m.ab.find((a) => toId(a) === toId(s.ability!));
     if (isBanned(m, t.bans)) add(i, 'species', `${m.n} is banned.`);
-    else if (reg && !inPool(m, reg)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
+    else if (reg && !inPool(m, reg) && !usable(m, t)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
     if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
     else if (set.item && REMOVED_STONES.has(toId(set.item))) add(i, 'item', `${m.n}: ${set.item} isn't allowed (Mega Floette is removed from AR events).`);
