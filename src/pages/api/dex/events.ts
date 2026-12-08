@@ -5,12 +5,18 @@ import { db, E } from '../../../lib/server';
 import { DEX_ORIGIN } from '../../../lib/teamsync';
 import { normalizeRules } from '../../../lib/rules';
 import { mons } from '../../../lib/dex';
-import { usable } from '../../../lib/team';
+import { usable, hostBans, bannedByEvent } from '../../../lib/team';
 
 // Which ARdex Teambuilder format's tier list an event sorts by (Grant, 07 DEC 2026: a Doubles UU event must not show Singles tiers like Uber); null = no tier list
 const TIER_FORMAT: Record<string, string> = {
   'sm-anythinggoes': 'sv-ag', 'sm-ubers': 'sv-ubers', 'sm-ou': 'sv-ou', 'sm-monotype': 'sv-mono', 'sm-uu': 'sv-uu', 'sm-ru': 'sv-ru', 'sm-nu': 'sv-nu', 'sm-pu': 'sv-pu', 'sm-zu': 'sv-zu', 'sm-lc': 'sv-lc',
   'sm-doublesubers': 'dbl-ubers', 'sm-doublesou': 'dbl-ou', 'sm-doublesuu': 'dbl-uu', 'sm-doubleslc': 'dbl-lc',
+};
+
+// Short regulation name for "Not in …" labels on refused rows
+const NOT_IN: Record<string, string> = {
+  'sm-anythinggoes': 'AG', 'sm-ubers': 'Ubers', 'sm-ou': 'OU', 'sm-monotype': 'Monotype', 'sm-uu': 'UU', 'sm-ru': 'RU', 'sm-nu': 'NU', 'sm-pu': 'PU', 'sm-zu': 'ZU', 'sm-lc': 'LC',
+  'sm-doublesubers': 'DUbers', 'sm-doublesou': 'DOU', 'sm-doublesuu': 'DUU', 'sm-doubleslc': 'DLC',
 };
 
 const origin = (o: string | null) => (o === DEX_ORIGIN || (E.DEV_LOGIN === '1' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o ?? '')) ? o! : DEX_ORIGIN);
@@ -19,7 +25,10 @@ export const GET: APIRoute = async ({ request }) => {
   const rows = (await db().prepare(`SELECT slug, name, status, starts_at, rules_json FROM events WHERE status NOT IN ('draft', 'cancelled') ORDER BY status = 'done', COALESCE(starts_at, created_at) DESC LIMIT 50`).all<any>()).results;
   const events = rows.map((r) => {
     const t = normalizeRules(JSON.parse(r.rules_json)).team;
-    return { slug: r.slug, name: r.name, done: r.status === 'done', tier: TIER_FORMAT[t.reg ?? ''] ?? null, legal: mons.filter((m) => usable(m, t)).map((m) => m.n) };
+    // banned: refused by the event itself (host bans, Mega Latios, Palafin...): ARdex labels them "Banned"; every other refused Pokémon is outside the regulation ("Not in <notIn>") (Grant, 08 DEC 2026)
+    const hb = hostBans(t), legal: string[] = [], banned: string[] = [];
+    for (const m of mons) { if (usable(m, t)) legal.push(m.n); else if (bannedByEvent(m, t, hb)) banned.push(m.n); }
+    return { slug: r.slug, name: r.name, done: r.status === 'done', tier: TIER_FORMAT[t.reg ?? ''] ?? null, notIn: NOT_IN[t.reg ?? ''] ?? null, legal, banned };
   });
   return new Response(JSON.stringify({ events }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300', 'Access-Control-Allow-Origin': origin(request.headers.get('Origin')), Vary: 'Origin' } });
 };

@@ -92,17 +92,23 @@ test('Megas follow their base Pokémon in every regulation (Heatran allowed -> M
   assert.ok(checkTeam(set('Heatran', 'Heatranite', 'Flash Fire', ['Magma Storm']), r, []).errors.some((e) => /Heatranite is banned/.test(e)));
 });
 
-test('Mega Floette (Eternal Flower) is removed from UU events only', () => {
+test('UU events refuse only Mega Latios and Mega Floette; other Megas follow their base', () => {
   for (const id of ['sm-uu', 'sm-doublesuu']) {
     const r = rules(id);
     assert.ok(!usable(findMon('Floette-Mega')!, r.team), id);
     assert.ok(checkTeam(set('Floette-Eternal', 'Floettite', 'Flower Veil', ['Light of Ruin']), r, []).errors.some((e) => /Floettite isn't allowed/.test(e)), id);
   }
-  for (const [mega, stone] of [['Gengar-Mega', 'Gengarite'], ['Charizard-Mega-X', 'Charizardite X'], ['Garchomp-Mega', 'Garchompite']] as const) {
-    const r = rules('sm-doublesuu');
-    assert.ok(!usable(findMon(mega)!, r.team), mega);
-    assert.ok(checkTeam(set(mega.split('-')[0], stone, 'Levitate', ['Protect']), r, []).errors.some((e) => new RegExp(`${stone} isn't allowed`).test(e)), stone);
+  const r = rules('sm-doublesuu');
+  assert.ok(!usable(findMon('Latios-Mega')!, r.team), 'Mega Latios refused (Grant, 08 DEC 2026)');
+  assert.ok(checkTeam(set('Latios', 'Latiosite', 'Levitate', ['Protect']), r, []).errors.some((e) => /Latiosite isn't allowed/.test(e)), 'Latiosite refused');
+  assert.ok(!checkTeam(set('Latios', 'Sitrus Berry', 'Levitate', ['Protect']), r, []).errors.some((e) => /Latios/.test(e)), 'plain Latios still fine');
+  // every other Mega follows its base again (the 07 DEC National Dex rule is gone)
+  for (const [mega, base, stone, ab] of [['Latias-Mega', 'Latias', 'Latiasite', 'Levitate'], ['Scizor-Mega', 'Scizor', 'Scizorite', 'Technician'], ['Charizard-Mega-Y', 'Charizard', 'Charizardite Y', 'Blaze'], ['Metagross-Mega', 'Metagross', 'Metagrossite', 'Clear Body'], ['Garchomp-Mega', 'Garchomp', 'Garchompite', 'Rough Skin']] as const) {
+    assert.ok(usable(findMon(mega)!, r.team), `${mega} allowed`);
+    const c = checkTeam(set(base, stone, ab, ['Protect']), r, []);
+    assert.ok(!c.errors.some((e) => !/exactly 6/.test(e)), `${base} @ ${stone}: ${c.errors.join('; ')}`);
   }
+  assert.ok(!usable(findMon('Tyranitar-Mega')!, r.team) && !usable(findMon('Tyranitar')!, r.team), 'banned base keeps its Mega out');
   for (const mega of ['Venusaur-Mega', 'Slowbro-Mega', 'Sableye-Mega', 'Heracross-Mega']) assert.ok(usable(findMon(mega)!, rules('sm-doublesuu').team), `${mega} allowed in UU`);
   assert.ok(usable(findMon('Gengar-Mega')!, rules('sm-doublesou').team), 'Gengar-Mega unchanged outside UU');
   const o = rules('sm-ou');
@@ -122,8 +128,8 @@ test('Floette is allowed in UU but Eternal Flower Floette is not (illegal in Sho
 test('UU events also allow older Pokémon Smogon rates UU or lower (event rule, not the regulation)', () => {
   for (const id of ['sm-uu', 'sm-doublesuu']) {
     const t = rules(id).team;
-    for (const n of ['Pidgeot', 'Machamp', 'Tangela', 'Cubone', 'Pidgeot-Mega', 'Absol-Mega']) assert.ok(usable(findMon(n)!, t), `${n} allowed in ${id}`);
-    for (const n of ['Ferrothorn', 'Tapu Koko', 'Kartana', 'Xerneas', 'Genesect', 'Palafin', 'Alakazam-Mega', 'Lopunny-Mega']) assert.ok(!usable(findMon(n)!, t), `${n} still out of ${id}`);
+    for (const n of ['Pidgeot', 'Machamp', 'Tangela', 'Cubone', 'Pidgeot-Mega', 'Absol-Mega', 'Alakazam-Mega', 'Lopunny-Mega']) assert.ok(usable(findMon(n)!, t), `${n} allowed in ${id}`);
+    for (const n of ['Ferrothorn', 'Tapu Koko', 'Kartana', 'Xerneas', 'Genesect', 'Palafin']) assert.ok(!usable(findMon(n)!, t), `${n} still out of ${id}`);
   }
   assert.ok(!usable(findMon('Machamp')!, rules('sm-doublesou').team), 'Doubles OU is unchanged');
   assert.ok(!usable(findMon('Machamp')!, rules('sm-ou').team), 'OU is unchanged');
@@ -139,4 +145,22 @@ test('UU events allow battle and cosmetic forms when their base is, except Palaf
     assert.ok(!usable(findMon('Aegislash-Blade')!, { ...t, bans: ['Aegislash'] }), 'banning the base bans the form');
   }
   assert.ok(!usable(findMon('Aegislash-Blade')!, rules('sm-doublesou').team), 'other formats unchanged');
+});
+
+test('Palafin is refused in UU events at submission too (audit 08 DEC 2026)', () => {
+  const r = rules('sm-doublesuu');
+  for (const n of ['Palafin', 'Palafin-Hero']) {
+    const c = checkTeam(set(n, 'Mystic Water', 'Zero to Hero', ['Jet Punch']), r, []);
+    assert.ok(c.errors.some((e) => new RegExp(`${n} isn't allowed`).test(e)), `${n}: ${c.errors.join('; ')}`);
+  }
+  assert.ok(!checkTeam(set('Palafin', 'Mystic Water', 'Zero to Hero', ['Jet Punch']), rules('sm-doublesou'), []).errors.some((e) => /Palafin isn't allowed/.test(e)), 'other regulations untouched');
+});
+
+test('ARdex labels: event bans say Banned, regulation refusals do not', async () => {
+  const { hostBans, bannedByEvent } = await import('../src/lib/team.ts');
+  const r = rules('sm-doublesuu'); r.team.bans.push('Shuckle', 'Glastrier', 'Spectrier', 'Iron Bundle');
+  const hb = hostBans(r.team);
+  assert.deepEqual(hb, ['Shuckle', 'Glastrier', 'Spectrier', 'Iron Bundle']);
+  for (const n of ['Latios-Mega', 'Floette-Mega', 'Palafin', 'Iron Bundle', 'Glastrier']) assert.ok(bannedByEvent(findMon(n)!, r.team, hb), n);
+  for (const n of ['Incineroar', 'Tyranitar', 'Tyranitar-Mega', 'Floette-Eternal']) assert.ok(!bannedByEvent(findMon(n)!, r.team, hb), n);
 });

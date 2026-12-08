@@ -42,7 +42,7 @@ export const inPool = (m: Mon, reg: Reg | null) => !reg || sets(reg).pool.has(to
 export const itemInGame = (item: string, reg: Reg | null) => !reg || sets(reg).items.has(toId(item));
 
 /** Ban entries for a list of banned forms: the whole species when every form in the pool is banned, else "=Form". */
-function banEntries(r: Reg): string[] {
+export function banEntries(r: Reg): string[] {
   const banned = new Set(r.banned.map(toId)), pool = new Set(r.pool.map(toId));
   const out: string[] = [], done = new Set<string>();
   for (const name of r.banned) {

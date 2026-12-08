@@ -1,7 +1,7 @@
 // Showdown team text -> sets, and checks against an event's rules and the player's draw.
 import { findMon, findItem, findMove, toId, letterOf, isMegaStone, type Mon } from './dex.ts';
-import { OHKO_MOVES, type Rules } from './rules.ts';
-import { regById, inPool, itemInGame, GAME_NAME } from './regs.ts';
+import { OHKO_MOVES, UU_REGS, type Rules } from './rules.ts';
+import { regById, inPool, itemInGame, banEntries, GAME_NAME } from './regs.ts';
 import olderUU from '../data/older-uu.json' with { type: 'json' };
 
 export type PokeSet = { species: string; nickname?: string; item?: string; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; moves: string[] };
@@ -67,22 +67,13 @@ export const isBanned = (m: Mon, bans: string[]) => {
 };
 
 /** UU-only rules (Grant, 07 DEC 2026: "I meant just for UU", "only use UU and lower"); every other event is unchanged. Floette-Eternal is Illegal in Showdown's DUU, so it stays out through the regulation's pool. */
-export const UU_REGS = new Set(['sm-uu', 'sm-doublesuu']);
+export { UU_REGS };
 export const inUU = (t: Rules['team']) => UU_REGS.has(t.reg ?? '');
-/** Megas taken out of UU events, with their stones. Floette-Mega: Grant, 06 DEC 2026 ("remove mega eternal flower floette"). The rest: Megas Smogon's National Dex tiers rate above UU (UUBL, OU, Uber, AG; Grant approved the list 07 DEC 2026, "only use UU and lower"). Megas rated UU or lower, and Megas Smogon hasn't rated, follow their base like in every other event. */
-export const REMOVED_MEGAS = new Set([
-  'Floette-Mega',
-  'Gengar-Mega', 'Rayquaza-Mega', 'Blastoise-Mega', 'Alakazam-Mega', 'Kangaskhan-Mega', 'Mewtwo-Mega-X', 'Mewtwo-Mega-Y', 'Blaziken-Mega', 'Salamence-Mega', 'Metagross-Mega', 'Lucario-Mega',
-  'Charizard-Mega-Y', 'Scizor-Mega', 'Tyranitar-Mega', 'Lopunny-Mega', 'Diancie-Mega', 'Garchomp-Mega',
-  'Charizard-Mega-X', 'Pinsir-Mega', 'Gyarados-Mega', 'Gardevoir-Mega', 'Mawile-Mega', 'Medicham-Mega', 'Latios-Mega', 'Gallade-Mega',
-]);
+/** Megas taken out of UU events, with their stones. Every other Mega follows its base like in every other event (Grant, 08 DEC 2026: "ban ONLY Mega Latios"; replaces the 07 DEC National Dex tier rule). Floette-Mega: Grant, 06 DEC 2026 ("remove mega eternal flower floette"). */
+export const REMOVED_MEGAS = new Set(['Floette-Mega', 'Latios-Mega']);
 /** Also refused in UU events: Palafin (Grant, 07 DEC 2026: "just remove base form since you can technically still have it hero"; its Hero form comes from switching in battle). */
 export const UU_OUT = new Set(['Palafin', 'Palafin-Hero']);
-export const REMOVED_STONES = new Set([
-  'floettite', 'gengarite', 'blastoisinite', 'alakazite', 'kangaskhanite', 'mewtwonitex', 'mewtwonitey', 'blazikenite', 'salamencite', 'metagrossite', 'lucarionite',
-  'charizarditey', 'scizorite', 'tyranitarite', 'lopunnite', 'diancite', 'garchompite',
-  'charizarditex', 'pinsirite', 'gyaradosite', 'gardevoirite', 'mawilite', 'medichamite', 'latiosite', 'galladite',
-]);
+export const REMOVED_STONES = new Set(['floettite', 'latiosite']);
 
 /** Pokémon that aren't in Scarlet & Violet but Smogon's National Dex rates UU or lower (293: RU, LC, NFE, UU, RUBL), allowed in UU events only (Grant, 07 DEC 2026: "I want it included in the event", not in the official regulation, so regs.json is untouched). Names come from Showdown's natDexTier; unrated battle/cosmetic forms and anything rated UUBL or higher stay out. */
 const OLDER_UU = new Set((olderUU as string[]).map(toId));
@@ -100,6 +91,15 @@ export const usable = (m: Mon, t: Rules['team']) => {
   if (inUU(t) && BASE_FORMS.has(m.n)) { const base = findMon(m.b); return !!base && usable(base, t); }
   if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
   return inPool(m, reg) || olderAllowed(m, t);
+};
+
+/** Event-made refusals ("Banned" on ARdex): the host's own bans (not the regulation's), the UU Mega/Palafin refusals, and Megas/forms of those. Anything else a regulation event refuses is outside the regulation ("Not in DUU"). `hostBans` = hostBans(t), computed once per event. */
+const regBanCache = new Map<string, Set<string>>(); // banEntries scans every Pokémon: once per regulation (Worker CPU budget)
+export const hostBans = (t: Rules['team']) => { const reg = regById(t.reg); if (!reg) return t.bans; let own = regBanCache.get(reg.id); if (!own) { own = new Set(banEntries(reg)); regBanCache.set(reg.id, own); } return t.bans.filter((b) => !own!.has(b)); };
+export const bannedByEvent = (m: Mon, t: Rules['team'], hb: string[]): boolean => {
+  if (isBanned(m, hb) || (inUU(t) && (REMOVED_MEGAS.has(m.n) || UU_OUT.has(m.n)))) return true;
+  const base = /-Mega/.test(m.n) ? findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null) : inUU(t) && BASE_FORMS.has(m.n) ? findMon(m.b) : null;
+  return !!base && base !== m && bannedByEvent(base, t, hb);
 };
 
 /** Counts as restricted under this event's rules (its groups, plus the extra list). */
@@ -132,7 +132,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (s.ability && !m.ab.some((a) => toId(a) === toId(s.ability!))) add(i, 'ability', `${m.n} can't have ${s.ability}.`);
     else if (s.ability) set.ability = m.ab.find((a) => toId(a) === toId(s.ability!));
     if (isBanned(m, t.bans)) add(i, 'species', `${m.n} is banned.`);
-    else if (reg && !inPool(m, reg) && !usable(m, t)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
+    else if (reg && (!inPool(m, reg) || inUU(t)) && !usable(m, t)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`); // UU: also Palafin and refused Megas, which are in the pool (audit 08 DEC 2026)
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
     if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
     else if (set.item && inUU(t) && REMOVED_STONES.has(toId(set.item))) add(i, 'item', `${m.n}: ${set.item} isn't allowed (its Mega isn't allowed in UU events).`);
