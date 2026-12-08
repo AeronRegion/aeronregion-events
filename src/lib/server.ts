@@ -14,6 +14,19 @@ export type Env = {
 export const E = env as unknown as Env;
 export const db = () => E.DB;
 
+// Migration 0007 (Draft League columns) applies itself the first time the site runs, so deploys never wait on a manual step.
+// It also records the migration so `npm run deploy` skips it. Safe to run twice; each isolate checks once.
+let leagueCols: Promise<void> | null = null;
+export const ensureLeagueColumns = () => (leagueCols ??= (async () => {
+  try {
+    const cols = (await E.DB.prepare('PRAGMA table_info(events)').all<{ name: string }>()).results.map((c) => c.name);
+    if (cols.includes('kind') && cols.includes('league_json')) return;
+    if (!cols.includes('kind')) await E.DB.prepare("ALTER TABLE events ADD COLUMN kind TEXT NOT NULL DEFAULT 'tournament'").run();
+    if (!cols.includes('league_json')) await E.DB.prepare('ALTER TABLE events ADD COLUMN league_json TEXT').run();
+    await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0007_draft_league.sql')").run().catch(() => {});
+  } catch { leagueCols = null; } // try again on the next request
+})());
+
 export type User = { id: string; name: string; avatar: string | null; discord_id: string | null; google_id: string | null; email: string | null; ign: string | null; nickname?: string | null; role: 'player' | 'host' | 'moderator' | 'admin' };
 export type EventRow = {
   id: string; slug: string; name: string; description: string; rewards: string; rules_url: string; private_note: string; rules_json: string;
