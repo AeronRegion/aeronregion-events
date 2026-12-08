@@ -44,16 +44,43 @@
       cx.fillStyle = '#fff'; cx.fillRect(x, y, f.s, f.s);
     }
   }
+  // Boxes turn slightly see-through while snow falls, so the flakes show behind them.
+  // Colors come from each site's own variables (so light/dark and all three sites work); the solid originals stay in --s-<name> for dropdowns.
+  var GLASS = [['--card', .8], ['--row', .8], ['--chip', .8], ['--petal-deep', .8], ['--brick', .9]], mo;
+  function glass(on) {
+    var root = document.documentElement, probe;
+    GLASS.forEach(function (g) { root.style.removeProperty(g[0]); root.style.removeProperty('--s' + g[0].slice(1)); });
+    root.classList.toggle('winter', on);
+    if (!on) return;
+    probe = document.createElement('i'); probe.style.cssText = 'position:absolute;visibility:hidden';
+    document.body.appendChild(probe);
+    GLASS.forEach(function (g) {
+      if (!getComputedStyle(root).getPropertyValue(g[0]).trim()) return;
+      probe.style.backgroundColor = 'var(' + g[0] + ')';
+      var c = getComputedStyle(probe).backgroundColor, m = c.match(/[\d.]+/g);
+      if (/^rgb/.test(c) && m && m.length >= 3 && (m.length < 4 || +m[3] === 1)) {
+        root.style.setProperty('--s' + g[0].slice(1), c);
+        root.style.setProperty(g[0], 'rgb(' + m[0] + ' ' + m[1] + ' ' + m[2] + ' / ' + g[1] + ')');
+      }
+    });
+    probe.remove();
+  }
+  var st = document.createElement('style');
+  st.textContent = 'html.winter .ac, html.winter .teragrid, html.winter .menu, html.winter select option { background-color: var(--s-card, Canvas); }';
+  document.head.appendChild(st);
+  mo = new MutationObserver(function () { if (running) glass(true); });
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
   function start() {
-    if (running) return; running = true;
+    if (running) return; running = true; glass(true);
     if (!cv) {
       cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
-      cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:45';
-      document.body.appendChild(cv); cx = cv.getContext('2d'); size(); addEventListener('resize', size);
+      cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:-1';
+      document.documentElement.appendChild(cv); cx = cv.getContext('2d'); size(); addEventListener('resize', size);
     }
     cv.style.display = ''; last = performance.now(); raf = requestAnimationFrame(frame);
   }
-  function stop() { running = false; cancelAnimationFrame(raf); if (cv) { cv.style.display = 'none'; } }
+  function stop() { running = false; glass(false); cancelAnimationFrame(raf); if (cv) { cv.style.display = 'none'; } }
   document.addEventListener('visibilitychange', function () { if (document.hidden) { running && cancelAnimationFrame(raf); } else if (running) { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); } });
 
   function ready() {

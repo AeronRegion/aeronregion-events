@@ -97,3 +97,4 @@
 - 08 DEC 2026: UU events refuse only Mega Latios (Latiosite) and Mega Floette; every other Mega follows its base again (Grant: "ban ONLY Mega Latios"; replaces the 07 DEC National Dex rule). Rules row: "Allowed when the base Pokémon is, except Mega Latios and Mega Floette". Fixed: a pasted Palafin passed the submission check (checkTeam skipped usable() for Pokémon in the regulation's pool). /api/dex/events also returns `banned` and `notIn` so ARdex can say why a Pokémon is refused.
 
 - 08 DEC 2026: Winter theme (01 DEC to 06 JAN, automatic): Santa hat on the Wooper logo and favicons, pixel snow with a footer 'Turn snow off' button; off for reduced motion. public/winter.js is the same file as on aeronregion.net and ARdex. Preview with ?winter=1
+- 08 DEC 2026: Snow now falls behind the page; boxes and the header are slightly see-through while the winter theme is on (public/winter.js).
