@@ -99,3 +99,4 @@
 - 08 DEC 2026: Winter theme (01 DEC to 06 JAN, automatic): Santa hat on the Wooper logo and favicons, pixel snow with a footer 'Turn snow off' button; off for reduced motion. public/winter.js is the same file as on aeronregion.net and ARdex. Preview with ?winter=1
 - 08 DEC 2026: Snow now falls behind the page; boxes and the header are slightly see-through while the winter theme is on (public/winter.js).
 - 08 DEC 2026: Snow toned down (about half the flakes, smaller, fainter).
+- 08 DEC 2026: Snow also falls over a photo hero (second canvas inside .hero).

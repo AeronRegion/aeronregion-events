@@ -30,6 +30,25 @@
     return { x: Math.random() * W, y: anywhere ? Math.random() * H : -6, s: s,
              v: 18 + s * 9 + Math.random() * 14, p: Math.random() * 6.28, w: 8 + Math.random() * 14 };
   }
+  function dot(c, x, y, sz) {
+    c.globalAlpha = .55; c.fillStyle = 'rgba(70,105,160,.3)'; c.fillRect(x - 1, y - 1, sz + 2, sz + 2);   // faint edge so flakes show on light pages
+    c.fillStyle = '#fff'; c.fillRect(x, y, sz, sz); c.globalAlpha = 1;
+  }
+  // A photo hero is opaque, so the same flakes are also drawn on a canvas inside it (snow falls over the picture).
+  var hv, hx, hero;
+  function overHero(flakes) {
+    if (!hero) { hero = document.querySelector('.hero'); if (!hero) return; }
+    if (!hv) {
+      hv = document.createElement('canvas'); hv.setAttribute('aria-hidden', 'true');
+      hv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1';
+      hero.appendChild(hv); hx = hv.getContext('2d');
+    }
+    var r = hero.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > H) return;
+    if (hv.width !== Math.round(r.width) || hv.height !== Math.round(r.height)) { hv.width = Math.round(r.width); hv.height = Math.round(r.height); }
+    hx.clearRect(0, 0, hv.width, hv.height);
+    for (var i = 0; i < flakes.length; i++) { var f = flakes[i]; dot(hx, Math.round(f.x + Math.sin(f.p) * f.w - r.left), Math.round(f.y - r.top), f.s); }
+  }
   function frame(t) {
     raf = requestAnimationFrame(frame);
     if (t - last < 33) return;              // about 30 frames a second is plenty for pixel snow
@@ -40,9 +59,9 @@
       f.y += f.v * dt; f.p += dt;
       var x = Math.round(f.x + Math.sin(f.p) * f.w), y = Math.round(f.y);
       if (f.y > H + 6) { flakes[i] = make(false); continue; }
-      cx.globalAlpha = .55; cx.fillStyle = 'rgba(70,105,160,.3)'; cx.fillRect(x - 1, y - 1, f.s + 2, f.s + 2);   // faint edge so flakes show on light pages
-      cx.fillStyle = '#fff'; cx.fillRect(x, y, f.s, f.s); cx.globalAlpha = 1;
+      dot(cx, x, y, f.s);
     }
+    overHero(flakes);
   }
   // Boxes turn slightly see-through while snow falls, so the flakes show behind them.
   // Colors come from each site's own variables (so light/dark and all three sites work); the solid originals stay in --s-<name> for dropdowns.
@@ -80,7 +99,7 @@
     }
     cv.style.display = ''; last = performance.now(); raf = requestAnimationFrame(frame);
   }
-  function stop() { running = false; glass(false); cancelAnimationFrame(raf); if (cv) { cv.style.display = 'none'; } }
+  function stop() { running = false; glass(false); cancelAnimationFrame(raf); if (cv) { cv.style.display = 'none'; } if (hv) hx.clearRect(0, 0, hv.width, hv.height); }
   document.addEventListener('visibilitychange', function () { if (document.hidden) { running && cancelAnimationFrame(raf); } else if (running) { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); } });
 
   function ready() {
