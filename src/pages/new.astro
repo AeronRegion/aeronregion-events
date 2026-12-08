@@ -8,6 +8,8 @@ import { str, msg, localToIso, num, safeUrl } from '../lib/page';
 const user = Astro.locals.user;
 if (!canHost(user)) return Astro.redirect('/login?next=/new');
 let error = '';
+// Draft Leagues need migration 0007; until it has run, the picker is hidden so nothing can fail
+const leaguesReady = await db().prepare('SELECT kind FROM events LIMIT 1').first().then(() => true, () => false);
 const f0 = Astro.request.method === 'POST' ? await Astro.request.formData() : null;
 if (f0) {
   const name = str(f0, 'name').slice(0, 80);
@@ -16,7 +18,7 @@ if (f0) {
   const reg = pick.startsWith('reg:') ? regById(pick.slice(4)) : null;
   const preset = reg ? { rules: () => applyReg(defaultRules(), reg) } : PRESETS[pick] ?? PRESETS.vgc;
   const tz = num(f0, 'tz');
-  const isLeague = str(f0, 'kind') === 'draft-league';
+  const isLeague = leaguesReady && str(f0, 'kind') === 'draft-league';
   const tpl = templateById(str(f0, 'template'));
   if (!name || !slug) error = 'Give the event a name.';
   else {
@@ -43,15 +45,15 @@ if (f0) {
   {error && <p class="notice bad">{error}</p>}
   <form method="post" class="panel form" style="max-width:36rem">
     <input type="hidden" name="tz" />
-    <fieldset class="seg" style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:.3rem">Type</legend>
+    {leaguesReady && <fieldset class="seg" style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:.3rem">Type</legend>
       <div style="display:flex;gap:1.2rem"><label style="display:flex;gap:.4rem;align-items:center"><input type="radio" name="kind" value="tournament" checked /> Tournament</label><label style="display:flex;gap:.4rem;align-items:center"><input type="radio" name="kind" value="draft-league" /> Draft League</label></div>
-    </fieldset>
+    </fieldset>}
     <label>Name <input class="field" name="name" required maxlength="80" value={f0 ? str(f0, 'name') : ''} placeholder="Alphabet Draw Tournament" /></label>
-    <div id="tplbox" hidden>
+    {leaguesReady && <div id="tplbox" hidden>
       <p style="margin:0 0 .4rem;font-weight:600">Template</p>
       <div class="tpl">{TEMPLATES.map((t, i) => <label><input type="radio" name="template" value={t.id} checked={t.id === 's2'} /><b>{t.label}</b>{t.source && <span class="src">{t.source}</span>}<small>{t.blurb}</small></label>)}</div>
       <p class="soft" style="margin:.5rem 0 0">Every number can be changed after. The draft itself is set up by admins first, then opened to coaches.</p>
-    </div>
+    </div>}
     <label id="fmtbox">Format <select class="field" name="preset"><optgroup label="Aeron Region">{['vgc', 'alphabet', 'monotype'].map((k) => <option value={k}>{PRESETS[k].label}</option>)}</optgroup>{REG_GROUPS.map((g) => <optgroup label={groupLabel(g)}>{REGS.filter((x) => x.group === g).map((x) => <option value={`reg:${x.id}`}>{regOption(x)}</option>)}</optgroup>)}</select><small>A starting point. Regulations and Smogon tiers fill in the official bans and restricted list. Every setting can be changed after, and a draw can be added to any of them.</small></label>
     <label>Rules link <small>optional: PDF, Google Doc or Discord post</small><input class="field" name="rules_url" type="url" value={f0 ? str(f0, 'rules_url') : ''} placeholder="https://…" /></label>
     <div class="two">
@@ -68,5 +70,5 @@ if (f0) {
     document.getElementById('tplbox')!.hidden = !lg; document.getElementById('fmtbox')!.hidden = lg;
     document.querySelector<HTMLInputElement>('input[name=name]')!.placeholder = lg ? 'Season 3 Draft League' : 'Alphabet Draw Tournament';
   };
-  kinds.forEach((k) => k.addEventListener('change', sync)); sync();
+  if (kinds.length) { kinds.forEach((k) => k.addEventListener('change', sync)); sync(); }
 </script>
