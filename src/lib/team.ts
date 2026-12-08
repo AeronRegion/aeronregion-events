@@ -73,6 +73,14 @@ export const inUU = (t: Rules['team']) => UU_REGS.has(t.reg ?? '');
 export const REMOVED_MEGAS = new Set(['Floette-Mega', 'Latios-Mega']);
 /** Also refused in UU events: Palafin (Grant, 07 DEC 2026: "just remove base form since you can technically still have it hero"; its Hero form comes from switching in battle). */
 export const UU_OUT = new Set(['Palafin', 'Palafin-Hero']);
+/** Every deliberate UU exception with its reason, so odd-looking splits (Latios vs Latias) are visible and checkable: `npm run check:rules` flags any Mega whose status differs from its base without an entry here. */
+export const UU_EXCEPTIONS: { name: string; reason: string }[] = [
+  { name: 'Floette-Mega', reason: 'Grant, 06 DEC 2026: "remove mega eternal flower floette"' },
+  { name: 'Latios-Mega', reason: 'Grant, 08 DEC 2026: "ban ONLY Mega Latios"' },
+  { name: 'Palafin', reason: 'Grant, 07 DEC 2026: remove base form (Hero form comes from switching in)' },
+  { name: 'Palafin-Hero', reason: 'Follows Palafin' },
+  { name: 'Floette-Eternal', reason: 'Illegal in Showdown DUU (outside the regulation pool), Grant 07 DEC 2026' },
+];
 export const REMOVED_STONES = new Set(['floettite', 'latiosite']);
 
 /** Pokémon that aren't in Scarlet & Violet but Smogon's National Dex rates UU or lower (293: RU, LC, NFE, UU, RUBL), allowed in UU events only (Grant, 07 DEC 2026: "I want it included in the event", not in the official regulation, so regs.json is untouched). Names come from Showdown's natDexTier; unrated battle/cosmetic forms and anything rated UUBL or higher stay out. */

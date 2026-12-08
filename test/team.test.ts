@@ -133,3 +133,14 @@ test('Floette rules apply only to UU regulations (Grant, 07 DEC 2026)', async ()
   assert.ok(checkTeam(txt, rules(uu), []).errors.some((e) => /Floettite/.test(e)));
   assert.ok(!checkTeam(txt, rules(other), []).errors.some((e) => /Floettite/.test(e)));
 });
+
+test('UU Mega differences all have a recorded reason', async () => {
+  const { usable, UU_EXCEPTIONS } = await import('../src/lib/team.ts');
+  const { mons } = await import('../src/lib/dex.ts');
+  const t = { ...PRESETS.alphabet.rules().team, reg: 'sm-doublesuu', bans: [] as string[] };
+  const known = new Set(UU_EXCEPTIONS.map((e) => e.name));
+  for (const m of mons.filter((x) => /-Mega/.test(x.n))) {
+    const b = findMon(m.n.split('-Mega')[0]);
+    if (b && usable(m, t) !== usable(b, t)) assert.ok(known.has(m.n), `${m.n} differs from ${b.n} with no entry in UU_EXCEPTIONS`);
+  }
+});
