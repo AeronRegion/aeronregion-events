@@ -671,3 +671,15 @@ html[data-theme='dark'] .errline.ok { color: #7fc58b; }
 /* Manage > Event info: standard clause buttons under About (pressed = already in the text) */
 .btn.clause[aria-pressed="true"] { background: var(--brick); color: #fff; }
 .btn.clause[aria-pressed="true"]::before { content: "\2713  "; }
+
+/* Events list: tournaments and draft leagues are separate sections */
+.kindhead { margin: 3rem 0 0; padding-bottom: .35rem; border-bottom: 3px solid var(--ink); }
+.kindhead + section { margin-top: 1.2rem !important; }
+.kindhead ~ .kindhead { margin-top: 4rem; }
+.tpl { display: grid; gap: .35rem; }
+.tpl label { display: grid; grid-template-columns: auto 1fr; gap: .15rem .6rem; padding: .55rem .75rem; border: 2px solid var(--line); background: var(--card); cursor: pointer; align-items: start; }
+.tpl label:hover { border-color: var(--ink); }
+.tpl label:has(input:checked) { border-color: var(--ink); background: var(--row); }
+.tpl label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tpl small { grid-column: 2; color: var(--ink-soft); }
+.tpl .src { grid-column: 2; font-size: .78rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }

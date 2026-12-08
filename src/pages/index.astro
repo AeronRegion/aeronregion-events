@@ -1,5 +1,6 @@
 ---
 import { normalizeRules } from '../lib/rules';
+import { normalizeLeague, templateById } from '../lib/league';
 import Base from '../layouts/Base.astro';
 import Who from '../components/Who.astro';
 import { db, canHost, type EventRow } from '../lib/server';
@@ -14,12 +15,19 @@ const allRows = (await db().prepare(`SELECT e.*, (SELECT COUNT(*) FROM entries x
 // My events: ones you created or co-host
 const cohosted = mine ? new Set((await db().prepare('SELECT event_id FROM event_hosts WHERE user_id = ?').bind(user!.id).all<{ event_id: string }>()).results.map((r) => r.event_id)) : new Set<string>();
 const all = mine ? allRows.filter((e) => e.created_by === user!.id || cohosted.has(e.id)) : allRows;
-const groups: [string, Row[]][] = [
-  ['Happening now', all.filter((e) => e.status === 'live')],
-  ['Sign-ups', all.filter((e) => e.status === 'open' || e.status === 'closed')],
-  ['Drafts (only hosts see these)', all.filter((e) => e.status === 'draft')],
-  ['Past events', all.filter((e) => e.status === 'done')],
+const kindOf = (e: Row) => (e as Row & { kind?: string }).kind ?? 'tournament'; // older databases have no kind column yet
+const groupsOf = (list: Row[], league: boolean): [string, Row[]][] => [
+  ['Happening now', list.filter((e) => e.status === 'live')],
+  [league ? 'Sign-ups and drafts' : 'Sign-ups', list.filter((e) => e.status === 'open' || e.status === 'closed')],
+  ['Drafts (only hosts see these)', list.filter((e) => e.status === 'draft')],
+  [league ? 'Past leagues' : 'Past events', list.filter((e) => e.status === 'done')],
 ];
+// Tournaments and draft leagues are listed separately. With no draft leagues the page looks exactly as before.
+const leagues = all.filter((e) => kindOf(e) === 'draft-league');
+const kinds: [string | null, [string, Row[]][]][] = leagues.length
+  ? [['Tournaments', groupsOf(all.filter((e) => kindOf(e) !== 'draft-league'), false)], ['Draft Leagues', groupsOf(leagues, true)]]
+  : [[null, groupsOf(all, false)]];
+const leagueLine = (e: Row) => { try { const c = normalizeLeague(JSON.parse((e as Row & { league_json?: string }).league_json ?? '{}')); return `Draft League · ${templateById(c.template)?.label ?? 'Custom'} · ${c.season.weeks} weeks`; } catch { return 'Draft League'; } };
 const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_json)); return [r.format, { letters: 'Letter draw', types: 'Type draw', colors: 'Color draw', none: '' }[r.draw.kind]].filter(Boolean).join(' · '); } catch { return ''; } };
 ---
 <Base>
@@ -29,18 +37,21 @@ const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_j
     <p style="max-width:58ch;font-size:1.12rem">Community events and tournaments.</p>
     {canHost(user) && <a class="btn primary" href="/new">+ New event</a>}
   </section>
+  {kinds.filter(([, g]) => g.some(([, l]) => l.length)).map(([kindTitle, groups]) => (<>
+  {kindTitle && <h2 class="kindhead">{kindTitle}</h2>}
   {groups.filter(([, l]) => l.length).map(([title, list]) => (
     <section style="margin-top:2.5rem">
-      <h2>{title}</h2>
+      {kindTitle ? <h3>{title}</h3> : <h2>{title}</h2>}
       <ul class="evlist">{list.map((e) => (
         <li><a class="evc" href={`/e/${e.slug}`}>
           <time datetime={e.starts_at ?? ''}><span class="d">{dm(e.starts_at)}</span><span class="y">{e.starts_at ? e.starts_at.slice(0, 4) : 'TBA'}</span></time>
-          <span><span class="nm">{e.name}</span> <span class:list={['pill', e.status]}>{STATUS[e.status]}</span><span class="meta">{format(e)}</span>{e.status === 'draft' && (e.c_ign || e.c_name) && <span class="meta">Created by <Who nick={e.c_nick ?? (e.c_ign ? null : e.c_name)} ign={e.c_ign ?? e.c_name} /></span>}</span>
-          <span class="side">{e.players} {e.players === 1 ? 'player' : 'players'}</span>
+          <span><span class="nm">{e.name}</span> <span class:list={['pill', e.status]}>{STATUS[e.status]}</span><span class="meta">{kindOf(e) === 'draft-league' ? leagueLine(e) : format(e)}</span>{e.status === 'draft' && (e.c_ign || e.c_name) && <span class="meta">Created by <Who nick={e.c_nick ?? (e.c_ign ? null : e.c_name)} ign={e.c_ign ?? e.c_name} /></span>}</span>
+          <span class="side">{e.players} {kindOf(e) === 'draft-league' ? (e.players === 1 ? 'coach' : 'coaches') : (e.players === 1 ? 'player' : 'players')}</span>
           <span class="chev" aria-hidden="true">›</span>
         </a></li>
       ))}</ul>
     </section>
   ))}
+  </>))}
   {!all.length && <p class="empty" style="margin-top:2rem">No events yet.</p>}
 </Base>

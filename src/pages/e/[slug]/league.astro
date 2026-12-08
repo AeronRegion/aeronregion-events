@@ -1,0 +1,182 @@
+---
+// Draft League settings (commissioners / hosts / admins): event info, status, and every template setting.
+import Base from '../../../layouts/Base.astro';
+import EvHead from '../../../components/EvHead.astro';
+import { getEvent, db, runsEvent, log } from '../../../lib/server';
+import { TEMPLATES, normalizeLeague, templateById, type LeagueConfig } from '../../../lib/league';
+import { str, num, bool, msg, localToIso, safeUrl } from '../../../lib/page';
+
+const ev = await getEvent(Astro.params.slug!);
+const user = Astro.locals.user;
+if (!ev || !ev.isLeague || !ev.league) return new Response('Event not found', { status: 404 });
+if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/league`);
+const base = `/e/${ev.slug}`;
+const c = ev.league;
+
+// "S/A/B: 4" per line -> caps; "OU: 3" -> slots; "Tier 1: 19" or "S" -> tiers
+const rows = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 60);
+const capsText = (l: LeagueConfig) => l.caps.map((x) => `${x.tiers.join('/')}: ${x.max}`).join('\n');
+const slotsText = (l: LeagueConfig) => l.slots.map((x) => `${x.tier}: ${x.count}`).join('\n');
+const tiersText = (l: LeagueConfig) => l.tiers.map((x) => (x.points === null ? x.name : `${x.name}: ${x.points}`)).join('\n');
+const opt = (v: number | null) => (v === null ? '' : String(v));
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const a = str(f, 'action');
+  const tz = num(f, 'tz');
+  const set = (sql: string, ...v: unknown[]) => db().prepare(`UPDATE events SET ${sql} WHERE id = ?`).bind(...v, ev.id).run();
+  if (a === 'status') {
+    const to = str(f, 'to');
+    if (!['draft', 'open', 'closed', 'live', 'done'].includes(to)) return Astro.redirect(msg(Astro.url, 'Unknown status.', 'bad'));
+    await set('status = ?', to); await log(ev.id, user!.id, 'status', to);
+    return Astro.redirect(msg(Astro.url, to === 'draft' ? 'Hidden: only commissioners can see this league.' : 'Status updated.'));
+  }
+  if (a === 'template') {
+    const t = templateById(str(f, 'template'));
+    if (!t) return Astro.redirect(msg(Astro.url, 'Pick a template.', 'bad'));
+    await set('league_json = ?', JSON.stringify(t.config())); await log(ev.id, user!.id, 'league template', t.id);
+    return Astro.redirect(msg(Astro.url, `Settings replaced with the ${t.label} template.`));
+  }
+  if (a === 'info') {
+    const name = str(f, 'name').slice(0, 80);
+    if (!name) return Astro.redirect(msg(Astro.url, 'Give the league a name.', 'bad'));
+    await set('name = ?, description = ?, rules_url = ?, starts_at = ?, reg_closes_at = ?', name, str(f, 'description').slice(0, 4000), safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), tz), localToIso(str(f, 'closes'), tz));
+    await log(ev.id, user!.id, 'info', name);
+    return Astro.redirect(msg(Astro.url, 'Saved.'));
+  }
+  if (a === 'settings') {
+    const tiers = rows(str(f, 'tiers')).map((l) => { const [n, p] = l.split(':'); return { name: n.trim(), points: p === undefined || p.trim() === '' ? null : Number(p) }; });
+    const next = normalizeLeague({
+      template: c.template,
+      draft: { style: str(f, 'style'), order: str(f, 'order'), teamSize: num(f, 'teamSize'), teamMin: str(f, 'teamMin') || null, budget: str(f, 'budget') || null, pickSeconds: [num(f, 'pick1') * 60, num(f, 'pick2') * 60], fallback: str(f, 'fallback'), evolutionLine: bool(f, 'evo'), graceHours: num(f, 'grace'), prepDays: num(f, 'prep') },
+      tiers,
+      caps: rows(str(f, 'caps')).map((l) => { const [t, m] = l.split(':'); return { tiers: t.split('/').map((x) => x.trim()), max: Number(m) }; }),
+      slots: rows(str(f, 'slots')).map((l) => { const [t, m] = l.split(':'); return { tier: t.trim(), count: Number(m) }; }),
+      transactions: { freeAgentsSeason: str(f, 'faSeason') || null, freeAgentsWeek: str(f, 'faWeek') || null, stacking: bool(f, 'stack'), tradesSeason: str(f, 'trSeason') || null, tradesUntilWeek: str(f, 'trUntil') || null, tradeTierRange: str(f, 'trRange') || null, holdDays: num(f, 'hold'), noRepeat: bool(f, 'norepeat'), approval: str(f, 'approval') },
+      season: { weeks: num(f, 'weeks'), battlesPerWeek: num(f, 'bpw'), battle: str(f, 'battle'), bring: num(f, 'bring'), pick: num(f, 'pick'), bestOf: num(f, 'bo'), mega: str(f, 'mega'), playoffTeams: num(f, 'playoffs'), divisions: num(f, 'divs') },
+      notes: str(f, 'notes'),
+    });
+    await set('league_json = ?', JSON.stringify(next)); await log(ev.id, user!.id, 'league settings', '');
+    return Astro.redirect(msg(Astro.url, 'Settings saved.'));
+  }
+  return Astro.redirect(msg(Astro.url, 'Nothing to do.', 'bad'));
+}
+const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('bad');
+const STATUSES: [string, string][] = [['draft', 'Hidden (draft)'], ['open', 'Open for sign-ups'], ['closed', 'Sign-ups closed'], ['live', 'Season running'], ['done', 'Finished']];
+---
+<Base title={`${ev.name}: settings`}>
+  <EvHead ev={ev} tab="manage" />
+  {ok && <p class="notice ok">{ok}</p>}{bad && <p class="notice bad">{bad}</p>}
+
+  <section class="panel" style="margin-bottom:1.5rem">
+    <h2>Status</h2>
+    <form method="post" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+      <input type="hidden" name="action" value="status" />
+      {STATUSES.map(([k, label]) => <button class:list={['btn', { primary: ev.status === k }]} name="to" value={k} aria-pressed={ev.status === k}>{label}</button>)}
+    </form>
+    <p class="soft" style="margin:.6rem 0 0">Hidden leagues are only visible to commissioners. The draft room opens here once it is built (admins prepare it first).</p>
+  </section>
+
+  <form method="post" class="panel form" style="margin-bottom:1.5rem">
+    <h2>League info</h2>
+    <input type="hidden" name="action" value="info" /><input type="hidden" name="tz" />
+    <label>Name <input class="field" name="name" required maxlength="80" value={ev.name} /></label>
+    <label>About <small>shown on the league page</small><textarea class="field" name="description" rows="4" maxlength="4000">{ev.description}</textarea></label>
+    <label>Rules link <small>optional: PDF, Google Doc or Discord post</small><input class="field" name="rules_url" type="url" value={ev.rules_url} placeholder="https://…" /></label>
+    <div class="two">
+      <label>Sign-ups close <input class="field" type="datetime-local" name="closes" data-iso={ev.reg_closes_at ?? ''} /></label>
+      <label>Draft / season starts <small>your local time</small><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></label>
+    </div>
+    <div><button class="btn primary">Save info</button></div>
+  </form>
+
+  <section class="panel" style="margin-bottom:1.5rem">
+    <h2>Template</h2>
+    <p class="soft" style="margin-top:0">Now using <b>{templateById(c.template)?.label ?? 'custom settings'}</b>. Pick another to replace every setting below with its defaults.</p>
+    <form method="post">
+      <input type="hidden" name="action" value="template" />
+      <div class="tpl">{TEMPLATES.map((t) => <label><input type="radio" name="template" value={t.id} checked={t.id === c.template} /><b>{t.label}</b>{t.source && <span class="src">{t.source}</span>}<small>{t.blurb}</small></label>)}</div>
+      <p style="margin:.8rem 0 0"><button class="btn" onclick="return confirm('Replace all the settings below with this template?')">Use this template</button></p>
+    </form>
+  </section>
+
+  <form method="post" class="panel form">
+    <h2>Rules and settings</h2>
+    <input type="hidden" name="action" value="settings" />
+
+    <h3>Draft</h3>
+    <div class="two">
+      <label>Draft style <select class="field" name="style">{[['points', 'Points budget'], ['cap', 'Tiers with caps'], ['slots', 'Slots per tier'], ['auction', 'Auction'], ['free', 'Free draft']].map(([k, l]) => <option value={k} selected={c.draft.style === k}>{l}</option>)}</select></label>
+      <label>Order <select class="field" name="order">{[['snake', 'Snake'], ['linear', 'Same order every round'], ['random', 'Random every round']].map(([k, l]) => <option value={k} selected={c.draft.order === k}>{l}</option>)}</select></label>
+    </div>
+    <div class="two">
+      <label>Team size <small>maximum</small><input class="field" type="number" name="teamSize" min="1" max="30" value={c.draft.teamSize} /></label>
+      <label>Smallest team <small>blank = everyone drafts the full team</small><input class="field" type="number" name="teamMin" min="1" max="30" value={opt(c.draft.teamMin)} /></label>
+    </div>
+    <label>Budget <small>points or auction money; blank = none</small><input class="field" type="number" name="budget" min="0" value={opt(c.draft.budget)} /></label>
+    <div class="two">
+      <label>Pick clock, round 1 <small>minutes, 0 = no clock</small><input class="field" type="number" name="pick1" min="0" max="120" step="0.5" value={c.draft.pickSeconds[0] / 60} /></label>
+      <label>Pick clock, later rounds <small>minutes</small><input class="field" type="number" name="pick2" min="0" max="120" step="0.5" value={c.draft.pickSeconds[1] / 60} /></label>
+    </div>
+    <label>If the clock runs out <select class="field" name="fallback">{[['queue', "The coach's saved queue"], ['wheel', 'Random Pokémon from the fill-in wheel'], ['skip', 'Skip the pick']].map(([k, l]) => <option value={k} selected={c.draft.fallback === k}>{l}</option>)}</select></label>
+    <label class="check"><input type="checkbox" name="evo" checked={c.draft.evolutionLine} /> Drafting a Pokémon takes its whole evolution line</label>
+    <div class="two">
+      <label>Free-agency grace period <small>hours after the draft</small><input class="field" type="number" name="grace" min="0" max="168" value={c.draft.graceHours} /></label>
+      <label>Prep time before week 1 <small>days</small><input class="field" type="number" name="prep" min="0" max="60" value={c.draft.prepDays} /></label>
+    </div>
+
+    <h3>Tiers</h3>
+    <label>Tier list <small>one per line, "Name" or "Name: points". Which Pokémon sit in each tier is set on the draft board.</small><textarea class="field" name="tiers" rows="6">{tiersText(c)}</textarea></label>
+    <div class="two">
+      <label>Caps <small>one per line, like "S/A/B: 4"</small><textarea class="field" name="caps" rows="3">{capsText(c)}</textarea></label>
+      <label>Slots <small>one per line, like "OU: 3"</small><textarea class="field" name="slots" rows="3">{slotsText(c)}</textarea></label>
+    </div>
+
+    <h3>Free agents and trades</h3>
+    <div class="two">
+      <label>Free agent signings per season <small>blank = no season total</small><input class="field" type="number" name="faSeason" min="0" max="99" value={opt(c.transactions.freeAgentsSeason)} /></label>
+      <label>Free agent signings per week <small>blank = no weekly limit</small><input class="field" type="number" name="faWeek" min="0" max="20" value={opt(c.transactions.freeAgentsWeek)} /></label>
+    </div>
+    <label class="check"><input type="checkbox" name="stack" checked={c.transactions.stacking} /> Unused weekly signings stack</label>
+    <div class="two">
+      <label>Trades per season <small>blank = unlimited</small><input class="field" type="number" name="trSeason" min="0" max="99" value={opt(c.transactions.tradesSeason)} /></label>
+      <label>Trades allowed until week <small>blank = all season</small><input class="field" type="number" name="trUntil" min="1" max="30" value={opt(c.transactions.tradesUntilWeek)} /></label>
+    </div>
+    <div class="two">
+      <label>Traded Pokémon must be within <small>tiers of each other; blank = any</small><input class="field" type="number" name="trRange" min="0" max="40" value={opt(c.transactions.tradeTierRange)} /></label>
+      <label>A new Pokémon is held for <small>days before it can play</small><input class="field" type="number" name="hold" min="0" max="30" value={c.transactions.holdDays} /></label>
+    </div>
+    <label class="check"><input type="checkbox" name="norepeat" checked={c.transactions.noRepeat} /> Nobody may re-sign a Pokémon they dropped or trade one back</label>
+    <label>Approval <select class="field" name="approval">{[['commissioner', 'A commissioner approves every move'], ['automatic', 'Moves that follow the rules go through automatically']].map(([k, l]) => <option value={k} selected={c.transactions.approval === k}>{l}</option>)}</select></label>
+
+    <h3>Season</h3>
+    <div class="two">
+      <label>Weeks <input class="field" type="number" name="weeks" min="1" max="30" value={c.season.weeks} /></label>
+      <label>Battles per week <input class="field" type="number" name="bpw" min="1" max="7" value={c.season.battlesPerWeek} /></label>
+    </div>
+    <div class="two">
+      <label>Battle style <select class="field" name="battle">{[['singles', 'Singles'], ['doubles', 'Doubles'], ['vgc', 'VGC']].map(([k, l]) => <option value={k} selected={c.season.battle === k}>{l}</option>)}</select></label>
+      <label>Best of <select class="field" name="bo"><option value="1" selected={c.season.bestOf === 1}>1</option><option value="3" selected={c.season.bestOf === 3}>3</option></select></label>
+    </div>
+    <div class="two">
+      <label>Bring <input class="field" type="number" name="bring" min="1" max="6" value={c.season.bring} /></label>
+      <label>Pick <input class="field" type="number" name="pick" min="1" max="6" value={c.season.pick} /></label>
+    </div>
+    <div class="two">
+      <label>Megas <select class="field" name="mega">{[['allowed', 'Allowed'], ['only', 'Megas only (no Terastallizing)'], ['banned', 'Banned']].map(([k, l]) => <option value={k} selected={c.season.mega === k}>{l}</option>)}</select></label>
+      <label>Teams in the playoffs <small>0 = none</small><input class="field" type="number" name="playoffs" min="0" max="32" value={c.season.playoffTeams} /></label>
+    </div>
+    <label>Divisions <input class="field" type="number" name="divs" min="1" max="8" value={c.season.divisions} style="max-width:8rem" /></label>
+    <label>Extra notes <small>shown under the rules on the league page</small><textarea class="field" name="notes" rows="3" maxlength="2000">{c.notes}</textarea></label>
+    <div><button class="btn primary">Save settings</button> <a class="btn" href={base}>View league page</a></div>
+  </form>
+</Base>
+<script>
+  // Fill the date boxes from UTC into the viewer's own time zone (same as the tournament Manage page) and send the offset.
+  document.querySelectorAll<HTMLInputElement>('input[type=hidden][name=tz]').forEach((i) => (i.value = String(new Date().getTimezoneOffset())));
+  document.querySelectorAll<HTMLInputElement>('input[data-iso]').forEach((i) => {
+    const iso = i.dataset.iso; if (!iso) return;
+    const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0');
+    i.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  });
+</script>

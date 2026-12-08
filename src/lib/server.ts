@@ -1,6 +1,7 @@
 // Database, sessions and permissions (runs only on the Worker).
 import { env } from 'cloudflare:workers';
 import { normalizeRules, type Rules } from './rules.ts';
+import { normalizeLeague, type LeagueConfig } from './league.ts';
 import type { Bracket } from './bracket.ts';
 import type { DrawState } from './draw.ts';
 import type { PokeSet } from './team.ts';
@@ -18,8 +19,9 @@ export type EventRow = {
   id: string; slug: string; name: string; description: string; rewards: string; rules_url: string; private_note: string; rules_json: string;
   status: 'draft' | 'open' | 'closed' | 'live' | 'done'; starts_at: string | null; reg_closes_at: string | null;
   bracket_json: string | null; bracket_version: number; created_by: string | null;
+  kind?: 'tournament' | 'draft-league'; league_json?: string | null; // absent until migration 0007 has run
 };
-export type Ev = EventRow & { rules: Rules; bracket: Bracket | null; hosts: string[] };
+export type Ev = EventRow & { rules: Rules; bracket: Bracket | null; hosts: string[]; isLeague: boolean; league: LeagueConfig | null };
 export type Entry = { id: string; event_id: string; user_id: string; ign: string; nick?: string | null; draw: DrawState | null; team_text: string | null; sets: PokeSet[] | null; errors: string[] | null; submitted_at: string | null; avatar?: string | null; name?: string };
 
 export const uid = () => crypto.randomUUID();
@@ -82,7 +84,8 @@ export async function getEvent(slug: string): Promise<Ev | null> {
   const row = await db().prepare('SELECT * FROM events WHERE slug = ?').bind(slug).first<EventRow>();
   if (!row) return null;
   const hosts = (await db().prepare('SELECT user_id FROM event_hosts WHERE event_id = ?').bind(row.id).all<{ user_id: string }>()).results.map((r) => r.user_id);
-  return { ...row, rules: normalizeRules(JSON.parse(row.rules_json)), bracket: row.bracket_json ? JSON.parse(row.bracket_json) : null, hosts };
+  const isLeague = row.kind === 'draft-league';
+  return { ...row, rules: normalizeRules(JSON.parse(row.rules_json)), bracket: row.bracket_json ? JSON.parse(row.bracket_json) : null, hosts, isLeague, league: isLeague ? normalizeLeague(row.league_json ? JSON.parse(row.league_json) : {}) : null };
 }
 
 const toEntry = (r: any): Entry => ({ ...r, draw: r.draw_json ? JSON.parse(r.draw_json) : null, sets: r.team_json ? JSON.parse(r.team_json) : null, errors: r.team_errors ? JSON.parse(r.team_errors) : null });

@@ -18,6 +18,7 @@ const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
 if (!ev) return new Response('Event not found', { status: 404 });
 if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/manage`);
+if (ev.isLeague) return Astro.redirect(`/e/${ev.slug}/league`); // leagues have their own settings page
 const base = `/e/${ev.slug}`;
 const auto = Astro.request.headers.get('x-autosave') === '1';
 const curReg = regById(ev.rules.team.reg);

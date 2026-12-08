@@ -19,3 +19,10 @@ Grant: brackets looked squished; Challonge has a full screen button that fits th
 
 ## Standard clauses, no player note, plain regulation names (06 DEC 2026)
 Grant asked for clause buttons that add to About, no "Note for players", acronyms explained (LC - Little Cup) and no dates on regulations ("it's messy"). Clause buttons only add text, so anything the site enforces with a real setting (Species/Item Clause checkboxes, one sign-up each, teams locking at sign-up close, move bans like Evasion Clause) is not a button: a text clause could contradict the setting (ban Double Team/Minimize in the move picker instead). No "screenshot your result" clause because hosts enter every result. PU has no expansion (not a real acronym). The private_note column stays in D1 but nothing reads or writes it.
+
+## Draft League (Grant, 08 DEC 2026)
+- Name is "Draft League" (not "League"). Events are split by kind on the Events list: Tournaments / Draft Leagues. A league is an events row with kind = 'draft-league' and its template settings in league_json (src/lib/league.ts; normalizeLeague clamps everything server-side).
+- Templates are data: Aeron Region Season 1 (110 points, 10 Pokémon, 16 tiers) and Season 2 (no points, cap 4 from S/A/B) first, then Smogon points, Smogon tier slots, tier mix, auction, VGC draft. Both Aeron Region templates are defaults; Season 2 is preselected.
+- Snake order is the default (Smogon's standard and what Season 1 used); linear, random-each-round and auction are template options.
+- The draft room is built admin-only first (build, edit, suggest), then opened to coaches as a timed remote draft with a server-side clock. Not built yet.
+- Code that reads the new columns tolerates a database without them (kind defaults to tournament), so the page works before migration 0007 is applied.

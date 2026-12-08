@@ -100,3 +100,4 @@
 - 08 DEC 2026: Snow now falls behind the page; boxes and the header are slightly see-through while the winter theme is on (public/winter.js).
 - 08 DEC 2026: Snow toned down (about half the flakes, smaller, fainter).
 - 08 DEC 2026: Snow also falls over a photo hero (second canvas inside .hero).
+- 08 DEC 2026: Draft League (phase 1, branch draft-league): events have a kind (migration 0007: kind, league_json); Events list splits Tournaments / Draft Leagues; New event has a Type picker and 8 templates (src/lib/league.ts: Aeron Region Season 1 points, Season 2 cap, Smogon points, Smogon tier slots, tier mix, auction, VGC draft, blank); league page + Settings page (/e/<slug>/league). Season 1 tier lists in src/data/league/s1-tiers.json from the Season 1 sheet. Draft room, schedule, standings, free agents and trades are next.
