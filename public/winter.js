@@ -21,12 +21,12 @@
 
   function size() {
     W = cv.width = innerWidth; H = cv.height = innerHeight;
-    var n = Math.max(32, Math.min(90, Math.round(W / 16)));
+    var n = Math.max(14, Math.min(40, Math.round(W / 36)));
     while (flakes.length < n) flakes.push(make(true));
     flakes.length = n;
   }
   function make(anywhere) {
-    var s = [3, 3, 4, 6][Math.floor(Math.random() * 4)];
+    var s = [2, 2, 3, 4][Math.floor(Math.random() * 4)];
     return { x: Math.random() * W, y: anywhere ? Math.random() * H : -6, s: s,
              v: 18 + s * 9 + Math.random() * 14, p: Math.random() * 6.28, w: 8 + Math.random() * 14 };
   }
@@ -40,8 +40,8 @@
       f.y += f.v * dt; f.p += dt;
       var x = Math.round(f.x + Math.sin(f.p) * f.w), y = Math.round(f.y);
       if (f.y > H + 6) { flakes[i] = make(false); continue; }
-      cx.fillStyle = 'rgba(70,105,160,.35)'; cx.fillRect(x - 1, y - 1, f.s + 2, f.s + 2);   // faint edge so flakes show on light pages
-      cx.fillStyle = '#fff'; cx.fillRect(x, y, f.s, f.s);
+      cx.globalAlpha = .55; cx.fillStyle = 'rgba(70,105,160,.3)'; cx.fillRect(x - 1, y - 1, f.s + 2, f.s + 2);   // faint edge so flakes show on light pages
+      cx.fillStyle = '#fff'; cx.fillRect(x, y, f.s, f.s); cx.globalAlpha = 1;
     }
   }
   // Boxes turn slightly see-through while snow falls, so the flakes show behind them.
