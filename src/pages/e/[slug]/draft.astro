@@ -1,0 +1,249 @@
+---
+// Draft room (phase 2): admins and co-hosts only. An admin builds the draft, enters every pick, undoes picks and suggests changes.
+// Coaches cannot see this page yet; the timed remote draft for coaches is phase 3.
+import Base from '../../../layouts/Base.astro';
+import EvHead from '../../../components/EvHead.astro';
+import { getEvent, getDraft, saveDraft, freshBoard, canUseDraftRoom, uid, log } from '../../../lib/server';
+import { str, bool, num, msg } from '../../../lib/page';
+import { addTeam, removeTeam, renameTeam, setBoard, parseBoard, boardText, startDraft, makePick, undoPick, suggestChange, resolveSuggestion, resetDraft, slotAt, totalPicks, teamPicks, pointsUsed, takenBy, type Result, type DraftState } from '../../../lib/draft';
+
+const ev = await getEvent(Astro.params.slug!);
+const user = Astro.locals.user;
+if (!ev || !ev.isLeague || !ev.league) return Astro.rewrite('/404');
+if (!user) return Astro.redirect(`/login?next=/e/${ev.slug}/draft`);
+if (!canUseDraftRoom(user, ev)) return Astro.rewrite('/404');
+const cfg = ev.league;
+const base = `/e/${ev.slug}`;
+
+let { state, version } = await getDraft(ev);
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const a = str(f, 'action');
+  const here = new URL(Astro.url);
+  // The page was open before someone else saved: refuse instead of overwriting.
+  if (num(f, 'v', -1) !== version) return Astro.redirect(msg(here, 'The draft changed since you opened this page. Here is the latest.', 'bad'));
+  let r: Result | null = null, note = 'Saved.', what = a;
+  if (a === 'addteam') r = addTeam(state, str(f, 'name'), str(f, 'coach'), uid().slice(0, 8));
+  else if (a === 'removeteam') r = removeTeam(state, str(f, 'team'));
+  else if (a === 'renameteam') r = renameTeam(state, str(f, 'team'), str(f, 'name'), str(f, 'coach'));
+  else if (a === 'board') { r = setBoard(state, cfg, str(f, 'board').slice(0, 60000)); const e = parseBoard(str(f, 'board').slice(0, 60000), cfg).errors; if (r.ok && e.length) note = `Board saved. Skipped: ${e.slice(0, 3).join(' ')}`; else note = 'Board saved.'; }
+  else if (a === 'loadboard') { r = setBoard(state, cfg, boardText(freshBoard(ev))); note = 'Season 1 tier list loaded.'; }
+  else if (a === 'start') { r = startDraft(state, cfg); note = 'Draft started.'; }
+  else if (a === 'pick') { r = makePick(state, cfg, str(f, 'mon'), user.id, { override: bool(f, 'override') }); note = `${str(f, 'mon')} picked.`; }
+  else if (a === 'undo') { r = undoPick(state, cfg); note = 'Last pick undone.'; }
+  else if (a === 'suggest') { r = suggestChange(state, cfg, num(f, 'pick'), str(f, 'mon'), str(f, 'note'), user.id, uid().slice(0, 8)); note = 'Suggestion added.'; }
+  else if (a === 'apply' || a === 'dismiss') { r = resolveSuggestion(state, cfg, str(f, 'id'), a === 'apply'); note = a === 'apply' ? 'Change applied.' : 'Suggestion dismissed.'; }
+  else if (a === 'reset') { r = { ok: true, state: resetDraft(state) }; note = 'Draft reset to setup. Teams and board kept.'; }
+  if (!r) return Astro.redirect(msg(here, 'Nothing to do.', 'bad'));
+  if (!r.ok) return Astro.redirect(msg(here, r.errors.join(' '), 'bad'));
+  try { await saveDraft(ev, r.state, version); } catch (e) { return Astro.redirect(msg(here, (e as Error).message, 'bad')); }
+  await log(ev.id, user.id, `draft ${what}`, str(f, 'mon').slice(0, 40));
+  return Astro.redirect(msg(here, note));
+}
+
+const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('bad');
+const team = (id: string) => state.teams.find((t) => t.id === id);
+const n = state.picks.length, total = totalPicks(state, cfg);
+const slot = state.status === 'live' ? slotAt(state, n) : null;
+const left = (tier: string) => (state.board.find((b) => b.tier === tier)?.mons ?? []).filter((m) => !takenBy(state, m)).length;
+const budget = cfg.draft.style === 'points' ? cfg.draft.budget : null;
+const open = state.suggestions.filter((s) => s.status === 'open');
+const tierPts = (t: string) => cfg.tiers.find((x) => x.name === t)?.points ?? null;
+const monOptions = state.board.flatMap((t) => t.mons);
+---
+<Base title={`${ev.name}: draft room`}>
+  <EvHead ev={ev} tab="draft" />
+  {ok && <p class="notice ok">{ok}</p>}{bad && <p class="notice bad">{bad}</p>}
+
+  <section class="panel dr-top">
+    <div>
+      <p class="soft dr-small">Admin draft room · only admins and co-hosts of this league can see it. Coaches get their own view in a later phase.</p>
+      {state.status === 'setup' && <h2>Setting up</h2>}
+      {state.status === 'done' && <h2>Draft finished: {n} picks</h2>}
+      {slot && <h2>On the clock: {team(slot.team)?.name} <span class="soft dr-small">round {slot.round} of {cfg.draft.teamSize}, pick {slot.inRound} · {n + 1} of {total}</span></h2>}
+      {slot && state.clock.deadline && <p class="dr-clock">Pick clock <b data-deadline={state.clock.deadline}>{Math.floor(state.clock.seconds / 60)}:{String(state.clock.seconds % 60).padStart(2, '0')}</b> <span class="soft dr-small">(shown only; nothing is picked automatically yet)</span></p>}
+      {slot && !state.clock.deadline && <p class="dr-clock soft">No pick clock for this round.</p>}
+    </div>
+    <div class="dr-actions">
+      {n > 0 && <form method="post"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="undo" /><button class="btn">Undo last pick</button></form>}
+      {state.status !== 'setup' && <form method="post" onsubmit="return confirm('Remove every pick and go back to setup? Teams and board are kept.')"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="reset" /><button class="btn">Reset draft</button></form>}
+    </div>
+  </section>
+
+  {state.status === 'setup' && (
+    <section class="panel">
+      <h2>1. Teams <span class="soft dr-small">{state.teams.length} so far; the order below is the first-round order</span></h2>
+      <ol class="dr-teams">
+        {state.teams.map((t) => (
+          <li>
+            <form method="post" class="dr-row">
+              <input type="hidden" name="v" value={version} /><input type="hidden" name="team" value={t.id} />
+              <input class="field" name="name" value={t.name} maxlength="40" aria-label="Team name" />
+              <input class="field" name="coach" value={t.coach} maxlength="40" placeholder="Coach" aria-label="Coach" />
+              <button class="btn" name="action" value="renameteam">Rename</button>
+              <button class="btn" name="action" value="removeteam">Remove</button>
+            </form>
+          </li>
+        ))}
+      </ol>
+      <form method="post" class="dr-row">
+        <input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="addteam" />
+        <input class="field" name="name" placeholder="Team name" maxlength="40" required aria-label="New team name" />
+        <input class="field" name="coach" placeholder="Coach (optional)" maxlength="40" aria-label="Coach" />
+        <button class="btn primary">Add team</button>
+      </form>
+      <p class="soft dr-small" style="margin:.8rem 0 0">Teams are added in this order. {cfg.draft.order === 'random' ? 'Each round gets a fresh random order when the draft starts.' : cfg.draft.order === 'snake' ? 'Snake: round 2 runs backwards, and so on.' : 'The same order every round.'}</p>
+    </section>
+  )}
+
+  {state.status === 'setup' && (
+    <section class="panel">
+      <h2>2. Start</h2>
+      <p class="soft" style="margin-top:0">Rules come from the league settings: {cfg.draft.style === 'points' ? `${cfg.draft.budget} points, ` : ''}{cfg.draft.teamSize} Pokémon per team, {cfg.draft.order} order. Starting locks the teams and the order; you can still edit the board and reset.</p>
+      <form method="post"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="start" /><button class="btn primary">Start the draft</button></form>
+    </section>
+  )}
+
+  {state.status !== 'setup' && (
+    <div class="dr-grid">
+      <section class="panel dr-board">
+        <h2>Board</h2>
+        {state.status === 'live' ? (
+          <>
+            <div class="dr-tools">
+              <input class="field" id="filter" type="search" placeholder="Find a Pokémon…" autocomplete="off" aria-label="Find a Pokémon" />
+              <label class="check"><input type="checkbox" form="pickform" name="override" /> Admin override: ignore the points and tier rules for this pick</label>
+            </div>
+            <form method="post" id="pickform"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="pick" />
+              {state.board.map((t) => t.mons.length > 0 && (
+                <div class="dr-tier" data-tier>
+                  <h3>{t.tier}{tierPts(t.tier) !== null && <span class="soft"> · {tierPts(t.tier)} pts</span>} <span class="soft dr-small">{left(t.tier)} left</span></h3>
+                  <div class="dr-mons">{t.mons.map((m) => { const by = takenBy(state, m); return by ? <span class="dr-mon taken" title={`Pick ${by.n}: ${team(by.team)?.name}`} data-mon={m}>{m}</span> : <button class="dr-mon" name="mon" value={m} data-mon={m}>{m}</button>; })}</div>
+                </div>
+              ))}
+            </form>
+          </>
+        ) : <p class="soft">The draft is finished. Use Undo last pick to reopen it, or suggest changes below.</p>}
+      </section>
+
+      <div class="dr-side">
+        <section class="panel">
+          <h2>Teams</h2>
+          {slot && <p class="soft dr-small" style="margin-top:0">Next: {[1, 2, 3].map((i) => team(slotAt(state, n + i)?.team ?? '')?.name).filter(Boolean).join(' → ') || 'last pick'}</p>}
+          {state.teams.map((t) => {
+            const ps = teamPicks(state, t.id), used = pointsUsed(state, t.id);
+            return (
+              <div class:list={['dr-team', { turn: slot?.team === t.id }]}>
+                <h3>{t.name}{t.coach && <span class="soft"> · {t.coach}</span>} <span class="soft dr-small">{ps.length}/{cfg.draft.teamSize}{budget !== null ? ` · ${used}/${budget} pts` : ''}</span></h3>
+                {ps.length ? <ol start="1" class="dr-picks">{ps.map((p) => <li><b>{p.mon}</b> <span class="soft dr-small">{p.tier}{budget !== null ? ` · ${p.points}` : ''}{p.override ? ' · override' : ''} · #{p.n}</span></li>)}</ol> : <p class="soft dr-small" style="margin:.2rem 0 0">No picks yet.</p>}
+              </div>
+            );
+          })}
+        </section>
+      </div>
+    </div>
+  )}
+
+  {state.picks.length > 0 && (
+    <section class="panel">
+      <h2>Picks and suggestions</h2>
+      {open.length > 0 && (
+        <div class="dr-sugg">
+          <h3>Open suggestions</h3>
+          {open.map((s) => { const p = state.picks.find((x) => x.n === s.pick); return (
+            <form method="post" class="dr-row">
+              <input type="hidden" name="v" value={version} /><input type="hidden" name="id" value={s.id} />
+              <span>Pick {s.pick} ({team(p?.team ?? '')?.name}): <b>{p?.mon}</b> → <b>{s.mon}</b>{s.note && <span class="soft"> · {s.note}</span>}</span>
+              <button class="btn primary" name="action" value="apply">Apply</button><button class="btn" name="action" value="dismiss">Dismiss</button>
+            </form>
+          ); })}
+        </div>
+      )}
+      <ol class="dr-log" reversed>
+        {[...state.picks].reverse().map((p) => (
+          <li value={p.n}>
+            <span><b>{p.mon}</b> <span class="soft">to {team(p.team)?.name} · {p.tier}{p.override ? ' · override' : ''}</span></span>
+            <details>
+              <summary>Suggest change</summary>
+              <form method="post" class="dr-row">
+                <input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="suggest" /><input type="hidden" name="pick" value={p.n} />
+                <input class="field" name="mon" list="monlist" placeholder="Swap for…" required aria-label="Swap for" />
+                <input class="field" name="note" placeholder="Why (optional)" maxlength="200" aria-label="Reason" />
+                <button class="btn">Suggest</button>
+              </form>
+            </details>
+          </li>
+        ))}
+      </ol>
+      <datalist id="monlist">{monOptions.filter((m) => !takenBy(state, m)).map((m) => <option value={m} />)}</datalist>
+    </section>
+  )}
+
+  <section class="panel">
+    <details>
+      <summary><b>Edit the board</b> <span class="soft dr-small">one tier per line: "Tier 1: Amoonguss, Incineroar"</span></summary>
+      <form method="post" class="form" style="margin-top:.8rem">
+        <input type="hidden" name="v" value={version} />
+        <textarea class="field" name="board" rows="12" aria-label="Board">{boardText(state.board)}</textarea>
+        <div class="dr-row">
+          <button class="btn primary" name="action" value="board">Save board</button>
+          <button class="btn" name="action" value="loadboard" onclick="return confirm('Replace the board with the Season 1 tier list? (Only works for Season 1 style tiers.)')">Load Season 1 tier list</button>
+        </div>
+        <p class="soft dr-small" style="margin:0">Tier names must match the league settings. Each Pokémon can only be in one tier. A Pokémon already picked cannot be moved to another tier.</p>
+      </form>
+    </details>
+  </section>
+</Base>
+
+<style>
+  .dr-top { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: flex-start; margin-bottom: 1.25rem; }
+  .dr-top h2 { margin: 0 0 .3rem; }
+  .dr-small { font-size: .82rem; font-weight: 400; }
+  .dr-clock { margin: 0; font-variant-numeric: tabular-nums; }
+  .dr-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+  section.panel { margin-bottom: 1.25rem; }
+  .dr-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1.25rem; align-items: start; margin-bottom: 1.25rem; }
+  .dr-grid > .panel { margin-bottom: 0; }
+  .dr-tools { display: grid; gap: .5rem; margin-bottom: 1rem; }
+  .dr-tier h3 { margin: 1rem 0 .4rem; font-size: 1rem; }
+  .dr-mons { display: flex; flex-wrap: wrap; gap: .3rem; }
+  .dr-mon { font: inherit; font-size: .88rem; padding: .22rem .5rem; border: 1px solid var(--ink); background: var(--card); color: var(--ink); cursor: pointer; }
+  button.dr-mon:hover { background: var(--ink); color: var(--card); }
+  button.dr-mon:active { box-shadow: inset 0 2px 0 rgb(0 0 0 / .3); }
+  button.dr-mon:focus-visible { outline: 3px solid #2a6df4; outline-offset: 1px; }
+  .dr-mon.taken { opacity: .35; text-decoration: line-through; cursor: default; border-style: dashed; }
+  .dr-row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .dr-row .field { flex: 1 1 10rem; min-width: 0; }
+  .dr-teams { list-style: decimal; padding-left: 1.4rem; margin: 0 0 1rem; display: grid; gap: .5rem; }
+  .dr-team { border: 1px solid var(--ink); padding: .5rem .7rem; margin-bottom: .6rem; }
+  .dr-team.turn { border-width: 3px; background: color-mix(in srgb, var(--card), #f2c94c 22%); }
+  .dr-team h3 { margin: 0; font-size: 1rem; }
+  .dr-picks { margin: .3rem 0 0; padding-left: 1.2rem; font-size: .92rem; }
+  .dr-sugg { border: 2px solid var(--ink); padding: .6rem .8rem; margin-bottom: 1rem; display: grid; gap: .5rem; }
+  .dr-sugg h3 { margin: 0; font-size: 1rem; }
+  .dr-log { margin: 0; padding-left: 2.2rem; display: grid; gap: .4rem; }
+  .dr-log li { padding: .15rem 0; }
+  .dr-log summary { cursor: pointer; font-size: .85rem; color: var(--ink-soft); }
+  .dr-log details { margin-top: .3rem; }
+  @media (max-width: 900px) { .dr-grid { grid-template-columns: 1fr; } .dr-side { order: -1; } }
+  @media (max-width: 640px) { .dr-row .btn { flex: 1 1 auto; } }
+</style>
+<script>
+  // Filter the board as you type (no data leaves the page) and tick the pick clock down from the server's deadline.
+  const q = document.getElementById('filter') as HTMLInputElement | null;
+  q?.addEventListener('input', () => {
+    const k = q.value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    document.querySelectorAll<HTMLElement>('[data-tier]').forEach((t) => {
+      let any = false;
+      t.querySelectorAll<HTMLElement>('[data-mon]').forEach((m) => { const hit = !k || (m.dataset.mon ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(k); m.hidden = !hit; any ||= hit; });
+      t.hidden = !any;
+    });
+  });
+  const c = document.querySelector<HTMLElement>('[data-deadline]');
+  if (c) {
+    const end = Date.parse(c.dataset.deadline!);
+    const tick = () => { const s = Math.round((end - Date.now()) / 1000); const a = Math.abs(s); c.textContent = `${s < 0 ? '-' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`; c.style.color = s < 0 ? '#a3302a' : ''; };
+    tick(); setInterval(tick, 1000);
+  }
+</script>

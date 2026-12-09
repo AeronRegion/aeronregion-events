@@ -1,6 +1,6 @@
 ---
 // Event title, status and tabs (shared by every event page).
-import { runsEvent, regOpen, type Ev } from '../lib/server';
+import { runsEvent, regOpen, canUseDraftRoom, type Ev } from '../lib/server';
 import { STATUS } from '../lib/fmt';
 const { ev, tab } = Astro.props as { ev: Ev; tab: string };
 const user = Astro.locals.user;
@@ -8,6 +8,7 @@ const base = `/e/${ev.slug}`;
 const shown = ev.status === 'open' && !regOpen(ev) ? 'closed' : ev.status; // past the deadline = closed, whatever the status says
 const tabs = ev.isLeague ? [
   ['overview', base, 'Info'],
+  ...(canUseDraftRoom(user, ev) ? [['draft', `${base}/draft`, 'Draft room']] : []),
   ...(runsEvent(user, ev) ? [['manage', `${base}/league`, 'Settings']] : []),
 ] : [
   ['overview', base, 'Info'],

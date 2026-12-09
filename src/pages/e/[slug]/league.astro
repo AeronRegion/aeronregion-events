@@ -2,7 +2,7 @@
 // Draft League settings (commissioners / hosts / admins): event info, status, and every template setting.
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, db, runsEvent, log } from '../../../lib/server';
+import { getEvent, db, runsEvent, canUseDraftRoom, log } from '../../../lib/server';
 import { TEMPLATES, normalizeLeague, templateById, type LeagueConfig } from '../../../lib/league';
 import { str, num, bool, msg, localToIso, safeUrl } from '../../../lib/page';
 
@@ -74,7 +74,7 @@ const STATUSES: [string, string][] = [['draft', 'Hidden (draft)'], ['open', 'Ope
       <input type="hidden" name="action" value="status" />
       {STATUSES.map(([k, label]) => <button class:list={['btn', { primary: ev.status === k }]} name="to" value={k} aria-pressed={ev.status === k}>{label}</button>)}
     </form>
-    <p class="soft" style="margin:.6rem 0 0">Hidden leagues are only visible to commissioners. The draft room opens here once it is built (admins prepare it first).</p>
+    <p class="soft" style="margin:.6rem 0 0">Hidden leagues are only visible to commissioners. {canUseDraftRoom(user, ev) ? <>The <a href={`${base}/draft`}>draft room</a> is open to you (admins and co-hosts only for now).</> : 'The draft room is being built by the admins first; coaches get it later.'}</p>
   </section>
 
   <form method="post" class="panel form" style="margin-bottom:1.5rem">

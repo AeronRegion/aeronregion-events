@@ -1,0 +1,397 @@
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mProxy environment variables detected. We'll use your proxy for fetch requests.[0m
+
+
+
+ ⛅️ wrangler 4.169.1 (update available 4.172.1)
+───────────────────────────────────────────────
+
+Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
+Using secrets defined in dist/server/.dev.vars
+Your Worker has access to the following bindings:
+Binding                                                                 Resource                  Mode
+env.DB (aeronregion-events)                                             D1 Database               local
+env.ASSETS                                                              Assets                    local
+env.SITE_URL ("(hidden)")                                               Environment Variable      local
+env.DISCORD_CLIENT_ID ("1577059540787273738")                           Environment Variable      local
+env.GOOGLE_CLIENT_ID ("868540046184-slgft4s4f9rmqe99c2cgkpi0...")       Environment Variable      local
+env.ADMIN_DISCORD_IDS ("(hidden)")                                      Environment Variable      local
+env.ADMIN_EMAILS ("(hidden)")                                           Environment Variable      local
+env.DEX_ADMIN_USERS ("204ae8d9-0b66-443c-9307-f3860cddc555")            Environment Variable      local
+env.DEV_LOGIN ("(hidden)")                                              Environment Variable      local
+
+Attaching additional modules:
+┌───────────────────────────────────────────────────────────┬──────┬─────────────┐
+│ Name                                                      │ Type │ Size        │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/404_CdBLUx4i.mjs                                   │ esm  │ 1.44 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/Avatar_CjCuqqc5.mjs                                │ esm  │ 1.14 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/Base_BS3uAEJl.mjs                                  │ esm  │ 9.61 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/EvHead_BXqrbPuv.mjs                                │ esm  │ 2.14 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/Sheet_BWqtktq7.mjs                                 │ esm  │ 2.76 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/When_Ci1FJThC.mjs                                  │ esm  │ 0.91 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/Who_CJNsyPrY.mjs                                   │ esm  │ 0.84 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_astro_assets_BXHJXSUj.mjs                         │ esm  │ 33.95 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_entry__FyGLIeDb.mjs                               │ esm  │ 3.26 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_id__Cb0QCdbx.mjs                                  │ esm  │ 6.88 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_slug__B3XghS37.mjs                                │ esm  │ 1.62 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_slug__B6aQp1gd.mjs                                │ esm  │ 6.10 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_virtual_astro_server-island-manifest_CddHi3Kr.mjs │ esm  │ 0.25 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_virtual_astro_session-driver_CPZhEqd2.mjs         │ esm  │ 0.20 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/account_CMo8IYIl.mjs                               │ esm  │ 4.21 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/bracket_CB0_IL-M.mjs                               │ esm  │ 22.25 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/bracket_ionserf3.mjs                               │ esm  │ 14.79 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/callback_BqoQveLW.mjs                              │ esm  │ 1.66 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/cards_DICfJqq-.mjs                                 │ esm  │ 1.20 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/check_5CFrqlAb.mjs                                 │ esm  │ 1.34 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/compiler_vPaVK3pP.mjs                              │ esm  │ 2.29 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/dev_CbLJvIIo.mjs                                   │ esm  │ 1.28 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/dex_BI88gyLG.mjs                                   │ esm  │ 256.46 KiB  │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/draft_CnbM2BCf.mjs                                 │ esm  │ 16.74 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/draw_BsDYLoHN.mjs                                  │ esm  │ 3.51 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/draw_XQfwoAJy.mjs                                  │ esm  │ 2.77 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/entry_CL_HdmG6.mjs                                 │ esm  │ 14.97 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/events_vLeyLQJa.mjs                                │ esm  │ 2.33 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/fmt_DQZ_S7fJ.mjs                                   │ esm  │ 1.16 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/image-passthrough-endpoint_C9lkzAEA.mjs            │ esm  │ 4.99 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/index_B_j2t50H.mjs                                 │ esm  │ 11.50 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/index_DHPcOjPs.mjs                                 │ esm  │ 1.12 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/index_DabLTxQr.mjs                                 │ esm  │ 5.87 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/index_Hb3EPA8C.mjs                                 │ esm  │ 4.59 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/league_CTH_DCO7.mjs                                │ esm  │ 15.96 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/login_B_35Nexk.mjs                                 │ esm  │ 3.23 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/logout_BjLTTo9L.mjs                                │ esm  │ 0.60 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/manage_BMSghRM-.mjs                                │ esm  │ 45.30 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/me_DiMYgPcU.mjs                                    │ esm  │ 1.69 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/new_nEVh8lnn.mjs                                   │ esm  │ 6.61 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/noop-entrypoint_Cx5UkKLo.mjs                       │ esm  │ 0.13 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/oauth_BwCuVVPb.mjs                                 │ esm  │ 2.41 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/page_YtUDDhzF.mjs                                  │ esm  │ 1.84 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/players_qhDszvN7.mjs                               │ esm  │ 4.46 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/pokepaste_D6XmLWcO.mjs                             │ esm  │ 1.26 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/privacy_DNM1dVhq.mjs                               │ esm  │ 2.66 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/regs_DvsctXoN.mjs                                  │ esm  │ 569.63 KiB  │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/rolldown-runtime_DXqygftL.mjs                      │ esm  │ 0.46 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/room_NQ9Pu0ue.mjs                                  │ esm  │ 3.05 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/rooms_8lWoKIdX.mjs                                 │ esm  │ 20.65 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/rules_Bmh77H5n.mjs                                 │ esm  │ 1.18 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/sequence_H77BCPuH.mjs                              │ esm  │ 203.21 KiB  │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/server_UEAaIh8W.mjs                                │ esm  │ 53.91 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/signout_CSoy8zOD.mjs                               │ esm  │ 1.37 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/sitemap_BIZCbLHa.mjs                               │ esm  │ 1.06 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/team_TnEdamdQ.mjs                                  │ esm  │ 15.98 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/teams_z4jldm8a.mjs                                 │ esm  │ 2.93 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/teamsync_DJ7CJXIb.mjs                              │ esm  │ 2.70 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/terms_Yt0Clle6.mjs                                 │ esm  │ 1.75 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/users_DJTqijtr.mjs                                 │ esm  │ 4.43 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ virtual_astro_middleware.mjs                              │ esm  │ 0.72 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ Total (61 modules)                                        │      │ 1415.28 KiB │
+└───────────────────────────────────────────────────────────┴──────┴─────────────┘
+⎔ Starting local server...
+[wrangler:warn] Unable to fetch the `Request.cf` object! Falling back to a default placeholder...
+Error: Request was cancelled.
+    at new DOMException (node:internal/per_context/domexception:76:18)
+    at makeAppropriateNetworkError (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/response.js:488:38)
+    at httpNetworkFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1971:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async httpNetworkOrCacheFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1600:29)
+    at async httpFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1142:33)
+    at async mainFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:596:20)
+Wrangler detected this dev session is running in an AI agent.
+The Local Explorer API is available at http://localhost:8787/cdn-cgi/local/explorer/api
+Useful routes:
+  GET http://localhost:8787/cdn-cgi/local/explorer/api/local/workers - local Workers and bindings
+  POST http://localhost:8787/cdn-cgi/local/explorer/api/local/scheduled?worker=<name> - invoke a Worker's scheduled handler; cron is required (see the OpenAPI schema for the full request)
+  GET http://localhost:8787/cdn-cgi/local/explorer/api/storage/kv/namespaces - KV namespaces
+  GET http://localhost:8787/cdn-cgi/local/explorer/api/d1/database - D1 databases
+  GET http://localhost:8787/cdn-cgi/local/explorer/api/r2/buckets - R2 buckets
+  GET http://localhost:8787/cdn-cgi/local/explorer/api/workers/durable_objects/namespaces - Durable Object namespaces
+  GET http://localhost:8787/cdn-cgi/local/explorer/api/workflows - Workflows
+  POST http://localhost:8787/cdn-cgi/local/explorer/api/local/observability/query - run a read-only SQL query (SELECT/WITH only) over captured request traces and console logs. Tables: spans, logs (read attributes via json(attributes)). Example:
+    curl -X POST http://localhost:8787/cdn-cgi/local/explorer/api/local/observability/query -H 'Content-Type: application/json' -d '{"sql":"SELECT service, name, outcome, duration_ms FROM spans WHERE parent_id IS NULL LIMIT 20"}'
+  POST http://localhost:8787/cdn-cgi/local/explorer/api/local/observability/clear - clear all captured traces and logs
+If the routes above don't cover what you need, fetch the full OpenAPI schema (large - use only as a last resort):
+  GET http://localhost:8787/cdn-cgi/local/explorer/api - OpenAPI schema
+[wrangler:warn] Unable to fetch the `Request.cf` object! Falling back to a default placeholder...
+Error: Request was cancelled.
+    at new DOMException (node:internal/per_context/domexception:76:18)
+    at makeAppropriateNetworkError (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/response.js:488:38)
+    at httpNetworkFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1971:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async httpNetworkOrCacheFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1600:29)
+    at async httpFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1142:33)
+    at async mainFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:596:20)
+[wrangler:info] ✨ Parsed 1 valid header rule.
+[wrangler:info] Ready on http://localhost:8787
+[wrangler:info] GET /auth/dev 302 Found (57ms)
+[wrangler:info] GET /auth/dev 302 Found (13ms)
+[wrangler:info] GET /auth/dev 302 Found (10ms)
+[wrangler:info] POST /new 302 Found (20ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (19ms)
+[wrangler:info] GET /e/test-league/draft 404 Not Found (12ms)
+[wrangler:info] GET /e/test-league/draft 404 Not Found (11ms)
+[wrangler:info] GET /e/test-league/draft 302 Found (6ms)
+[wrangler:info] GET /e/test-league 404 Not Found (12ms)
+[wrangler:info] GET / 200 OK (9ms)
+[wrangler:info] GET /e/alphabet-draw 404 Not Found (10ms)
+[wrangler:info] GET /new 302 Found (5ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (11ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (9ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (8ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (7ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (8ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (7ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (10ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (6ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (24ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (7ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (10ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (9ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (8ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (10ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (9ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (11ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (8ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (8ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (8ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (10ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (9ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (11ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (8ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (12ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (8ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (7ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (9ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (11ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (7ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (8ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (8ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (10ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (10ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (12ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (10ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (11ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (12ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (15ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (11ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (14ms)
+[wrangler:info] POST /e/test-league/draft 302 Found (11ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (19ms)
+[wrangler:info] GET /_astro/Base.CC_LgWdK.css 200 OK (11ms)
+[wrangler:info] GET /winter.js 200 OK (11ms)
+[wrangler:info] GET /icon-96.png 200 OK (6ms)
+[wrangler:info] GET /_astro/rubik-latin-wght-normal.CnQIisVs.woff2 200 OK (8ms)
+[wrangler:info] GET /icon-96-santa.png 200 OK (4ms)
+[wrangler:info] GET /favicon-32-santa.png 200 OK (4ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (16ms)
+[wrangler:info] GET /winter.js 304 Not Modified (7ms)
+[wrangler:info] GET /icon-96.png 304 Not Modified (3ms)
+[wrangler:info] GET /icon-96-santa.png 304 Not Modified (2ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (21ms)
+[wrangler:info] GET /winter.js 304 Not Modified (5ms)
+[wrangler:info] GET /icon-96.png 304 Not Modified (4ms)
+[wrangler:info] GET /icon-96-santa.png 304 Not Modified (3ms)
+[wrangler:info] GET /e/test-league/draft 200 OK (22ms)
+[wrangler:info] GET /winter.js 304 Not Modified (7ms)
+[wrangler:info] GET /icon-96.png 304 Not Modified (6ms)
+[wrangler:info] GET /icon-96-santa.png 304 Not Modified (5ms)
+⎔ Reloading local server...
+[wrangler:warn] Unable to fetch the `Request.cf` object! Falling back to a default placeholder...
+Error: Request was cancelled.
+    at new DOMException (node:internal/per_context/domexception:76:18)
+    at makeAppropriateNetworkError (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/response.js:488:38)
+    at httpNetworkFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1971:14)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async httpNetworkOrCacheFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1600:29)
+    at async httpFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:1142:33)
+    at async mainFetch (/home/claude/aeronregion-events/node_modules/undici/lib/web/fetch/index.js:596:20)
+⎔ Local server updated and ready
+Attaching additional modules:
+┌───────────────────────────────────────────────────────────┬──────┬─────────────┐
+│ Name                                                      │ Type │ Size        │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/404_CdBLUx4i.mjs                                   │ esm  │ 1.44 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/Avatar_CjCuqqc5.mjs                                │ esm  │ 1.14 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/Base_BS3uAEJl.mjs                                  │ esm  │ 9.61 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/EvHead_BXqrbPuv.mjs                                │ esm  │ 2.14 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/Sheet_BWqtktq7.mjs                                 │ esm  │ 2.76 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/When_Ci1FJThC.mjs                                  │ esm  │ 0.91 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/Who_CJNsyPrY.mjs                                   │ esm  │ 0.84 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_astro_assets_BXHJXSUj.mjs                         │ esm  │ 33.95 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_entry__FyGLIeDb.mjs                               │ esm  │ 3.26 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_id__Cb0QCdbx.mjs                                  │ esm  │ 6.88 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_slug__B3XghS37.mjs                                │ esm  │ 1.62 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_slug__B6aQp1gd.mjs                                │ esm  │ 6.10 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_virtual_astro_server-island-manifest_CddHi3Kr.mjs │ esm  │ 0.25 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/_virtual_astro_session-driver_CPZhEqd2.mjs         │ esm  │ 0.20 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/account_CMo8IYIl.mjs                               │ esm  │ 4.21 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/bracket_CB0_IL-M.mjs                               │ esm  │ 22.25 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/bracket_ionserf3.mjs                               │ esm  │ 14.79 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/callback_BqoQveLW.mjs                              │ esm  │ 1.66 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/cards_DICfJqq-.mjs                                 │ esm  │ 1.20 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/check_5CFrqlAb.mjs                                 │ esm  │ 1.34 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/compiler_vPaVK3pP.mjs                              │ esm  │ 2.29 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/dev_CbLJvIIo.mjs                                   │ esm  │ 1.28 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/dex_BI88gyLG.mjs                                   │ esm  │ 256.46 KiB  │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/draft_CaE42X9l.mjs                                 │ esm  │ 16.74 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/draw_BsDYLoHN.mjs                                  │ esm  │ 3.51 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/draw_XQfwoAJy.mjs                                  │ esm  │ 2.77 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/entry_CL_HdmG6.mjs                                 │ esm  │ 14.97 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/events_vLeyLQJa.mjs                                │ esm  │ 2.33 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/fmt_DQZ_S7fJ.mjs                                   │ esm  │ 1.16 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/image-passthrough-endpoint_C9lkzAEA.mjs            │ esm  │ 4.99 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/index_B_j2t50H.mjs                                 │ esm  │ 11.50 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/index_DHPcOjPs.mjs                                 │ esm  │ 1.12 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/index_DabLTxQr.mjs                                 │ esm  │ 5.87 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/index_Hb3EPA8C.mjs                                 │ esm  │ 4.59 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/league_CTH_DCO7.mjs                                │ esm  │ 15.96 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/login_B_35Nexk.mjs                                 │ esm  │ 3.23 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/logout_BjLTTo9L.mjs                                │ esm  │ 0.60 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/manage_BMSghRM-.mjs                                │ esm  │ 45.30 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/me_DiMYgPcU.mjs                                    │ esm  │ 1.69 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/new_nEVh8lnn.mjs                                   │ esm  │ 6.61 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/noop-entrypoint_Cx5UkKLo.mjs                       │ esm  │ 0.13 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/oauth_BwCuVVPb.mjs                                 │ esm  │ 2.41 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/page_YtUDDhzF.mjs                                  │ esm  │ 1.84 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/players_qhDszvN7.mjs                               │ esm  │ 4.46 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/pokepaste_D6XmLWcO.mjs                             │ esm  │ 1.26 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/privacy_DNM1dVhq.mjs                               │ esm  │ 2.66 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/regs_DvsctXoN.mjs                                  │ esm  │ 569.63 KiB  │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/rolldown-runtime_DXqygftL.mjs                      │ esm  │ 0.46 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/room_NQ9Pu0ue.mjs                                  │ esm  │ 3.05 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/rooms_8lWoKIdX.mjs                                 │ esm  │ 20.65 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/rules_Bmh77H5n.mjs                                 │ esm  │ 1.18 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/sequence_H77BCPuH.mjs                              │ esm  │ 203.21 KiB  │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/server_UEAaIh8W.mjs                                │ esm  │ 53.91 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/signout_CSoy8zOD.mjs                               │ esm  │ 1.37 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/sitemap_BIZCbLHa.mjs                               │ esm  │ 1.06 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/team_TnEdamdQ.mjs                                  │ esm  │ 15.98 KiB   │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/teams_z4jldm8a.mjs                                 │ esm  │ 2.93 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/teamsync_DJ7CJXIb.mjs                              │ esm  │ 2.70 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/terms_Yt0Clle6.mjs                                 │ esm  │ 1.75 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ chunks/users_DJTqijtr.mjs                                 │ esm  │ 4.43 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ virtual_astro_middleware.mjs                              │ esm  │ 0.72 KiB    │
+├───────────────────────────────────────────────────────────┼──────┼─────────────┤
+│ Total (61 modules)                                        │      │ 1415.28 KiB │
+└───────────────────────────────────────────────────────────┴──────┴─────────────┘
+⎔ Reloading local server...

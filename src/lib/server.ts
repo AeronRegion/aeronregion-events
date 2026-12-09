@@ -2,6 +2,8 @@
 import { env } from 'cloudflare:workers';
 import { normalizeRules, type Rules } from './rules.ts';
 import { normalizeLeague, type LeagueConfig } from './league.ts';
+import { normalizeDraft, emptyDraft, type DraftState, type TierFile } from './draft.ts';
+import s1Tiers from '../data/league/s1-tiers.json';
 import type { Bracket } from './bracket.ts';
 import type { DrawState } from './draw.ts';
 import type { PokeSet } from './team.ts';
@@ -25,6 +27,15 @@ export const ensureLeagueColumns = () => (leagueCols ??= (async () => {
     if (!cols.includes('league_json')) await E.DB.prepare('ALTER TABLE events ADD COLUMN league_json TEXT').run();
     await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0007_draft_league.sql')").run().catch(() => {});
   } catch { leagueCols = null; } // try again on the next request
+})());
+
+// Migration 0008 (draft room table) applies itself the first time a draft page opens, same idea as above; recorded so `npm run deploy` skips it.
+let draftTable: Promise<void> | null = null;
+export const ensureDraftTable = () => (draftTable ??= (async () => {
+  try {
+    await E.DB.prepare("CREATE TABLE IF NOT EXISTS league_drafts (event_id TEXT PRIMARY KEY, state_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
+    await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0008_draft_room.sql')").run().catch(() => {});
+  } catch { draftTable = null; }
 })());
 
 export type User = { id: string; name: string; avatar: string | null; discord_id: string | null; google_id: string | null; email: string | null; ign: string | null; nickname?: string | null; role: 'player' | 'host' | 'moderator' | 'admin' };
@@ -91,6 +102,23 @@ export const canManageUsers = (u: User | null) => u?.role === 'moderator' || u?.
 export const isAdmin = (u: User | null) => u?.role === 'admin';
 /** Admins and moderators run every event; hosts run the events they created or were added to. */
 export const runsEvent = (u: User | null, ev: Ev) => !!u && (u.role === 'admin' || u.role === 'moderator' || ev.created_by === u.id || ev.hosts.includes(u.id));
+
+/** The draft room is for admins and co-hosts added to that league. Creators who are plain hosts, moderators and everyone else never see it (Grant, 09 DEC 2026). */
+export const canUseDraftRoom = (u: User | null, ev: Ev) => !!u && ev.isLeague && (u.role === 'admin' || ev.hosts.includes(u.id));
+
+/** The league's draft (created empty the first time it is opened) and its version for saving. */
+export async function getDraft(ev: Ev): Promise<{ state: DraftState; version: number }> {
+  await ensureDraftTable();
+  await db().prepare('INSERT OR IGNORE INTO league_drafts (event_id, state_json) VALUES (?, ?)').bind(ev.id, JSON.stringify(emptyDraft(ev.league!, s1Tiers as TierFile))).run();
+  const r = (await db().prepare('SELECT state_json, version FROM league_drafts WHERE event_id = ?').bind(ev.id).first<{ state_json: string; version: number }>())!;
+  return { state: normalizeDraft(JSON.parse(r.state_json), ev.league!, s1Tiers as TierFile), version: r.version };
+}
+/** Save only if nobody else saved since `version`. */
+export async function saveDraft(ev: Ev, state: DraftState, version: number) {
+  const r = await db().prepare("UPDATE league_drafts SET state_json = ?, version = version + 1, updated_at = datetime('now') WHERE event_id = ? AND version = ?").bind(JSON.stringify(state), ev.id, version).run();
+  if (!r.meta.changes) throw new Error('Someone else changed the draft at the same moment. Reload and try again.');
+}
+export const freshBoard = (ev: Ev) => emptyDraft(ev.league!, s1Tiers as TierFile).board;
 
 // ── Events and entries ────────────────────────────────────────
 export async function getEvent(slug: string): Promise<Ev | null> {
