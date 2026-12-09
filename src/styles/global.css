@@ -85,3 +85,9 @@ html[data-theme='dark'] .block, html[data-theme='dark'] .block:hover { color: #2
 html[data-theme='dark'] { --chip: #3a2d33; }
 /* slide-in animations must not make the page wider than the screen on phones */
 html, body { overflow-x: clip; }
+
+/* skip link: first tab stop, visible only when focused (same as aeronregion.net) */
+.skip { position: absolute; left: .5rem; top: -4rem; z-index: 100; background: var(--ink); color: var(--petal); padding: .6rem 1rem; font-family: var(--font-ui); font-weight: 700; text-decoration: none; }
+.skip:focus { top: .5rem; color: var(--petal); }
+html[data-theme='dark'] .skip, html[data-theme='dark'] .skip:focus { color: #1c1417; background: #f1e3e1; }
+main:focus { outline: none; }

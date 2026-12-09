@@ -28,6 +28,10 @@ main { padding: 2rem 0 1rem; }
 .av-h { width: 24px; height: 24px; image-rendering: auto; border: 2px solid #000; }
 .outl { font-family: var(--font-ui); font-weight: 600; font-size: .92rem; color: var(--on-brick); text-decoration: none; padding: .32rem .8rem; border: 2px solid var(--brick); white-space: nowrap; }
 .outl:hover { background: var(--brick); color: #fff; }
+/* 44px tap areas without changing the look (robustness pass, 09 DEC 2026) */
+.outl, .mode { position: relative; }
+.outl::after { content: ''; position: absolute; inset: -7px -3px; }
+.mode::after { content: ''; position: absolute; inset: -7px; }
 .outl:active { box-shadow: inset 0 1px 3px rgb(0 0 0 / .35); }
 .outl:focus-visible { outline: 2px solid #59c4fb; outline-offset: 1px; }
 /* shared top bar (same on aeronregion.net and ARdex): site buttons in a fixed order, current site filled, account in a fixed-width right slot */

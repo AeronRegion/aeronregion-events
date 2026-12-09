@@ -107,7 +107,7 @@
     var f = document.querySelector('.site-footer');
     if (f && !reduce) {
       var b = document.createElement('button'); b.type = 'button';
-      b.style.cssText = 'display:block;margin:.6rem auto 0;background:none;border:0;padding:0;color:inherit;font:inherit;font-size:.8rem;opacity:.7;text-decoration:underline;cursor:pointer';
+      b.style.cssText = 'display:block;margin:.6rem auto 0;background:none;border:0;padding:14px 12px;min-height:44px;color:inherit;font:inherit;font-size:.8rem;opacity:.7;text-decoration:underline;cursor:pointer';
       var label = function () { b.textContent = running ? 'Turn snow off' : 'Turn snow on'; };
       b.onclick = function () { if (running) { stop(); store.set('off'); } else { start(); store.set('on'); } label(); };
       f.appendChild(b); if (snow) start(); label();

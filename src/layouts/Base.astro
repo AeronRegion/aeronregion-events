@@ -35,9 +35,16 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
         if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t; })();
     </script>
+    <script is:inline>
+      // Pokémon icons missing from the gen 7 set (newer species) try the small 96px sprite before the big HOME render (200 KB each)
+      document.addEventListener('error', function (e) { var i = e.target;
+        if (i && i.tagName === 'IMG' && !i.dataset.fb && /\/versions\/generation-vii\/icons\/\d+\.png/.test(i.src)) {
+          i.dataset.fb = '1'; i.src = i.src.replace('/versions/generation-vii/icons/', '/'); i.classList.add('art'); e.stopImmediatePropagation(); } }, true);
+    </script>
     <script is:inline src="/winter.js" defer></script>
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="bar">
         <a href="/" class="brand"><img src="/icon-96.png" alt="" width="40" height="40" />AR Events</a>
@@ -80,7 +87,7 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
         </nav>
       </div>
     </header>
-    <main class="wrap">{ok && <p class="notice ok" role="status">{ok}</p>}{bad && <p class="notice bad" role="alert">{bad}</p>}<slot /></main>
+    <main class="wrap" id="main" tabindex="-1">{ok && <p class="notice ok" role="status">{ok}</p>}{bad && <p class="notice bad" role="alert">{bad}</p>}<slot /></main>
     <footer class="band site-footer">
       <div class="wrap cols">
         <div><div class="name">AR Events</div><p class="soft" style="margin:.4rem 0 0">Aeron Region community events.</p></div>

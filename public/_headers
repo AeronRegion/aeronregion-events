@@ -1,0 +1,9 @@
+# Static files that are not hashed: icons for 30 days, data and scripts for an hour
+/icons/*
+  Cache-Control: public, max-age=2592000
+/*.png
+  Cache-Control: public, max-age=2592000
+/teamdata.json
+  Cache-Control: public, max-age=3600
+/winter.js
+  Cache-Control: public, max-age=3600
