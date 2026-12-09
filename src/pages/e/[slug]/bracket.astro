@@ -8,7 +8,7 @@ import { roundDone } from '../../../lib/bracket';
 import { placings, currentRound, hasResults } from '../../../lib/bracket';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
-if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
+if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite('/404');
 const base = `/e/${ev.slug}`;
 if (!ev.bracket) return Astro.redirect(base);
 const entries = await getEntries(ev.id);

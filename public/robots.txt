@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /api/
+Disallow: /auth/
+Disallow: /account
+Disallow: /login
+Disallow: /e/*/manage
+Disallow: /e/*/entry
+Disallow: /e/*/room
+Disallow: /e/*/m/
+Sitemap: https://events.aeronregion.net/sitemap.xml

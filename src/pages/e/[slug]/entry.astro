@@ -15,7 +15,7 @@ import { str, msg } from '../../../lib/page';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
-if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
+if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite('/404');
 const base = `/e/${ev.slug}`;
 if (!user) return Astro.redirect(`/login?next=${base}/entry`);
 if (!user.ign) return Astro.redirect(`/account?welcome=1&next=${base}/entry`);
@@ -88,6 +88,13 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
 ---
 <Base title={`Team Submission: ${ev.name}`}>
   <EvHead ev={ev} tab="entry" />
+  <p class="stepline" aria-live="polite"><b>Where you are:</b> {
+    !entry ? (open ? 'Step 1: sign up below.' : 'Registration is closed.')
+    : hasDraw && !(st?.stage === 'done' && opened) ? 'Step 2: do your draw.'
+    : !entry.submitted_at ? `Step ${hasDraw ? 3 : 2}: build or paste your team and submit it.`
+    : entry.errors?.length ? 'Your team has problems: fix the boxes marked ! and submit again.'
+    : open ? 'Done: your team is approved. You can still change it until sign-ups close. The Battle tab opens when sign-ups close.' : 'Done: your team is approved and locked.'
+  }</p>
   {!entry && (
     <div class="panel big-cta">
       {open ? <form method="post" class="big-cta" style="padding:0"><p style="margin:0">Sign up as <b>{user.ign}</b>{ev.reg_closes_at && <> (registration closes <When iso={ev.reg_closes_at} />)</>}.</p><input type="hidden" name="action" value="join" /><button class="btn primary">Sign up</button><a class="soft" href="/account" style="font-size:.85rem">Change name</a></form>

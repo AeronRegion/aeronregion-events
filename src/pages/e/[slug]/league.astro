@@ -8,7 +8,7 @@ import { str, num, bool, msg, localToIso, safeUrl } from '../../../lib/page';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
-if (!ev || !ev.isLeague || !ev.league) return new Response('Event not found', { status: 404 });
+if (!ev || !ev.isLeague || !ev.league) return Astro.rewrite('/404');
 if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/league`);
 const base = `/e/${ev.slug}`;
 const c = ev.league;

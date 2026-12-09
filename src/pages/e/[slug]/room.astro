@@ -7,7 +7,7 @@ import { eventRoom, context, join } from '../../../lib/rooms';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
-if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
+if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite('/404');
 const room = await eventRoom(ev);
 const secure = Astro.url.protocol === 'https:';
 let ctx = await context(room, Astro.cookies, user);

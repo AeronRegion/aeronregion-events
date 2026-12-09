@@ -16,7 +16,7 @@ import { fmtDateTime } from '../../../lib/fmt';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
-if (!ev) return new Response('Event not found', { status: 404 });
+if (!ev) return Astro.rewrite('/404');
 if (!user) return Astro.redirect(`/login?next=/e/${ev.slug}/manage`);
 if (!runsEvent(user, ev)) return Astro.redirect(`/e/${ev.slug}`); // signed in but not a host: back to the event, not round the login page
 if (ev.isLeague) return Astro.redirect(`/e/${ev.slug}/league`); // leagues have their own settings page
@@ -258,7 +258,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         ev.status === 'draft' ? 'Only hosts can see this event. Open sign-ups when the details look right.'
         : ev.status === 'open' ? `Sign-ups are open: ${entries.length} player${entries.length === 1 ? '' : 's'}${r.team.size ? `, ${legal} approved` : ''}.${pastDeadline ? ' The deadline has passed, so entries are locked.' : ''} Start the bracket when everyone is in.`
         : ev.status === 'closed' ? `Sign-ups are closed (${entries.length} players). Start the bracket.`
-        : ev.status === 'live' ? (br?.stage === 'done' ? 'Every match is played. Mark the event finished.' : 'The bracket is running. Players report scores on their match pages; you can fix results on the bracket.')
+        : ev.status === 'live' ? (br?.stage === 'done' ? 'Every match is played. Mark the event finished.' : 'The bracket is running. Enter each result on the Bracket tab: hover a match and click the pencil. You can fix results there too.')
         : 'This event is finished.'
       }</p>
       <div class="row">
@@ -300,16 +300,19 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         <label>Event starts <small>your local time</small><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></label>
       </div>
       <label>About <small>optional</small><textarea class="field" name="description" id="about" rows="5" style="font-family:inherit !important">{ev.description}</textarea></label>
-      <div class="clauses">
-        <span class="lbl">Standard clauses <small>click to add or remove</small></span>
-        <div class="row">{CLAUSES.map((c) => <button type="button" class="btn sm2 clause" data-text={'• ' + c.text} title={c.text} aria-pressed="false">{c.label}</button>)}</div>
-      </div>
-      <div class="prizes">
-        <span class="lbl">Prizes <small>optional; one row per place</small></span>
-        <div id="prizerows"></div>
-        <div><button type="button" class="btn sm2" id="prizeadd">+ Add prize</button></div>
-        <textarea name="rewards" id="rewards" hidden>{ev.rewards}</textarea>
-      </div>
+      <details class="more" open={!!ev.rewards.trim() || /^• /m.test(ev.description)}>
+        <summary>Clauses and prizes <small class="soft">optional</small></summary>
+        <div class="clauses">
+          <span class="lbl">Standard clauses <small>click to add or remove</small></span>
+          <div class="row">{CLAUSES.map((c) => <button type="button" class="btn sm2 clause" data-text={'• ' + c.text} title={c.text} aria-pressed="false">{c.label}</button>)}</div>
+        </div>
+        <div class="prizes">
+          <span class="lbl">Prizes <small>optional; one row per place</small></span>
+          <div id="prizerows"></div>
+          <div><button type="button" class="btn sm2" id="prizeadd">+ Add prize</button></div>
+          <textarea name="rewards" id="rewards" hidden>{ev.rewards}</textarea>
+        </div>
+      </details>
       <noscript><div><button class="btn primary">Save</button></div></noscript>
     </form>
 

@@ -36,7 +36,15 @@ const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_j
     <h1>{mine ? 'My events' : 'Events'}</h1>
     <p style="max-width:58ch;font-size:1.12rem">Community events and tournaments.</p>
     {canHost(user) && <a class="btn primary" href="/new">+ New event</a>}
+    {!mine && !canHost(user) && (
+      <ol class="kv-start" aria-label="How to take part">
+        <li>Sign in with Discord or Google</li><li>Open an event and sign up</li><li>Draw, then submit your team</li><li>Play your matches in the bracket</li>
+      </ol>
+    )}
   </section>
+  {!mine && !all.some((e) => e.status === 'open' || e.status === 'live' || e.status === 'closed') && (
+    <p class="empty" style="margin-top:2rem">Nothing is open for sign-ups right now. <a href="https://discord.gg/zC4YKx5sDx">Join the Discord</a> to hear about the next event{all.length ? ', or look at past events below' : ''}.</p>
+  )}
   {kinds.filter(([, g]) => g.some(([, l]) => l.length)).map(([kindTitle, groups]) => (<>
   {kindTitle && <h2 class="kindhead">{kindTitle}</h2>}
   {groups.filter(([, l]) => l.length).map(([title, list]) => (
@@ -53,5 +61,5 @@ const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_j
     </section>
   ))}
   </>))}
-  {!all.length && <p class="empty" style="margin-top:2rem">No events yet.</p>}
+  {!all.length && <p class="empty" style="margin-top:2rem">{mine ? "You haven't created or co-hosted an event yet." : 'No events yet.'}</p>}
 </Base>

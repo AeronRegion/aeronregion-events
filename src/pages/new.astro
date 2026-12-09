@@ -55,11 +55,14 @@ if (f0) {
       <p class="soft" style="margin:.5rem 0 0">Every number can be changed after. The draft itself is set up by admins first, then opened to coaches.</p>
     </div>}
     <label id="fmtbox">Format <select class="field" name="preset"><optgroup label="Aeron Region">{['vgc', 'alphabet', 'monotype'].map((k) => <option value={k}>{PRESETS[k].label}</option>)}</optgroup>{REG_GROUPS.map((g) => <optgroup label={groupLabel(g)}>{REGS.filter((x) => x.group === g).map((x) => <option value={`reg:${x.id}`}>{regOption(x)}</option>)}</optgroup>)}</select><small>A starting point. Regulations and Smogon tiers fill in the official bans and restricted list. Every setting can be changed after, and a draw can be added to any of them.</small></label>
-    <label>Rules link <small>optional: PDF, Google Doc or Discord post</small><input class="field" name="rules_url" type="url" value={f0 ? str(f0, 'rules_url') : ''} placeholder="https://…" /></label>
     <div class="two">
       <label>Sign-ups close <small>teams lock then</small><input class="field" type="datetime-local" name="closes" /></label>
       <label>Event starts <small>your local time</small><input class="field" type="datetime-local" name="starts" /></label>
     </div>
+    <details class="more"><summary>Rules link <small class="soft">optional, can be added later</small></summary>
+      <label>PDF, Google Doc or Discord post <input class="field" name="rules_url" type="url" value={f0 ? str(f0, 'rules_url') : ''} placeholder="https://…" /></label>
+    </details>
+    <p class="hint" style="margin:0">Only hosts see the event until you open sign-ups. Everything else is set on the next page.</p>
     <div><button class="btn primary">Create draft</button></div>
   </form>
 </Base>

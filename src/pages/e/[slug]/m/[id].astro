@@ -9,7 +9,7 @@ import { num, int, str, msg } from '../../../../lib/page';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
-if (!ev?.bracket || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Not found', { status: 404 });
+if (!ev?.bracket || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite('/404');
 const base = `/e/${ev.slug}`;
 const id = Astro.params.id!;
 const m = ev.bracket.matches.find((x) => x.id === id);

@@ -329,7 +329,7 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
   .nav > .outl.cur { display: none; }
   .outl[data-s] { height: 30px; display: inline-flex; align-items: center; }
   .acct .car { display: none; }
-  .outl .ar-s { display: none !important; } .outl[data-s="ar"]::before { content: "AR"; }
+  .outl[data-s="ar"] .lbl { display: none; } .outl[data-s="ar"] .ar-s { display: inline; } /* "AR" meant nothing to new players (09 DEC 2026): phones say "Main site" */
 }
 
 /* ── Sheet room lobby ── */
@@ -683,3 +683,8 @@ html[data-theme='dark'] .errline.ok { color: #7fc58b; }
 .tpl label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .tpl small { grid-column: 2; color: var(--ink-soft); }
 .tpl .src { grid-column: 2; font-size: .78rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
+
+.stepline { margin: -.4rem 0 1rem; padding: .5rem .8rem; border-left: 4px solid var(--brick); background: var(--card); font-size: .95rem; }
+.kv-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem 1.2rem; margin: 1.2rem 0 0; padding: 0; list-style: none; counter-reset: s; max-width: 52rem; }
+.kv-start li { counter-increment: s; font-size: .95rem; display: flex; align-items: flex-start; gap: .5rem; }
+.kv-start li::before { content: counter(s); flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; background: var(--brick); color: #fff; font-weight: 700; font-size: .85rem; }

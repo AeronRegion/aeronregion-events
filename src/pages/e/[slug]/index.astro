@@ -12,7 +12,7 @@ import { describeLeague, templateById } from '../../../lib/league';
 import { inUU, REMOVED_MEGAS, OLDER_UU_COUNT as olderCount } from '../../../lib/team';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
-if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return new Response('Event not found', { status: 404 });
+if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite('/404');
 const entry = user ? await getEntry(ev.id, user.id) : null;
 const count = (await db().prepare('SELECT COUNT(*) AS n FROM entries WHERE event_id = ?').bind(ev.id).first<{ n: number }>())!.n;
 const hostIds = [ev.created_by, ...ev.hosts].filter(Boolean) as string[];
