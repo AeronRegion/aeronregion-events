@@ -39,7 +39,9 @@ const sets = (r: Reg) => {
 /** The Pokémon exists in this regulation's game / Pokédex (bans are checked separately, so hosts can unban). */
 export const inPool = (m: Mon, reg: Reg | null) => !reg || sets(reg).pool.has(toId(m.n));
 /** The item is in this regulation's game. */
-export const itemInGame = (item: string, reg: Reg | null) => !reg || sets(reg).items.has(toId(item));
+/** Items an event allows on top of its regulation's game (regs.json stays Showdown's exactly). Berry Juice isn't in Scarlet/Violet but the LC tournament allows it (Grant, 08 DEC 2026). */
+export const EXTRA_ITEMS: Record<string, string[]> = { 'sm-lc': ['Berry Juice'], 'sm-doubleslc': ['Berry Juice'] };
+export const itemInGame = (item: string, reg: Reg | null) => !reg || sets(reg).items.has(toId(item)) || (EXTRA_ITEMS[reg.id] ?? []).some((i) => toId(i) === toId(item));
 
 /** Ban entries for a list of banned forms: the whole species when every form in the pool is banned, else "=Form". */
 export function banEntries(r: Reg): string[] {

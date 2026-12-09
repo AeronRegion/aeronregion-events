@@ -26,3 +26,4 @@ Grant asked for clause buttons that add to About, no "Note for players", acronym
 - Snake order is the default (Smogon's standard and what Season 1 used); linear, random-each-round and auction are template options.
 - The draft room is built admin-only first (build, edit, suggest), then opened to coaches as a timed remote draft with a server-side clock. Not built yet.
 - Code that reads the new columns tolerates a database without them (kind defaults to tournament), so the page works before migration 0007 is applied.
+- Extra items (Grant, 08 DEC 2026): events can allow items outside their regulation's game via EXTRA_ITEMS in lib/regs.ts (Berry Juice in LC), same idea as the older-Pokémon rule in UU; regs.json stays Showdown's.

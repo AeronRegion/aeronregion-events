@@ -144,3 +144,10 @@ test('UU Mega differences all have a recorded reason', async () => {
     if (b && usable(m, t) !== usable(b, t)) assert.ok(known.has(m.n), `${m.n} differs from ${b.n} with no entry in UU_EXCEPTIONS`);
   }
 });
+
+test('Berry Juice is allowed in LC events only (Grant, 08 DEC 2026)', async () => {
+  const { itemInGame, regById } = await import('../src/lib/regs.ts');
+  assert.equal(itemInGame('Berry Juice', regById('sm-lc')), true);
+  assert.equal(itemInGame('Berry Juice', regById('sm-doubleslc')), true);
+  assert.equal(itemInGame('Berry Juice', regById('sm-uu')), false);
+});
