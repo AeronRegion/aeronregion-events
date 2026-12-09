@@ -5,7 +5,7 @@ import EvHead from '../../../../components/EvHead.astro';
 import Sheet from '../../../../components/Sheet.astro';
 import { getEvent, getEntries, db, runsEvent, sheetAccess, saveBracket, log } from '../../../../lib/server';
 import { setResult, clearResult, winsNeeded, BYE } from '../../../../lib/bracket';
-import { num, str, msg } from '../../../../lib/page';
+import { num, int, str, msg } from '../../../../lib/page';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
@@ -29,7 +29,7 @@ if (Astro.request.method !== 'POST') return Astro.redirect(`${base}/bracket`); /
 if (Astro.request.method === 'POST' && ev.status === 'live') {
   const f = await Astro.request.formData();
   const action = str(f, 'action');
-  const sa = num(f, 'sa', -1), sb = num(f, 'sb', -1);
+  const sa = int(f, 'sa', -1, -1, 99), sb = int(f, 'sb', -1, -1, 99); // whole numbers 0-99 only
   try {
     if (action === 'clear' && host) {
       await saveBracket(ev, clearResult(ev.bracket, id));

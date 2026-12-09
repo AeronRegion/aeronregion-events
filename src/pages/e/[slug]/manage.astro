@@ -11,13 +11,14 @@ import { checkTeam } from '../../../lib/team';
 import { REGS, REG_GROUPS, regById, applyReg, ardexUrl, regOption, groupLabel } from '../../../lib/regs';
 import { CLAUSES } from '../../../lib/clauses';
 import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
-import { str, num, bool, lines, msg, localToIso, safeUrl } from '../../../lib/page';
+import { str, num, int, cap, capLines, bool, lines, msg, localToIso, safeUrl } from '../../../lib/page';
 import { fmtDateTime } from '../../../lib/fmt';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
 if (!ev) return new Response('Event not found', { status: 404 });
-if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/manage`);
+if (!user) return Astro.redirect(`/login?next=/e/${ev.slug}/manage`);
+if (!runsEvent(user, ev)) return Astro.redirect(`/e/${ev.slug}`); // signed in but not a host: back to the event, not round the login page
 if (ev.isLeague) return Astro.redirect(`/e/${ev.slug}/league`); // leagues have their own settings page
 const base = `/e/${ev.slug}`;
 const auto = Astro.request.headers.get('x-autosave') === '1';
@@ -48,7 +49,7 @@ if (Astro.request.method === 'POST') {
       case 'details': {
         const tz = num(f, 'tz');
         await set('name = ?, description = ?, rewards = ?, rules_url = ?, starts_at = ?, reg_closes_at = ?',
-          str(f, 'name').slice(0, 80) || ev.name, str(f, 'description'), str(f, 'rewards'), safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), tz), localToIso(str(f, 'closes'), tz));
+          cap(str(f, 'name'), 80) || ev.name, cap(str(f, 'description'), 6000), cap(str(f, 'rewards'), 2000), safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), tz), localToIso(str(f, 'closes'), tz));
         await log(ev.id, user!.id, 'details');
         return back('Details saved.');
       }
@@ -72,23 +73,23 @@ if (Astro.request.method === 'POST') {
         r.bring = (['6v6', '3v3', '6p4'].includes(str(f, 'bring')) ? str(f, 'bring') : r.bring) as any;
         r.format = formatLabel(r);
         r.sheets = (['closed', 'open', 'hidden'].includes(str(f, 'sheets')) ? str(f, 'sheets') : 'closed') as any;
-        r.bracket = { type: str(f, 'btype') as any, bestOf: Math.max(1, num(f, 'bestOf', 3) | 1), swissRounds: num(f, 'swissRounds'), topCut: num(f, 'topCut'), seeding: str(f, 'seeding') === 'signup' ? 'signup' : 'random', thirdPlace: bool(f, 'thirdPlace'), grandFinalReset: bool(f, 'gfReset') };
-        const kind = str(f, 'dkind') as any;
+        r.bracket = { type: (['single', 'double', 'swiss', 'roundrobin'].includes(str(f, 'btype')) ? str(f, 'btype') : r.bracket.type) as any, bestOf: Math.max(1, int(f, 'bestOf', 3, 1, 9) | 1), swissRounds: int(f, 'swissRounds', 0, 0, 12), topCut: int(f, 'topCut', 0, 0, 64), seeding: str(f, 'seeding') === 'signup' ? 'signup' : 'random', thirdPlace: bool(f, 'thirdPlace'), grandFinalReset: bool(f, 'gfReset') };
+        const kind = (['none', 'letters', 'types', 'colors'].includes(str(f, 'dkind')) ? str(f, 'dkind') : r.draw.kind) as any;
         const pool = kind === 'types' ? TYPES.filter((t) => f.getAll('dtypes').includes(t))
           : kind === 'colors' ? COLORS.filter((c) => f.getAll('dcolors').includes(c))
           : lines(str(f, 'dpool').toUpperCase().replace(/[^A-Z,\n ]/g, '').replace(/ +/g, ',')).filter((l) => LETTERS.includes(l));
-        r.draw = { kind, count: Math.max(1, num(f, 'dcount', 2)), keep: Math.max(1, num(f, 'dkeep', 2)), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: str(f, 'dredraw').split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), neverPair: kind === 'letters' ? str(f, 'dnever').toUpperCase().split(/[^A-Z]+/).map((p) => [...new Set(p.split(''))]).filter((p) => p.length > 1) : [], ironSurname: false, letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
+        r.draw = { kind, count: int(f, 'dcount', 2, 1, 6), keep: int(f, 'dkeep', 2, 1, 6), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: cap(str(f, 'dredraw'), 4000).split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), neverPair: kind === 'letters' ? str(f, 'dnever').toUpperCase().split(/[^A-Z]+/).map((p) => [...new Set(p.split(''))]).filter((p) => p.length > 1) : [], ironSurname: false, letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
         if (r.draw.keep > r.draw.count) r.draw.keep = r.draw.count;
         if (kind !== 'none' && r.draw.pool.length < r.draw.count) return back('The draw pool needs at least as many entries as are drawn.', 'bad');
         const require = { item: bool(f, 'req_item'), ability: bool(f, 'req_ability'), moves: bool(f, 'req_moves'), tera: bool(f, 'req_tera') };
-        const bans = lines(str(f, 'tbans'));
-        r.team = { size: Math.max(1, num(f, 'tsize', 6)), restrictedMax: num(f, 'trestricted', -1), level: num(f, 'tlevel', 50), itemClause: bool(f, 'titem'), speciesClause: bool(f, 'tspecies'),
+        const bans = capLines(lines(cap(str(f, 'tbans'), 20000)), 800);
+        r.team = { size: int(f, 'tsize', 6, 1, 6), restrictedMax: int(f, 'trestricted', -1, -1, 6), level: int(f, 'tlevel', 50, 1, 100), itemClause: bool(f, 'titem'), speciesClause: bool(f, 'tspecies'),
           fullSets: require.item && require.ability && require.moves, require,
           restrictedGroups: ['L', 'M', 'P', 'U'].filter((g) => f.getAll('rgroups').includes(g)),
-          restrictedExtra: lines(str(f, 'trextra')).filter((x) => !bans.includes(x)),
-          restrictedExclude: lines(str(f, 'trexcl')),
+          restrictedExtra: capLines(lines(cap(str(f, 'trextra'), 20000)), 800).filter((x) => !bans.includes(x)),
+          restrictedExclude: capLines(lines(cap(str(f, 'trexcl'), 20000)), 800),
           banOHKO: bool(f, 'tohko'),
-          bans, banMoves: lines(str(f, 'tbanmoves')), banAbilities: lines(str(f, 'tbanabilities')), banItems: lines(str(f, 'tbanitems')), reg: r.team.reg };
+          bans, banMoves: capLines(lines(cap(str(f, 'tbanmoves'), 20000)), 800), banAbilities: capLines(lines(cap(str(f, 'tbanabilities'), 20000)), 800), banItems: capLines(lines(cap(str(f, 'tbanitems'), 20000)), 800), reg: r.team.reg };
         await set('rules_json = ?', JSON.stringify(r));
         // re-check every submitted team against the new rules
         for (const e of await getEntries(ev.id)) if (e.team_text != null) {
