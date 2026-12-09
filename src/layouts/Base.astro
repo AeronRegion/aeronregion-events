@@ -21,6 +21,7 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
     <meta name="description" content={description} />
     <link rel="canonical" href={SITE + path} />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="/favicon-512.png" type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href="/favicon-180.png" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
@@ -84,8 +85,8 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
       <div class="wrap cols">
         <div><div class="name">AR Events</div><p class="soft" style="margin:.4rem 0 0">Aeron Region community events.</p></div>
         <nav aria-label="Footer"><a href="/">Events</a><a href="/sheets/">Team sheets</a><a href="https://aeronregion.net/tournaments">Past tournaments</a></nav>
-        <nav aria-label="Aeron Region"><a href="https://aeronregion.net">aeronregion.net</a><a href="https://dex.aeronregion.net">ARdex</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
       </div>
+      <nav class="wrap foot-links" aria-label="Aeron Region sites and info"><a href="https://aeronregion.net">Aeron Region</a><a href="https://dex.aeronregion.net">ARdex</a><a href="https://events.aeronregion.net">AR Events</a><a href="https://discord.gg/zC4YKx5sDx" rel="noopener">Discord</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
       <p class="wrap legal soft">Fan-made. Not affiliated with Nintendo, Game Freak, The Pokémon Company, Mojang or Microsoft. Pokémon and its names are trademarks of their owners. Sprites from PokéAPI.</p>
     </footer>
     <script>

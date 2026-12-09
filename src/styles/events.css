@@ -75,6 +75,9 @@ html[data-theme='dark'] .mode .moon { display: none; }
 .site-footer nav a { text-decoration: none; color: var(--on-brick-soft); }
 .site-footer nav a:hover { color: var(--on-brick); text-decoration: underline; }
 .site-footer .name { font-family: 'Rubik Variable', 'Rubik', system-ui, sans-serif; font-size: 1.4rem; font-weight: 800; }
+.site-footer .foot-links { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0 1.5rem; margin: 1.4rem auto 0; }
+.site-footer .foot-links a { display: inline-flex; align-items: center; min-height: 36px; }
+@media (max-width: 700px) { .site-footer .foot-links a { min-height: 44px; } }
 .site-footer .legal { font-size: .85rem; padding: 2rem 0 1.5rem; margin: 0 auto; }
 @media (max-width: 700px) { .site-footer .cols { grid-template-columns: 1fr; } }
 
