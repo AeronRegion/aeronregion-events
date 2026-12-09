@@ -34,3 +34,4 @@ Grant asked for clause buttons that add to About, no "Note for players", acronym
 - No item (Grant, 09 DEC 2026): holding nothing is a valid choice even when 'Players must fill in: item' is on. Stored as "@ No Item" (parseTeam sets noItem), shown as "No item" on sheets.
 - Clauses default on (Grant, 09 DEC 2026): applyReg (lib/regs.ts) keeps the event's current clause settings instead of copying the regulation's, so new events start with both on.
 - Manage layout (Grant, 09 DEC 2026: "it sucks"): sticky side nav + summary card (desktop), sticky tab row (phones); one panel per topic, order Status, Event info, Regulation, Format, Teams, Ban list, Draw, Bracket, Players, Hosts, History. Same forms and autosave as before.
+- Host problem view (Grant, 09 DEC 2026): hosts who also play must not learn other teams from errors, so Manage shows only problem categories; the old tooltip with full error text is gone. The Team button still opens the sheet for hosts who need it.

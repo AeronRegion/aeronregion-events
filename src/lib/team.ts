@@ -191,3 +191,34 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
   const uniq = issues.filter((x) => { const key = `${x.slot}|${x.field}|${x.value ?? ''}|${x.msg}`; if (seenIssue.has(key)) return false; seenIssue.add(key); return true; });
   return { sets, errors: [...new Set(uniq.map((x) => x.msg))], issues: uniq };
 }
+
+/** General problem labels for hosts: say what kind of problem a team has without naming its Pokémon, moves or items. */
+export function generalProblems(errors: string[], t?: { banMoves?: string[]; banItems?: string[]; banAbilities?: string[] }): string[] {
+  const n = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const has = (list: string[] | undefined, x: string) => (list ?? []).some((b) => n(b) === n(x));
+  const label = (m: string): string => {
+    if (/^The team needs exactly/.test(m)) return 'Wrong number of Pokémon';
+    if (/not a Pokémon we know/.test(m)) return 'Unrecognized Pokémon name';
+    if (/unknown item/.test(m)) return 'Unrecognized item';
+    if (/unknown move/.test(m)) return 'Unrecognized move';
+    if (/^Species Clause/.test(m)) return 'Species Clause (two of the same Pokémon)';
+    if (/^Item Clause/.test(m)) return 'Item Clause (same item twice)';
+    if (/^Only \d+ restricted/.test(m)) return 'Too many restricted Pokémon';
+    if (/add its item/.test(m)) return 'Missing item';
+    if (/add its ability/.test(m)) return 'Missing ability';
+    if (/add its moves/.test(m)) return 'Missing moves';
+    if (/add its Tera type/.test(m)) return 'Missing Tera type';
+    if (/more than 4 moves/.test(m)) return 'More than 4 moves';
+    if (/can't have /.test(m)) return "Ability the Pokémon can't have";
+    if (/doesn't start with|type\.$|in the Pokédex, not/.test(m)) return "Pokémon outside the player's draw";
+    if (/isn't allowed in /.test(m)) return 'Pokémon not allowed in the regulation';
+    if (/isn't in .* for |its Mega isn't allowed/.test(m)) return 'Item not allowed in the regulation';
+    const b = m.match(/^[^:]+: (.+) is banned\.$/);
+    if (b) return has(t?.banMoves, b[1]) || /OHKO/i.test(m) ? 'Banned move' : has(t?.banItems, b[1]) ? 'Banned item' : has(t?.banAbilities, b[1]) ? 'Banned ability' : 'Banned move, item or ability';
+    if (/is banned\.$/.test(m)) return 'Banned Pokémon';
+    return 'Other rule problem';
+  };
+  const count = new Map<string, number>();
+  for (const e of errors) { const l = label(e); count.set(l, (count.get(l) ?? 0) + 1); }
+  return [...count].map(([l, c]) => (c > 1 ? `${l} (×${c})` : l));
+}

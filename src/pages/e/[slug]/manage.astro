@@ -7,7 +7,7 @@ import EvHead from '../../../components/EvHead.astro';
 import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, rememberDraw, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
-import { checkTeam } from '../../../lib/team';
+import { checkTeam, generalProblems } from '../../../lib/team';
 import { REGS, REG_GROUPS, regById, applyReg, ardexUrl, regOption, groupLabel } from '../../../lib/regs';
 import { CLAUSES } from '../../../lib/clauses';
 import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
@@ -528,7 +528,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
                   </div>
                 ) : <span class="soft">–</span>}
               </td>}
-              <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span style="color:#b3261e" title={e.errors.join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span style="color:#2e8b57">Approved</span>}</td>
+              <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span class="probs"><b>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</b>{generalProblems(e.errors, r.team).map((p) => <span>{p}</span>)}</span> : <span style="color:#2e8b57">Approved</span>}</td>
               <td><div class="row">
                 {e.submitted_at && <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Team</a>}
                 {e.draw && r.draw.kind !== 'none' && <form method="post" onsubmit="return confirm('Let this player draw again?')"><input type="hidden" name="action" value="resetDraw" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Reset draw</button></form>}

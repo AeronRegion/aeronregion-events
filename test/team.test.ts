@@ -162,3 +162,10 @@ test('"@ No Item" counts as an item when items are required (Grant, 09 DEC 2026)
   assert.equal(issues.some((i) => /Eevee/.test(i.msg) && /add its item/.test(i.msg)), true);
   assert.match(exportTeam(sets), /Pikachu @ No Item/);
 });
+
+test('generalProblems hides names and groups problems', async () => {
+  const { generalProblems } = await import('../src/lib/team.ts');
+  const out = generalProblems(['Flutter Mane is banned.', 'Pikachu: add its item.', 'Eevee: add its item.', 'Gengar: Baton Pass is banned.', 'Item Clause: Leftovers is held twice.'], { banMoves: ['Baton Pass'] });
+  assert.deepEqual(out, ['Banned Pokémon', 'Missing item (×2)', 'Banned move', 'Item Clause (same item twice)']);
+  assert.ok(!out.join(' ').match(/Flutter|Pikachu|Baton|Leftovers/));
+});

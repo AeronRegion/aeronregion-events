@@ -721,3 +721,6 @@ html[data-theme='dark'] .mnav a:hover, html[data-theme='dark'] .mnav a.on { back
   .msum { display: none; }
 }
 .nextstep .row .btn { white-space: normal; text-align: left; }
+.probs { display: grid; gap: .1rem; color: #b3261e; font-size: .85rem; }
+.probs b { font-size: .95rem; }
+html[data-theme='dark'] .probs { color: #ff8a80; }
