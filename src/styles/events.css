@@ -695,3 +695,29 @@ html[data-theme='dark'] .errline.ok { color: #7fc58b; }
 .kv-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem 1.2rem; margin: 1.2rem 0 0; padding: 0; list-style: none; counter-reset: s; max-width: 52rem; }
 .kv-start li { counter-increment: s; font-size: .95rem; display: flex; align-items: flex-start; gap: .5rem; }
 .kv-start li::before { content: counter(s); flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; background: var(--brick); color: #fff; font-weight: 700; font-size: .85rem; }
+
+/* Manage page: side nav + summary (09 DEC 2026) */
+.mgrid { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.mside { position: sticky; top: 1rem; display: grid; gap: 1rem; }
+.mnav { display: grid; border: 2px solid var(--ink); background: var(--card); }
+.mnav a { padding: .45rem .8rem; color: var(--ink); text-decoration: none; border-left: 4px solid transparent; font-size: .95rem; }
+.mnav a + a { border-top: 1px solid var(--line); }
+.mnav a:hover { background: var(--petal-deep); }
+.mnav a:active { background: rgb(0 0 0 / .1); }
+.mnav a:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.mnav a.on { border-left-color: var(--brick); font-weight: 600; background: rgb(0 0 0 / .04); }
+html[data-theme='dark'] .mnav a:hover, html[data-theme='dark'] .mnav a.on { background: rgb(255 255 255 / .06); }
+.msum { margin: 0; border: 2px solid var(--ink); background: var(--card); padding: .7rem .8rem; display: grid; grid-template-columns: auto 1fr; gap: .3rem .6rem; font-size: .85rem; }
+.msum dt { color: var(--ink-soft); }
+.msum dd { margin: 0; font-weight: 600; }
+.mmain section, .mmain form.panel, .mmain details.panel { scroll-margin-top: 1rem; }
+@media (max-width: 900px) {
+  .mgrid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .mside { position: sticky; top: 0; z-index: 5; background: var(--petal); padding: .4rem 0; }
+  .mnav { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .mnav a { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
+  .mnav a + a { border-top: 0; border-left: 1px solid var(--line); }
+  .mnav a.on { border-bottom-color: var(--brick); }
+  .msum { display: none; }
+}
+.nextstep .row .btn { white-space: normal; text-align: left; }

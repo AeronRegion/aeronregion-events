@@ -251,8 +251,24 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
 ---
 <Base title={`Manage: ${ev.name}`}>
   <EvHead ev={ev} tab="manage" />
-  <div class="stack">
-    <section class="panel nextstep">
+  <div class="mgrid">
+  <aside class="mside">
+    <nav class="mnav" aria-label="Manage sections">
+      {[['status','Status'],['info','Event info'],['regulation','Regulation'],['format','Format'],['teams','Teams'],['bans','Ban list'],['draw','Draw'],['bracket','Bracket'],['players',`Players (${entries.length})`],['hosts','Hosts'],['history','History']].map(([k, l]) => <a href={`#${k === 'regulation' ? 'regulation' : 'm-' + k}`} data-sec={k === 'regulation' ? 'regulation' : 'm-' + k}>{l}</a>)}
+    </nav>
+    <dl class="msum">
+      <dt>Format</dt><dd>{formatLabel(r)}</dd>
+      <dt>Regulation</dt><dd>{curReg ? curReg.name : 'None'}</dd>
+      <dt>Teams</dt><dd>{r.team.size} Pokémon, Lv {r.team.level}</dd>
+      <dt>Clauses</dt><dd>{[r.team.speciesClause && 'Species', r.team.itemClause && 'Item'].filter(Boolean).join(', ') || 'None'}</dd>
+      <dt>Restricted</dt><dd>{r.team.restrictedMax < 0 ? 'No limit' : `${r.team.restrictedMax} per team`}</dd>
+      <dt>Bans</dt><dd>{r.team.bans.length} Pokémon{r.team.banMoves.length ? `, ${r.team.banMoves.length} moves` : ''}{r.team.banItems.length ? `, ${r.team.banItems.length} items` : ''}</dd>
+      <dt>Draw</dt><dd>{r.draw.kind === 'none' ? 'None' : `${r.draw.count} ${r.draw.kind}, keep ${r.draw.keep}`}</dd>
+      <dt>Bracket</dt><dd>{({ single: 'Single elim', double: 'Double elim', swiss: 'Swiss', roundrobin: 'Round robin' } as any)[r.bracket.type] ?? r.bracket.type}, BO{r.bracket.bestOf}</dd>
+    </dl>
+  </aside>
+  <div class="stack mmain">
+    <section class="panel nextstep" id="m-status">
       <p class="kicker" style="margin:0">Next step</p>
       <p style="margin:.2rem 0 .8rem;font-size:1.08rem">{
         ev.status === 'draft' ? 'Only hosts can see this event. Open sign-ups when the details look right.'
@@ -283,7 +299,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       </div>
     </section>
 
-    <form method="post" class="panel form" data-autosave>
+    <form method="post" class="panel form" data-autosave id="m-info">
       <h2>Event info <span class="savestate" aria-live="polite"></span></h2>
       <input type="hidden" name="action" value="details" /><input type="hidden" name="tz" />
       <label>Name <input class="field" name="name" value={ev.name} maxlength="80" /></label>
@@ -334,7 +350,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
 
     <form method="post" data-autosave class="stack">
       <input type="hidden" name="action" value="rules" />
-      <section class="panel form">
+      <section class="panel form" id="m-format">
         <h2>Format <span class="savestate" aria-live="polite"></span></h2>
         {ev.status === 'live' && <p class="notice bad">The bracket is running: bracket changes only apply if you restart it.</p>}
         <div class="three">
@@ -347,27 +363,78 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           </select></label>
         </div>
 
-        <fieldset><legend>Bracket</legend>
+      </section>
+      <section class="panel form" id="m-teams">
+        <h2>Teams <span class="savestate" aria-live="polite"></span></h2>
+        
           <div class="three">
-            <label>Type <select class="field" name="btype" id="btype">{[['single', 'Single elimination'], ['double', 'Double elimination'], ['swiss', 'Swiss'], ['roundrobin', 'Round robin']].map(([v, l]) => <option value={v} selected={r.bracket.type === v}>{l}</option>)}</select></label>
-            <label>Matches <select class="field" name="bestOf">{[1, 3, 5].map((n) => <option value={n} selected={r.bracket.bestOf === n}>BO{n} (best of {n})</option>)}</select></label>
-            <label>Seeding <select class="field" name="seeding"><option value="random" selected={r.bracket.seeding === 'random'}>Random</option><option value="signup" selected={r.bracket.seeding === 'signup'}>Sign-up order</option></select></label>
+            <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" value={r.team.size} /></label>
+            <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
           </div>
-          <p class="hint" data-bt="single">Lose once and you're out.</p>
-          <p class="hint" data-bt="double">Lose twice and you're out: a first loss drops you to the losers bracket.</p>
-          <p class="hint" data-bt="roundrobin">Everyone plays everyone; most wins takes it.</p>
-          <div data-bt="swiss">
-            <p class="hint">Nobody is knocked out. Every round you play someone with the same record. After the last round, the best records can go on to a knockout playoff.</p>
-            <div class="two">
-              <label>Rounds <select class="field" name="swissRounds">{[0, 3, 4, 5, 6, 7, 8, 9].map((n) => <option value={n} selected={r.bracket.swissRounds === n}>{n ? `${n} rounds` : 'Automatic (enough to find a winner)'}</option>)}</select></label>
-              <label>Then <select class="field" name="topCut">{[0, 2, 4, 8, 16, 32].map((n) => <option value={n} selected={r.bracket.topCut === n}>{n ? `Top ${n} play a knockout playoff` : 'No playoff: best record wins'}</option>)}</select></label>
-            </div>
+          <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No two Pokémon with the same Pokédex number</label>
+          <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> No duplicate items</label>
+          <span class="sublbl" style="margin-top:.4rem">Players must fill in, for each Pokémon <small class="soft" style="font-weight:400">(EVs and nature are never needed)</small></span>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="req_item" checked={r.team.require.item} /> Item</label>
+            <label class="check"><input type="checkbox" name="req_ability" checked={r.team.require.ability} /> Ability</label>
+            <label class="check"><input type="checkbox" name="req_moves" checked={r.team.require.moves} /> Moves</label>
+            <label class="check"><input type="checkbox" name="req_tera" checked={r.team.require.tera} /> Tera type</label>
           </div>
-          <label class="check" data-bt="single"><input type="checkbox" name="thirdPlace" checked={r.bracket.thirdPlace} /> Play a 3rd-place match</label>
-          <label class="check" data-bt="double"><input type="checkbox" name="gfReset" checked={r.bracket.grandFinalReset} /> Grand final reset (if the losers-side player wins the final, play once more)</label>
-        </fieldset>
+        
 
-        <fieldset><legend>Draw</legend>
+        <fieldset><legend>Restricted slots</legend>
+          <div class="three">
+            <label>Restricted slots <select class="field" name="trestricted" id="trestricted">{[-1, 0, 1, 2, 3, 4, 5, 6].map((n) => <option value={n} selected={r.team.restrictedMax === n}>{n < 0 ? 'No limit' : `${n} per team`}</option>)}</select></label>
+          </div>
+          <div data-restr>
+            <span class="sublbl">Counts as restricted</span>
+            <div class="checks">{RESTRICT_GROUPS.map(([g, l]) => <label class="check"><input type="checkbox" name="rgroups" value={g} checked={r.team.restrictedGroups.includes(g)} /> {l}</label>)}</div>
+            <div class="row" style="margin-top:.6rem"><input class="field pin" id="rin" placeholder="Add a Pokémon to the list…" autocomplete="off" style="width:16rem" /></div>
+            <details class="more"><summary id="restrcount">Restricted Pokémon</summary>
+              <div class="banicons" id="restrlist" style="margin-top:.5rem"></div>
+              <p class="hint">× takes a Pokémon off the list. Banned Pokémon aren't listed.</p></details>
+            <textarea name="trextra" hidden>{r.team.restrictedExtra.join('\n')}</textarea>
+            <textarea name="trexcl" hidden>{(r.team.restrictedExclude ?? []).join('\n')}</textarea>
+          </div>
+        </fieldset>
+      </section>
+      <section class="panel form" id="m-bans">
+        <h2>Ban list <span class="savestate" aria-live="polite"></span></h2>
+        <div class="picker" data-kind="mons" data-name="tbans">
+          <span class="lbl">Pokémon <small>type a name and pick it; "all forms" bans every form, click it to ban only the base form (e.g. Landorus (Incarnate))</small></span>
+          <div class="chips"></div>
+          <div class="row">
+            <input class="field pin" placeholder="Add a Pokémon…" autocomplete="off" />
+            <span class="soft" style="font-size:.85rem">Add all:</span>
+            {[['L', 'Legendaries'], ['M', 'Mythicals'], ['P', 'Paradoxes'], ['U', 'Ultra Beasts']].map(([g, l]) => <button type="button" class="btn sm2" data-group={g}>{l}</button>)}
+            <button type="button" class="btn sm2" data-clear>Clear</button>
+          </div>
+          <textarea name="tbans" hidden>{r.team.bans.join('\n')}</textarea>
+        </div>
+        <div class="picker" data-kind="moves" data-name="tbanmoves">
+          <span class="lbl">Moves</span>
+          <label class="check"><input type="checkbox" name="tohko" checked={r.team.banOHKO} /> Ban OHKO (one-hit KO) moves (Fissure, Guillotine, Horn Drill, Sheer Cold)</label>
+          <div class="chips"></div>
+          <div class="row"><input class="field pin" placeholder="Add a move…" autocomplete="off" /></div>
+          <textarea name="tbanmoves" hidden>{r.team.banMoves.join('\n')}</textarea>
+        </div>
+        <div class="picker" data-kind="abilities" data-name="tbanabilities">
+          <span class="lbl">Abilities</span>
+          <div class="chips"></div>
+          <div class="row"><input class="field pin" placeholder="Add an ability…" autocomplete="off" /></div>
+          <textarea name="tbanabilities" hidden>{r.team.banAbilities.join('\n')}</textarea>
+        </div>
+        <div class="picker" data-kind="items" data-name="tbanitems">
+          <span class="lbl">Items</span>
+          <div class="chips"></div>
+          <div class="row"><input class="field pin" placeholder="Add an item…" autocomplete="off" /></div>
+          <textarea name="tbanitems" hidden>{(r.team.banItems ?? []).join('\n')}</textarea>
+        </div>
+        <script type="application/json" id="pickdata" set:html={pickData.replace(/</g, "\\u003c")} />
+      </section>
+      <section class="panel form" id="m-draw">
+        <h2>Draw <span class="savestate" aria-live="polite"></span></h2>
+        
           <div class="three">
             <label>What's drawn <select class="field" name="dkind" id="dkind">{[['none', 'No draw'], ['letters', 'Letters'], ['types', 'Types'], ['colors', 'Colors']].map(([v, l]) => <option value={v} selected={r.draw.kind === v}>{l}</option>)}</select></label>
             <label data-draw>Draw how many <input class="field" type="number" min="1" max="6" name="dcount" value={r.draw.count} /></label>
@@ -407,79 +474,36 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
             <textarea name="dovr" id="dovr" hidden>{Object.entries(ovr).map(([k, v]) => `${k}=${v}`).join('\n')}</textarea>
           </div>
           {entries.some((e) => e.draw) && <p class="hint">Players who already drew keep their draw; reset it in the players list if needed.</p>}
-        </fieldset>
+        
 
-        <fieldset><legend>Teams</legend>
-          <div class="three">
-            <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" value={r.team.size} /></label>
-            <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
-          </div>
-          <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No two Pokémon with the same Pokédex number</label>
-          <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> No duplicate items</label>
-          <span class="sublbl" style="margin-top:.4rem">Players must fill in, for each Pokémon <small class="soft" style="font-weight:400">(EVs and nature are never needed)</small></span>
-          <div class="checks">
-            <label class="check"><input type="checkbox" name="req_item" checked={r.team.require.item} /> Item</label>
-            <label class="check"><input type="checkbox" name="req_ability" checked={r.team.require.ability} /> Ability</label>
-            <label class="check"><input type="checkbox" name="req_moves" checked={r.team.require.moves} /> Moves</label>
-            <label class="check"><input type="checkbox" name="req_tera" checked={r.team.require.tera} /> Tera type</label>
-          </div>
-        </fieldset>
-
-        <fieldset><legend>Restricted slots</legend>
-          <div class="three">
-            <label>Restricted slots <select class="field" name="trestricted" id="trestricted">{[-1, 0, 1, 2, 3, 4, 5, 6].map((n) => <option value={n} selected={r.team.restrictedMax === n}>{n < 0 ? 'No limit' : `${n} per team`}</option>)}</select></label>
-          </div>
-          <div data-restr>
-            <span class="sublbl">Counts as restricted</span>
-            <div class="checks">{RESTRICT_GROUPS.map(([g, l]) => <label class="check"><input type="checkbox" name="rgroups" value={g} checked={r.team.restrictedGroups.includes(g)} /> {l}</label>)}</div>
-            <div class="row" style="margin-top:.6rem"><input class="field pin" id="rin" placeholder="Add a Pokémon to the list…" autocomplete="off" style="width:16rem" /></div>
-            <details class="more" open><summary id="restrcount">Restricted Pokémon</summary>
-              <div class="banicons" id="restrlist" style="margin-top:.5rem"></div>
-              <p class="hint">× takes a Pokémon off the list. Banned Pokémon aren't listed.</p></details>
-            <textarea name="trextra" hidden>{r.team.restrictedExtra.join('\n')}</textarea>
-            <textarea name="trexcl" hidden>{(r.team.restrictedExclude ?? []).join('\n')}</textarea>
-          </div>
-        </fieldset>
       </section>
-
-      <section class="panel form">
-        <h2>Ban list <span class="savestate" aria-live="polite"></span></h2>
-        <div class="picker" data-kind="mons" data-name="tbans">
-          <span class="lbl">Pokémon <small>type a name and pick it; "all forms" bans every form, click it to ban only the base form (e.g. Landorus (Incarnate))</small></span>
-          <div class="chips"></div>
-          <div class="row">
-            <input class="field pin" placeholder="Add a Pokémon…" autocomplete="off" />
-            <span class="soft" style="font-size:.85rem">Add all:</span>
-            {[['L', 'Legendaries'], ['M', 'Mythicals'], ['P', 'Paradoxes'], ['U', 'Ultra Beasts']].map(([g, l]) => <button type="button" class="btn sm2" data-group={g}>{l}</button>)}
-            <button type="button" class="btn sm2" data-clear>Clear</button>
+      <section class="panel form" id="m-bracket">
+        <h2>Bracket <span class="savestate" aria-live="polite"></span></h2>
+        
+          <div class="three">
+            <label>Type <select class="field" name="btype" id="btype">{[['single', 'Single elimination'], ['double', 'Double elimination'], ['swiss', 'Swiss'], ['roundrobin', 'Round robin']].map(([v, l]) => <option value={v} selected={r.bracket.type === v}>{l}</option>)}</select></label>
+            <label>Matches <select class="field" name="bestOf">{[1, 3, 5].map((n) => <option value={n} selected={r.bracket.bestOf === n}>BO{n} (best of {n})</option>)}</select></label>
+            <label>Seeding <select class="field" name="seeding"><option value="random" selected={r.bracket.seeding === 'random'}>Random</option><option value="signup" selected={r.bracket.seeding === 'signup'}>Sign-up order</option></select></label>
           </div>
-          <textarea name="tbans" hidden>{r.team.bans.join('\n')}</textarea>
-        </div>
-        <div class="picker" data-kind="moves" data-name="tbanmoves">
-          <span class="lbl">Moves</span>
-          <label class="check"><input type="checkbox" name="tohko" checked={r.team.banOHKO} /> Ban OHKO (one-hit KO) moves (Fissure, Guillotine, Horn Drill, Sheer Cold)</label>
-          <div class="chips"></div>
-          <div class="row"><input class="field pin" placeholder="Add a move…" autocomplete="off" /></div>
-          <textarea name="tbanmoves" hidden>{r.team.banMoves.join('\n')}</textarea>
-        </div>
-        <div class="picker" data-kind="abilities" data-name="tbanabilities">
-          <span class="lbl">Abilities</span>
-          <div class="chips"></div>
-          <div class="row"><input class="field pin" placeholder="Add an ability…" autocomplete="off" /></div>
-          <textarea name="tbanabilities" hidden>{r.team.banAbilities.join('\n')}</textarea>
-        </div>
-        <div class="picker" data-kind="items" data-name="tbanitems">
-          <span class="lbl">Items</span>
-          <div class="chips"></div>
-          <div class="row"><input class="field pin" placeholder="Add an item…" autocomplete="off" /></div>
-          <textarea name="tbanitems" hidden>{(r.team.banItems ?? []).join('\n')}</textarea>
-        </div>
-        <script type="application/json" id="pickdata" set:html={pickData.replace(/</g, "\\u003c")} />
+          <p class="hint" data-bt="single">Lose once and you're out.</p>
+          <p class="hint" data-bt="double">Lose twice and you're out: a first loss drops you to the losers bracket.</p>
+          <p class="hint" data-bt="roundrobin">Everyone plays everyone; most wins takes it.</p>
+          <div data-bt="swiss">
+            <p class="hint">Nobody is knocked out. Every round you play someone with the same record. After the last round, the best records can go on to a knockout playoff.</p>
+            <div class="two">
+              <label>Rounds <select class="field" name="swissRounds">{[0, 3, 4, 5, 6, 7, 8, 9].map((n) => <option value={n} selected={r.bracket.swissRounds === n}>{n ? `${n} rounds` : 'Automatic (enough to find a winner)'}</option>)}</select></label>
+              <label>Then <select class="field" name="topCut">{[0, 2, 4, 8, 16, 32].map((n) => <option value={n} selected={r.bracket.topCut === n}>{n ? `Top ${n} play a knockout playoff` : 'No playoff: best record wins'}</option>)}</select></label>
+            </div>
+          </div>
+          <label class="check" data-bt="single"><input type="checkbox" name="thirdPlace" checked={r.bracket.thirdPlace} /> Play a 3rd-place match</label>
+          <label class="check" data-bt="double"><input type="checkbox" name="gfReset" checked={r.bracket.grandFinalReset} /> Grand final reset (if the losers-side player wins the final, play once more)</label>
+        
+
       </section>
       <noscript><div><button class="btn primary">Save format</button></div></noscript>
     </form>
 
-    <section class="panel">
+    <section class="panel" id="m-players">
       <h2>Players ({entries.length})</h2>
       {!entries.length ? <p class="empty">Nobody yet.</p> : (
         <div style="overflow-x:auto"><table class="data">
@@ -517,7 +541,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       )}
     </section>
 
-    <section class="panel">
+    <section class="panel" id="m-hosts">
       <h2>Hosts</h2>
       <p class="soft" style="margin-top:0;font-size:.9rem">Hosts can run this event: the creator plus anyone added here. Admins can run every event.</p>
       {coHosts.length > 0 && <ul>{coHosts.map((h) => <li class="row"><span class="who"><Avatar ign={h.ign} fallback={h.avatar} /><Who nick={h.nickname || (h.ign ? null : h.name)} ign={h.ign || h.name} /></span><form method="post"><input type="hidden" name="action" value="removeHost" /><input type="hidden" name="uid" value={h.id} /><button class="btn sm2">Remove</button></form></li>)}</ul>}
@@ -526,7 +550,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       <script type="application/json" id="memberdata" set:html={memberData.replace(/</g, "\\u003c")} />
     </section>
 
-    <details class="panel more">
+    <details class="panel more" id="m-history">
       <summary>History and delete</summary>
 
       <h3 style="margin-top:1rem">History</h3>
@@ -541,7 +565,21 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       </>}
     </details>
   </div>
+  </div>
 </Base>
+<script>
+  // Side nav: highlight the section in view, open History when its link is used
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.mnav a')];
+  const secs = links.map((a) => document.getElementById(a.dataset.sec!)).filter(Boolean) as HTMLElement[];
+  const mark = () => {
+    let cur = secs[0];
+    for (const s of secs) if (s.getBoundingClientRect().top < 140) cur = s;
+    links.forEach((a) => a.classList.toggle('on', a.dataset.sec === cur?.id));
+    document.querySelector('.mnav a.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  addEventListener('scroll', mark, { passive: true }); mark();
+  links.find((a) => a.dataset.sec === 'm-history')?.addEventListener('click', () => ((document.getElementById('m-history') as HTMLDetailsElement).open = true));
+</script>
 <script>
   import { autocomplete, type AcItem } from '../../../scripts/ac';
   // Show the letters or the types box depending on what's drawn
