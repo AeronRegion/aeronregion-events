@@ -63,7 +63,7 @@ export function applyReg(r0: Rules, reg: Reg): Rules {
   const d = defaultRules().team;
   r.team = {
     ...d, require: r0.team.require ?? d.require, reg: reg.id,
-    size: reg.teamSize, level: reg.level, speciesClause: reg.speciesClause, itemClause: reg.itemClause,
+    size: reg.teamSize, level: reg.level, speciesClause: r0.team.speciesClause ?? true, itemClause: r0.team.itemClause ?? true,
     restrictedMax: reg.restrictedMax, restrictedGroups: [], restrictedExtra: reg.restricted.map((n) => `=${n}`), restrictedExclude: [],
     bans: banEntries(reg), banMoves: [...reg.banMoves], banAbilities: [...reg.banAbilities], banItems: [...reg.banItems, ...reg.megaBans], banOHKO: false,
   };
