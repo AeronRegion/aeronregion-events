@@ -7,7 +7,8 @@ import { parseTeam } from '../../lib/team';
 import { findMon } from '../../lib/dex';
 import { str, num } from '../../lib/page';
 import { resolveTeamText } from '../../lib/pokepaste';
-import { createRoom, grantAccess, rememberCreator, recentRooms } from '../../lib/rooms';
+import { createRoom, grantAccess, rememberCreator, roomsMadeToday } from '../../lib/rooms';
+import { roomCreateError } from '../../lib/roomflow';
 import { fmtDate } from '../../lib/fmt';
 
 const secure = Astro.url.protocol === 'https:';
@@ -17,7 +18,9 @@ if (Astro.request.method === 'POST') {
   const f = (f0 = await Astro.request.formData());
   if (str(f, 'action') === 'room') {
     const name = str(f, 'title'), password = str(f, 'password');
-    if (!name) createError = 'Name the room.';
+    const denied = roomCreateError(Astro.locals.user, Astro.locals.user ? await roomsMadeToday(Astro.locals.user.id) : 0);
+    if (denied) createError = denied;
+    else if (!name) createError = 'Name the room.';
     else if (password.length < 8) createError = 'Use a password of at least 8 characters; players need it to get in.';
     else {
       const { room, adminCode } = await createRoom({ name, password, mode: str(f, 'mode') === 'open' ? 'open' : 'closed', revealMinutes: num(f, 'reveal', 3), user: Astro.locals.user });
@@ -41,6 +44,7 @@ if (Astro.request.method === 'POST') {
   </section>
 
   <section style="margin-top:1.5rem">
+    {createError && <p class="notice bad">{createError}</p>}
     <h2>Make a sheet</h2>
     <p class="soft" style="margin-top:0">See any team as a sheet without a room (print it with Ctrl+P).</p>
     <form method="post" class="form" style="max-width:40rem">

@@ -104,3 +104,4 @@
 - 08 DEC 2026: Draft League columns (migration 0007) now add themselves on first request (ensureLeagueColumns in lib/server.ts, called from middleware) and are recorded in d1_migrations, so no manual db:remote step.
 - 08 DEC 2026: UU_EXCEPTIONS list (each exception with reason), `npm run check:rules` Mega-vs-base consistency script, test, and Rules Consistency agent.
 - 08 DEC 2026: Berry Juice allowed in LC and Doubles LC events (EXTRA_ITEMS in lib/regs.ts; not in Scarlet/Violet, Grant asked). regs.json unchanged.
+- 09 DEC 2026 (overhaul 2): Security. Stand-alone sheet rooms can only be created by signed-in hosts/moderators/admins, 5 a day (anonymous POST /sheets used to create rooms for anyone). An event's Battle room (and /api/room/e-<slug>) stays closed to players until sign-ups close, so teams can't be seen early; hosts can always enter. No schema change, existing rooms unchanged.

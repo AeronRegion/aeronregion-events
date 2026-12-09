@@ -4,7 +4,7 @@ import { db, uid, shortId, sha256, getEntry, runsEvent, getEvent, type User, typ
 import { checkTeam, parseTeam, type PokeSet } from './team';
 import { findMon } from './dex';
 import { cardData } from './cards';
-import { phase, acceptTimes, opponentOf, type RoomMatch } from './roomflow';
+import { phase, acceptTimes, opponentOf, roomOpen, type RoomMatch } from './roomflow';
 import { defaultRules } from './rules';
 
 export type Room = { id: string; slug: string; name: string; mode: 'closed' | 'open'; reveal_seconds: number; password_hash: string | null; access_key: string; admin_code_hash: string; event_id: string | null; created_by: string | null; created_at: string };
@@ -20,6 +20,9 @@ export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-'
 export const getRoom = (slug: string) => db().prepare('SELECT * FROM rooms WHERE slug = ?').bind(slug).first<Room>();
 export const chat = (room: Room, text: string, name: string | null = null) =>
   db().prepare('INSERT INTO room_chat (room_id, name, text, at) VALUES (?, ?, ?, ?)').bind(room.id, name, text.slice(0, 300), now()).run();
+
+/** Stand-alone rooms this account made in the last 24 hours. */
+export const roomsMadeToday = (userId: string) => db().prepare("SELECT COUNT(*) AS n FROM rooms WHERE created_by = ? AND event_id IS NULL AND created_at > datetime('now', '-1 day')").bind(userId).first<{ n: number }>().then((r) => r?.n ?? 0);
 
 export async function createRoom(opts: { name: string; password: string; mode: 'closed' | 'open'; revealMinutes: number; user: User | null }) {
   const code = shortId(8);
@@ -49,23 +52,24 @@ export const grantAccess = (room: Room, cookies: AstroCookies, secure: boolean) 
 /** The creator's browser keeps the admin code so they're admin when they join. */
 export const rememberCreator = (room: Room, code: string, cookies: AstroCookies, secure: boolean) => cookies.set(`rac_${room.slug}`, code, cookieOpts(secure));
 
-export type Ctx = { room: Room; ev: Ev | null; user: User | null; me: Player | null; canEnter: boolean; host: boolean; why?: string; entry?: Awaited<ReturnType<typeof getEntry>> };
+export type Ctx = { room: Room; ev: Ev | null; user: User | null; me: Player | null; canEnter: boolean; host: boolean; why?: string; early?: boolean; entry?: Awaited<ReturnType<typeof getEntry>> };
 
 /** Who's asking and what they may do. Event rooms: entrants with a submitted team, and hosts. Other rooms: the password cookie. */
 export async function context(room: Room, cookies: AstroCookies, user: User | null): Promise<Ctx> {
   const ev = room.event_id ? await getEventById(room.event_id) : null;
   const host = !!ev && runsEvent(user, ev);
-  let canEnter = false, why: string | undefined, entry: Ctx['entry'];
+  let canEnter = false, early = false, why: string | undefined, entry: Ctx['entry'];
   if (ev) {
     if (!user) why = 'Sign in to enter this event\'s room.';
     else if (host) canEnter = true;
+    else if (!roomOpen(ev)) { early = true; why = 'The room opens when sign-ups close, so teams stay hidden until then.'; }
     else { const e = entry = await getEntry(ev.id, user.id); canEnter = !!e?.sets?.length; if (!canEnter) why = e ? 'Submit your team for this event first.' : 'Only players signed up for this event can enter.'; }
   } else canEnter = cookies.get(accessCookie(room))?.value === room.access_key;
   const tok = cookies.get(playerCookie(room))?.value;
   let me = tok ? await db().prepare('SELECT * FROM room_players WHERE room_id = ? AND token_hash = ?').bind(room.id, await sha256(tok)).first<Player>() : null;
   // signed-in players are recognized on any device
   if (!me && user) me = await db().prepare('SELECT * FROM room_players WHERE room_id = ? AND user_id = ?').bind(room.id, user.id).first<Player>();
-  return { room, ev, user, me, canEnter, host, why, entry };
+  return { room, ev, user, me, canEnter, host, why, early, entry };
 }
 async function getEventById(id: string) {
   const r = await db().prepare('SELECT slug FROM events WHERE id = ?').bind(id).first<{ slug: string }>();

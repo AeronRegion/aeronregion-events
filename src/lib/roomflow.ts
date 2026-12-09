@@ -24,3 +24,16 @@ export const acceptTimes = (now: number, revealSeconds: number) => ({ reveal_at:
 /** This player's part of the match is finished (they clicked End battle, or the match is over). */
 export const doneFor = (m: RoomMatch, me: string) => (m.a === me ? !!m.a_done : !!m.b_done);
 export const opponentOf = (m: RoomMatch, me: string) => (m.a === me ? m.b : m.a);
+
+/** Event rooms open when sign-ups close (same moment teams become visible, see sheetAccess); hosts can always enter. */
+export const roomOpen = (ev: { status: string; reg_closes_at: string | null }, at = Date.now()) =>
+  ev.status !== 'draft' && !(ev.status === 'open' && (!ev.reg_closes_at || Date.parse(ev.reg_closes_at) > at));
+
+export const ROOMS_PER_DAY = 5;
+/** Stand-alone password rooms: signed-in hosts/moderators/admins only, a few per day (anonymous creation filled D1). */
+export function roomCreateError(user: { role: string } | null, madeToday: number): string | null {
+  if (!user) return 'Sign in to create a room.';
+  if (!['host', 'moderator', 'admin'].includes(user.role)) return 'Only hosts can create rooms. Event rooms are made for you inside each event.';
+  if (madeToday >= ROOMS_PER_DAY) return `You've made ${ROOMS_PER_DAY} rooms today; try again tomorrow.`;
+  return null;
+}
