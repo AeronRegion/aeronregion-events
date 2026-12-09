@@ -429,8 +429,9 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       openList(it, el, (q) => {
         const t = q.trim().toLowerCase();
         const rows = TD.items.filter((x) => !t || x[0].toLowerCase().includes(t));
-        return `<div class="pl-head itl"><span></span><span>Item</span><span>What it does</span></div>` +
-          (rows.length ? rows.map((x) => `<div class="pl-row itl${x[0] === s.item ? ' on' : ''}" data-n="${esc(x[0])}" role="option"><span class="pl-i"><img src="${x[1]}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></span><span class="pl-n">${esc(x[0])}</span><span class="pl-a">${esc(x[2])}</span></div>`).join('') : '<p class="empty" style="padding:.6rem">No item matches that.</p>');
+        const none = !t || 'no item'.includes(t) ? `<div class="pl-row itl${s.item === 'No Item' ? ' on' : ''}" data-n="No Item" role="option"><span class="pl-i"></span><span class="pl-n">No item</span><span class="pl-a">Holds nothing.</span></div>` : '';
+        return `<div class="pl-head itl"><span></span><span>Item</span><span>What it does</span></div>` + none +
+          (rows.length || none ? rows.map((x) => `<div class="pl-row itl${x[0] === s.item ? ' on' : ''}" data-n="${esc(x[0])}" role="option"><span class="pl-i"><img src="${x[1]}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></span><span class="pl-n">${esc(x[0])}</span><span class="pl-a">${esc(x[2])}</span></div>`).join('') : '<p class="empty" style="padding:.6rem">No item matches that.</p>');
       }, (v) => { s.item = v; if (isMegaStone(v)) s.tera = ''; redraw(i); sync(); }, true);
       it.addEventListener('change', () => { if (!it.value.trim()) { s.item = ''; redraw(i); sync(); } });
       const ab = el.querySelector<HTMLInputElement>('[data-f=ability]')!;

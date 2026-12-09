@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTeam, parseTeam } from '../src/lib/team.ts';
+import { checkTeam, parseTeam, exportTeam } from '../src/lib/team.ts';
 import { PRESETS } from '../src/lib/rules.ts';
 import { roll, redraw, pick } from '../src/lib/draw.ts';
 import { findMon, letterOf } from '../src/lib/dex.ts';
@@ -150,4 +150,15 @@ test('Berry Juice is allowed in LC events only (Grant, 08 DEC 2026)', async () =
   assert.equal(itemInGame('Berry Juice', regById('sm-lc')), true);
   assert.equal(itemInGame('Berry Juice', regById('sm-doubleslc')), true);
   assert.equal(itemInGame('Berry Juice', regById('sm-uu')), false);
+});
+
+test('"@ No Item" counts as an item when items are required (Grant, 09 DEC 2026)', () => {
+  const rules = structuredClone(PRESETS.alphabet.rules());
+  rules.team.bans = []; rules.team.require = { item: true, ability: false, moves: false, tera: false };
+  const sets = parseTeam('Pikachu @ No Item\n\nEevee');
+  assert.equal(sets[0].noItem, true);
+  const issues = checkTeam('Pikachu @ No Item\n\nEevee', rules, []).issues.filter((i) => i.field === 'item');
+  assert.equal(issues.some((i) => /Pikachu/.test(i.msg)), false);
+  assert.equal(issues.some((i) => /Eevee/.test(i.msg) && /add its item/.test(i.msg)), true);
+  assert.match(exportTeam(sets), /Pikachu @ No Item/);
 });

@@ -4,7 +4,7 @@ import { OHKO_MOVES, UU_REGS, type Rules } from './rules.ts';
 import { regById, inPool, itemInGame, banEntries, GAME_NAME } from './regs.ts';
 import olderUU from '../data/older-uu.json' with { type: 'json' };
 
-export type PokeSet = { species: string; nickname?: string; item?: string; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; moves: string[] };
+export type PokeSet = { species: string; nickname?: string; item?: string; noItem?: boolean; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; moves: string[] };
 
 /** Parses Showdown export text. Also accepts a plain list of names (one per line or comma separated). */
 export function parseTeam(text: string): PokeSet[] {
@@ -19,7 +19,7 @@ export function parseTeam(text: string): PokeSet[] {
     const set: PokeSet = { species: '', moves: [] };
     let first = lines.shift()!;
     const at = first.indexOf(' @ ');
-    if (at >= 0) { set.item = first.slice(at + 3).trim(); first = first.slice(0, at); }
+    if (at >= 0) { const it = first.slice(at + 3).trim(); if (/^(no item|none)$/i.test(it)) set.noItem = true; else set.item = it; first = first.slice(0, at); } // "@ No Item" = held nothing on purpose (counts as filled in)
     first = first.replace(/\s*\((M|F)\)\s*$/, '');
     const nick = first.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
     if (nick) { set.nickname = nick[1]; set.species = clean(nick[2]); } else set.species = clean(first);
@@ -41,7 +41,7 @@ const clean = (s: string) => s.replace(/-(Gmax)$/i, '').trim();
 export function exportTeam(sets: PokeSet[], namesOnly = false): string {
   return sets.map((s) => {
     if (namesOnly) return s.species;
-    const out = [s.species + (s.item ? ` @ ${s.item}` : '')];
+    const out = [s.species + (s.item ? ` @ ${s.item}` : s.noItem ? ' @ No Item' : '')];
     if (s.ability) out.push(`Ability: ${s.ability}`);
     if (s.level) out.push(`Level: ${s.level}`);
     if (s.tera) out.push(`Tera Type: ${s.tera}`);
@@ -147,7 +147,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     else if (set.item && reg && !itemInGame(set.item, reg) && !isMegaStone(set.item)) add(i, 'item', `${m.n}: ${set.item} isn't in ${GAME_NAME[reg.game]} for ${reg.name}.`);
     if (set.ability && t.banAbilities.some((b) => toId(b) === toId(set.ability!))) add(i, 'ability', `${m.n}: ${set.ability} is banned.`);
     const req = t.require ?? { item: t.fullSets, ability: t.fullSets, moves: t.fullSets, tera: false };
-    if (req.item && !set.item) add(i, 'item', `${m.n}: add its item.`);
+    if (req.item && !set.item && !set.noItem) add(i, 'item', `${m.n}: add its item.`);
     if (req.ability && !set.ability) add(i, 'ability', `${m.n}: add its ability.`);
     if (req.moves && !set.moves.length) add(i, 'move', `${m.n}: add its moves.`);
     if (isMegaStone(set.item)) delete set.tera; // a Mega Stone holder can't Terastallize
