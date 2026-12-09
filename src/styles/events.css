@@ -724,3 +724,11 @@ html[data-theme='dark'] .mnav a:hover, html[data-theme='dark'] .mnav a.on { back
 .probs { display: grid; gap: .1rem; color: #b3261e; font-size: .85rem; }
 .probs b { font-size: .95rem; }
 html[data-theme='dark'] .probs { color: #ff8a80; }
+.nig { margin-top: 1.2rem; }
+.nig > summary { cursor: pointer; list-style: none; }
+.nig > summary::-webkit-details-marker { display: none; }
+.nig > summary h3 { display: inline; margin: 0; }
+.nig > summary h3::after { content: ' ▾'; font-size: .8em; color: var(--ink-soft); }
+.nig:not([open]) > summary h3::after { content: ' ▸'; }
+.nig > summary:hover h3 { text-decoration: underline; }
+.nig > summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

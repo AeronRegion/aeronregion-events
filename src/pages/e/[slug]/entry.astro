@@ -703,6 +703,11 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         : `<ul class="errlist">${r.errors.map((e: string) => `<li>${esc(e)}</li>`).join('')}</ul>`;
     };
     ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(check, 500); });
+    // Warn before submitting a team that the live check already flagged (Grant, 09 DEC 2026)
+    document.getElementById('teamform')?.addEventListener('submit', (e) => {
+      const r = (window as any).__teamcheck;
+      if (r?.errors?.length && !confirm(`This team has ${r.errors.length === 1 ? '1 problem' : `${r.errors.length} problems`}:\n\n${r.errors.slice(0, 8).join('\n')}${r.errors.length > 8 ? '\n…' : ''}\n\nSubmit anyway? It won't be approved until it's fixed.`)) e.preventDefault();
+    });
     if (ta.value.trim()) check();
   }
 </script>

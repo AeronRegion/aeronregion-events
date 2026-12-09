@@ -4,12 +4,13 @@ import EvHead from '../../../components/EvHead.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, db, regOpen, runsEvent, type User } from '../../../lib/server';
 import { describe } from '../../../lib/rules';
-import { regById, ardexUrl } from '../../../lib/regs';
+import { regById, ardexUrl, GAME_NAME } from '../../../lib/regs';
+import LC_BASE from '../../../data/lc-base.json';
 import { mons, findMon, boxIcon, artUrl, formLabel, exactLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
 import { safeUrl } from '../../../lib/page';
 import { describeLeague, templateById } from '../../../lib/league';
-import { inUU, REMOVED_MEGAS, OLDER_UU_COUNT as olderCount } from '../../../lib/team';
+import { inUU, REMOVED_MEGAS, OLDER_UU_COUNT as olderCount, usable, isBanned } from '../../../lib/team';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
 if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite('/404');
@@ -27,6 +28,19 @@ const banned = (ev?.rules.team.bans ?? []).map((b) => {
 });
 // Not on the ban list but still refused (UU: Mega Latios (Grant 08 DEC 2026), Mega Floette, Eternal Flower Floette, Palafin)
 const refused = !ev || !inUU(ev.rules.team) ? [] : [...REMOVED_MEGAS, 'Floette-Eternal', 'Palafin'].map((n) => findMon(n)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }));
+// Not in the regulation's game (Grant, 09 DEC 2026: Staryu and Tyrunt only showed up as problems after submitting).
+// Little Cup: every unevolved Pokémon that can evolve; other regulations: every Pokémon. One entry per species (forms follow their base).
+const evReg = ev ? regById(ev.rules.team.reg) : null;
+const notInGame = !ev || !evReg ? [] : (() => {
+  const t = ev.rules.team; const seen = new Set<string>();
+  const lc = evReg.rules.includes('Little Cup');
+  const cands = lc ? (LC_BASE as string[]).map((n) => findMon(n)) : mons;
+  return cands.filter((m): m is NonNullable<typeof m> => !!m && !/-(Mega|Gmax|Totem|Primal)/.test(m.n) && !isBanned(m, t.bans) && !usable(m, t))
+    .filter((m) => { if (seen.has(m.b)) return false; seen.add(m.b); return true; })
+    .filter((m) => !evReg.pool.includes(m.b))
+    .map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+})();
 // Big countdown: to sign-ups closing while they're open, then to the start
 const now = Date.now();
 const future = (iso: string | null) => !!iso && +new Date(iso) > now;
@@ -88,6 +102,11 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
           <div class="banicons">{refused.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
           <p class="soft" style="margin:.5rem 0 0">Mega Latios and Mega Floette (Latiosite and Floettite are refused too), Eternal Flower Floette (illegal in Smogon's DUU; regular Floette is fine) and Palafin (it can turn into Hero Palafin in battle). Every other Mega is allowed when its base Pokémon is.</p>
         </>}
+        {notInGame.length > 0 && evReg && <details class="nig" open={notInGame.length <= 150}>
+          <summary><h3>Not in {(GAME_NAME as any)[evReg.game] ?? evReg.game} <span class="soft">({notInGame.length})</span></h3></summary>
+          <p class="soft" style="margin:.3rem 0 .6rem">{evReg.rules.includes('Little Cup') ? 'Little Cup Pokémon' : 'Pokémon'} that can't be used because they aren't in the game this regulation is played in.</p>
+          <div class="banicons">{notInGame.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
+        </details>}
         {inUU(ev.rules.team) && <>
           <h3 style="margin-top:1.2rem">Also allowed</h3>
           <p class="soft" style="margin:.5rem 0 0">Pokémon that aren't in Scarlet &amp; Violet, but that Smogon's National Dex rates UU or lower (RU, LC and the like: {olderCount} Pokémon, such as Pidgeot, Machamp and Tangela). This is an event rule, not part of Showdown's UU. Battle and cosmetic forms (Aegislash-Blade, Zen Darmanitan and so on) are allowed when their base Pokémon is. Anything Smogon rates above UU is still out. The list on ARdex below shows only the regulation's own Pokémon.</p>
