@@ -874,3 +874,27 @@ html[data-theme='dark'] .slot6:not(.empty) { background: #f6ecea; }
 @media (max-width: 760px) {
   .slots6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Event page Pokémon panel (10 DEC 2026) */
+.pokesec h3 { margin: 1.1rem 0 .35rem; font-size: 1.05rem; }
+.pokesec p.soft { margin: .2rem 0 .5rem; font-size: .9rem; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 4px; }
+.pgrid a { display: grid; place-items: center; aspect-ratio: 1; background: var(--card); border: 1px solid var(--line); }
+.pgrid a:hover { border-color: var(--ink); background: var(--row); }
+.pgrid a:active { transform: translateY(1px); }
+.pgrid a:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+.pgrid a[hidden] { display: none; }
+.pgrid img { width: 86%; height: 86%; object-fit: contain; }
+html[data-theme='dark'] .pgrid a { background: rgb(255 255 255 / .05); border-color: rgb(255 255 255 / .14); }
+html[data-theme='dark'] .pgrid a:hover { background: rgb(255 255 255 / .12); border-color: #fff; }
+.canuse { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin: .4rem 0 .2rem; }
+.canuse label { font-weight: 700; }
+.canuse .field { max-width: 15rem; }
+#canuse-a { font-weight: 700; }
+#canuse-a.ok { color: #1f7a3a; } #canuse-a.no { color: #b3261e; }
+html[data-theme='dark'] #canuse-a.ok { color: #7fd99a; } html[data-theme='dark'] #canuse-a.no { color: #ff8a80; }
+.pdrop { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+.pdrop > summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; }
+.pdrop > summary:hover { text-decoration: underline; }
+.pdrop > summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.pdrop .pfilter { max-width: 15rem; margin: 0 0 .5rem; }

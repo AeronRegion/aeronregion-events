@@ -7,7 +7,7 @@ import { fullyRevealed } from '../../../lib/draw';
 import Avatar from '../../../components/Avatar.astro';
 import Who from '../../../components/Who.astro';
 import { describe } from '../../../lib/rules';
-import { regById, ardexUrl, GAME_NAME } from '../../../lib/regs';
+import { regById, ardexUrl, GAME_NAME, REGS, banEntries } from '../../../lib/regs';
 import LC_BASE from '../../../data/lc-base.json';
 import { mons, findMon, boxIcon, artUrl, formLabel, exactLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
@@ -46,6 +46,30 @@ const notInGame = !ev || !evReg ? [] : (() => {
     .map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 })();
+// Pokemon panel (Grant, 10 DEC 2026): host bans only, then dropdowns for "not in the game" and "not allowed by the regulation", plus a "Can I use...?" box.
+const regBannedSet = new Set([...(evReg ? banEntries(evReg) : []), ...(evReg?.banned ?? [])].map((b) => b.replace(/^=/, '')));
+const tile = (m: NonNullable<ReturnType<typeof findMon>>, label?: string) => ({ label: label ?? formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) });
+const hostBans = !ev ? [] : ev.rules.team.bans.filter((b) => !regBannedSet.has(b.replace(/^=/, ''))).map((b) => {
+  const exact = b.startsWith('='); const m = findMon(exact ? b.slice(1) : b);
+  const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
+  return m ? tile(m, exact && forms > 1 ? exactLabel(m) : formLabel(m)) : { label: b.replace(/^=/, ''), icon: '', art: '', href: '#' };
+});
+const notByReg = !ev || !evReg ? [] : (() => {
+  const t = ev.rules.team; const inGame = new Set(REGS.filter((g) => g.game === evReg.game).flatMap((g) => g.pool));
+  const nig = new Set(notInGame.map((x) => x.label)); const seen = new Set<string>();
+  return mons.filter((m) => m.n === m.b && inGame.has(m.n) && !seen.has(m.b) && (seen.add(m.b), true))
+    .filter((m) => !usable(m, t) && !isBanned(m, t.bans.filter((b) => !regBannedSet.has(b.replace(/^=/, '')))) && !nig.has(formLabel(m)))
+    .map((m) => tile(m)).sort((a, b) => a.label.localeCompare(b.label));
+})();
+const allowedTiles = alsoAllowed;
+// for the "Can I use...?" box: species name -> answer
+const answers: Record<string, string> = {};
+for (const x of notByReg) answers[x.label] = `Not allowed in ${evReg?.name ?? 'this regulation'}`;
+for (const x of notInGame) answers[x.label] = `Not in ${evReg ? ((GAME_NAME as any)[evReg.game] ?? evReg.game) : 'the game'}`;
+for (const x of refused) answers[x.label] = 'Not allowed in this event';
+for (const x of hostBans) answers[x.label] = 'Banned by the host';
+for (const x of allowedTiles) answers[x.label] = 'Allowed (the host allows it)';
+const speciesNames = [...new Set(mons.map((m) => m.b))];
 // Big countdown: to sign-ups closing while they're open, then to the start
 const now = Date.now();
 const future = (iso: string | null) => !!iso && +new Date(iso) > now;
@@ -120,27 +144,30 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
       </section>}
       {ev.description && <section><h2>About</h2><p class="desc">{ev.description}</p></section>}
       {ev.rewards && <section><h2>Rewards</h2><ol class="podium">{ev.rewards.split('\n').filter((l) => l.trim()).map((r, i) => { const m = r.match(/^\s*([^:]{1,24}):\s*(.*)$/); return <li><span class="place">{m ? m[1] : (['1st', '2nd', '3rd', '4th', '5th'][i] ?? '')}</span><span class="player">{stripPlace(m ? m[2] : r)}</span></li>; })}</ol></section>}
-      {(refused.length > 0 || alsoAllowed.length > 0 || notInGame.length > 0 || inUU(ev.rules.team)) && <section>
-        <h2>More rules</h2>
-        {refused.length > 0 && <>
-          <h3>Also not allowed</h3>
-          <div class="banicons">{refused.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
-          <p class="soft" style="margin:.5rem 0 0">Mega Latios and Mega Floette (Latiosite and Floettite are refused too), Eternal Flower Floette (illegal in Smogon's DUU; regular Floette is fine) and Palafin (it can turn into Hero Palafin in battle). Every other Mega is allowed when its base Pokémon is.</p>
-        </>}
-        {alsoAllowed.length > 0 && <>
-          <h3 style="margin-top:1.2rem">Allowed in this event</h3>
-          <p class="soft" style="margin:.3rem 0 .6rem">Not in the regulation, but the host allows them.</p>
-          <div class="banicons">{alsoAllowed.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
-        </>}
-        {notInGame.length > 0 && evReg && <details class="nig" open={notInGame.length <= 150}>
-          <summary><h3>Not in {(GAME_NAME as any)[evReg.game] ?? evReg.game} <span class="soft">({notInGame.length})</span></h3></summary>
-          <p class="soft" style="margin:.3rem 0 .6rem">{evReg.rules.includes('Little Cup') ? 'Little Cup Pokémon' : 'Pokémon'} that can't be used because they aren't in the game this regulation is played in.</p>
-          <div class="banicons">{notInGame.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
+      {(evReg || hostBans.length > 0 || refused.length > 0 || allowedTiles.length > 0) && <section class="pokesec">
+        <h2>Pokémon</h2>
+        <div class="canuse">
+          <label for="canuse">Can I use…?</label>
+          <input id="canuse" class="field" placeholder="Type a Pokémon" autocomplete="off" />
+          <span id="canuse-a" aria-live="polite"></span>
+          <script type="application/json" id="canuse-data" set:html={JSON.stringify({ a: answers, n: speciesNames }).replace(/</g, '\\u003c')} />
+        </div>
+        <h3>Banned by the host <span class="soft">({hostBans.length + refused.length})</span></h3>
+        {hostBans.length + refused.length === 0 ? <p class="soft">None.</p> : <div class="pgrid">{[...hostBans, ...refused].map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div>}
+        {refused.length > 0 && <p class="soft">Mega Latios and Mega Floette (Latiosite and Floettite too), Eternal Flower Floette and Palafin are refused in UU events.</p>}
+        {allowedTiles.length > 0 && <><h3>Allowed by the host <span class="soft">({allowedTiles.length})</span></h3><p class="soft">Outside the regulation, but allowed in this event.</p><div class="pgrid">{allowedTiles.map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div></>}
+        {inUU(ev.rules.team) && <p class="soft">Also allowed: {olderCount} Pokémon that aren't in Scarlet &amp; Violet but that Smogon's National Dex rates UU or lower (Pidgeot, Machamp, Tangela and the like).</p>}
+        {notInGame.length > 0 && evReg && <details class="pdrop">
+          <summary>Not in {(GAME_NAME as any)[evReg.game] ?? evReg.game} <span class="soft">({notInGame.length})</span></summary>
+          <p class="soft">{evReg.rules.includes('Little Cup') ? 'Little Cup Pokémon' : 'Pokémon'} that aren't in the game this regulation is played in.</p>
+          <div class="pgrid">{notInGame.map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div>
         </details>}
-        {inUU(ev.rules.team) && <>
-          <h3 style="margin-top:1.2rem">Also allowed</h3>
-          <p class="soft" style="margin:.5rem 0 0">Pokémon that aren't in Scarlet &amp; Violet, but that Smogon's National Dex rates UU or lower (RU, LC and the like: {olderCount} Pokémon, such as Pidgeot, Machamp and Tangela). This is an event rule, not part of Showdown's UU. Battle and cosmetic forms (Aegislash-Blade, Zen Darmanitan and so on) are allowed when their base Pokémon is. Anything Smogon rates above UU is still out. The list on ARdex below shows only the regulation's own Pokémon.</p>
-        </>}
+        {notByReg.length > 0 && evReg && <details class="pdrop">
+          <summary>Not allowed in {evReg.name} <span class="soft">({notByReg.length})</span></summary>
+          <p class="soft">In the game, but the regulation doesn't allow them{evReg.rules.includes('Little Cup') ? ' (evolved Pokémon and Smogon\'s LC bans)' : ''}. <a href={ardexUrl(evReg)} target="_blank" rel="noopener">Full rules on ARdex ↗</a></p>
+          <input class="field pfilter" placeholder="Filter…" autocomplete="off" />
+          <div class="pgrid">{notByReg.map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div>
+        </details>}
       </section>}
       {players.length > 0 && <section>
         <h2>Players <span class="soft cnt">{players.length}</span></h2>
@@ -149,14 +176,8 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
     </div>
     <aside class="stack">
       <div class="panel band rulescard">
-        <h2>Rules at a glance</h2>
+        <h2>Rules</h2>
         <dl>{describe(ev.rules).filter(([k]) => SHOW.includes(k)).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
-        {banned.length > 0 && <>
-          <p class="rk">Banned Pokémon <span>({banned.length})</span></p>
-          <div class="spritegrid">{banned.slice(0, 18).map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div>
-          {banned.length > 18 && <details class="morebans"><summary>All {banned.length} banned Pokémon</summary><div class="spritegrid">{banned.slice(18).map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div></details>}
-        </>}
-        {regById(ev.rules.team.reg) && <p ><a class="btn sm2" href={ardexUrl(regById(ev.rules.team.reg)!)} target="_blank" rel="noopener">Allowed Pokémon and full {regById(ev.rules.team.reg)!.name} rules on ARdex ↗</a></p>}
         {safeUrl(ev.rules_url) && <p ><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">Full rules document ↗</a></p>}
       </div>
       <div class="panel band" style="background:var(--brick-deep)">
@@ -172,6 +193,28 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
   </div>
   </>)}
 </Base>
+<script>
+  // "Can I use...?" (acKey-style matching: no accents, spaces or punctuation) and the filter box in the big dropdown
+  {
+    const raw = document.getElementById('canuse-data'); const inp = document.getElementById('canuse') as HTMLInputElement | null; const out = document.getElementById('canuse-a');
+    if (raw && inp && out) {
+      const d = JSON.parse(raw.textContent!) as { a: Record<string, string>; n: string[] };
+      const k = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const names = d.n.map((n) => [k(n), n] as const); const ans = new Map(Object.entries(d.a).map(([n, v]) => [k(n), v]));
+      inp.addEventListener('input', () => {
+        const q = k(inp.value); out.className = '';
+        if (!q) { out.textContent = ''; return; }
+        const hit = names.find(([x]) => x === q) ?? names.find(([x]) => x.startsWith(q));
+        if (!hit) { out.textContent = 'Not a Pokémon we know'; return; }
+        const a = ans.get(hit[0]) ?? 'Allowed';
+        out.textContent = `${hit[1]}: ${a}`; out.className = a.startsWith('Allowed') ? 'ok' : 'no';
+      });
+    }
+    document.querySelectorAll<HTMLInputElement>('.pfilter').forEach((f) => f.addEventListener('input', () => {
+      const q = f.value.toLowerCase(); f.nextElementSibling!.querySelectorAll<HTMLElement>('a').forEach((a) => (a.hidden = !!q && !a.title.toLowerCase().includes(q)));
+    }));
+  }
+</script>
 <script>
   // Ticks every second; when sign-ups close it moves on to the start time.
   const cdEl = document.querySelector<HTMLElement>('.countdown');
