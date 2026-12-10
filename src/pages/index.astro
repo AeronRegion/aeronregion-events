@@ -5,6 +5,9 @@ import Base from '../layouts/Base.astro';
 import Who from '../components/Who.astro';
 import { db, canHost, type EventRow } from '../lib/server';
 import { STATUS, fmtDate } from '../lib/fmt';
+import { placings } from '../lib/bracket';
+import Avatar from '../components/Avatar.astro';
+import When from '../components/When.astro';
 const dm = (iso: string | null) => (iso ? fmtDate(iso).slice(0, 6) : '–');
 const user = Astro.locals.user;
 const mine = Astro.url.searchParams.get('mine') && user;
@@ -29,6 +32,15 @@ const kinds: [string | null, [string, Row[]][]][] = leagues.length
   : [[null, groupsOf(all, false)]];
 const leagueLine = (e: Row) => { try { const c = normalizeLeague(JSON.parse((e as Row & { league_json?: string }).league_json ?? '{}')); return `Draft League · ${templateById(c.template)?.label ?? 'Custom'} · ${c.season.weeks} weeks`; } catch { return 'Draft League'; } };
 const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_json)); return [r.format, { letters: 'Letter draw', types: 'Type draw', colors: 'Color draw', none: '' }[r.draw.kind]].filter(Boolean).join(' · '); } catch { return ''; } };
+// Upcoming events are shown as big cards (Grant, 09 DEC 2026: "make it more intriguing to see the new events"); past events show their winner.
+const soon = all.filter((e) => ['open', 'closed', 'live'].includes(e.status));
+const pastDone = all.filter((e) => e.status === 'done');
+const ids = [...soon, ...pastDone].map((e) => e.id);
+const entryRows = ids.length ? (await db().prepare(`SELECT id, event_id, ign FROM entries WHERE event_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at`).bind(...ids).all<{ id: string; event_id: string; ign: string }>()).results : [];
+const ignsOf = (id: string) => entryRows.filter((r) => r.event_id === id).map((r) => r.ign);
+const winnerOf = (e: Row) => { try { if (!e.bracket_json) return null; const top = placings(JSON.parse(e.bracket_json))[0] ?? []; return top.map((x) => entryRows.find((r) => r.id === x)?.ign).filter(Boolean).join(', ') || null; } catch { return null; } };
+const rewardLine = (e: Row) => (e.rewards ?? '').split('\n').map((l) => l.trim()).filter(Boolean)[0] ?? '';
+const isFeat = (e: Row) => soon.includes(e) && kindOf(e) !== 'draft-league';
 ---
 <Base>
   <section class="head">
@@ -50,16 +62,59 @@ const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_j
   {groups.filter(([, l]) => l.length).map(([title, list]) => (
     <section style="margin-top:2.5rem">
       {kindTitle ? <h3>{title}</h3> : <h2>{title}</h2>}
+      {list.every(isFeat) ? (
+        <div class="feats">{list.map((e) => { const ig = ignsOf(e.id); const regOpenNow = e.status === 'open'; const target = e.status === 'live' ? null : regOpenNow && e.reg_closes_at && +new Date(e.reg_closes_at) > Date.now() ? e.reg_closes_at : e.starts_at && +new Date(e.starts_at) > Date.now() ? e.starts_at : null; return (
+          <a class="feat" href={`/e/${e.slug}`}>
+            <span class="cal" data-iso={e.starts_at ?? ''}><span class="mo">{e.starts_at ? fmtDate(e.starts_at).slice(3, 6) : 'TBA'}</span><span class="dy">{e.starts_at ? fmtDate(e.starts_at).slice(0, 2) : '?'}</span><span class="wd"></span></span>
+            <span class="fbody">
+              <span class="ftop"><span class:list={['pill', e.status]}>{STATUS[e.status]}</span><span class="meta">{format(e)}</span></span>
+              <span class="fname">{e.name}</span>
+              {e.starts_at && <span class="fwhen">Starts <When iso={e.starts_at} /></span>}
+              {rewardLine(e) && <span class="freward">{rewardLine(e)}</span>}
+              <span class="fpeople">
+                <span class="heads">{ig.slice(0, 8).map((n) => <Avatar ign={n} cls="hd" />)}</span>
+                <span>{e.players} {e.players === 1 ? 'player' : 'players'}{ig.length > 8 ? '' : ''}</span>
+              </span>
+            </span>
+            <span class="fside">
+              {target && <span class="cd" data-to={target}><span class="cdl">{target === e.reg_closes_at ? 'Sign-ups close in' : 'Starts in'}</span><span class="cdv">–</span></span>}
+              <span class="btn primary">{e.status === 'live' ? 'Watch the bracket' : regOpenNow ? 'Sign up' : 'View event'}</span>
+            </span>
+          </a>
+        ); })}</div>
+      ) : (
       <ul class="evlist">{list.map((e) => (
         <li><a class="evc" href={`/e/${e.slug}`}>
           <time datetime={e.starts_at ?? ''}><span class="d">{dm(e.starts_at)}</span><span class="y">{e.starts_at ? e.starts_at.slice(0, 4) : 'TBA'}</span></time>
-          <span><span class="nm">{e.name}</span> <span class:list={['pill', e.status]}>{STATUS[e.status]}</span><span class="meta">{kindOf(e) === 'draft-league' ? leagueLine(e) : format(e)}</span>{e.status === 'draft' && (e.c_ign || e.c_name) && <span class="meta">Created by <Who nick={e.c_nick ?? (e.c_ign ? null : e.c_name)} ign={e.c_ign ?? e.c_name} /></span>}</span>
-          <span class="side">{e.players} {kindOf(e) === 'draft-league' ? (e.players === 1 ? 'coach' : 'coaches') : (e.players === 1 ? 'player' : 'players')}</span>
+          <span><span class="nm">{e.name}</span> <span class:list={['pill', e.status]}>{STATUS[e.status]}</span><span class="meta">{kindOf(e) === 'draft-league' ? leagueLine(e) : format(e)}{e.status === 'done' && kindOf(e) !== 'draft-league' ? ` · ${e.players} players` : ''}</span>{e.status === 'draft' && (e.c_ign || e.c_name) && <span class="meta">Created by <Who nick={e.c_nick ?? (e.c_ign ? null : e.c_name)} ign={e.c_ign ?? e.c_name} /></span>}</span>
+          <span class="side">{e.status === 'done' && winnerOf(e) ? <span class="win"><span class="wl">Winner</span> {winnerOf(e)}</span> : <>{e.players} {kindOf(e) === 'draft-league' ? (e.players === 1 ? 'coach' : 'coaches') : (e.players === 1 ? 'player' : 'players')}</>}</span>
           <span class="chev" aria-hidden="true">›</span>
         </a></li>
       ))}</ul>
+      )}
     </section>
   ))}
   </>))}
   {!all.length && <p class="empty" style="margin-top:2rem">{mine ? "You haven't created or co-hosted an event yet." : 'No events yet.'}</p>}
 </Base>
+
+<script>
+  // Calendar tiles and list dates in the viewer's own time zone; live countdowns on upcoming events
+  const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  document.querySelectorAll<HTMLElement>('.cal[data-iso]').forEach((c) => {
+    const iso = c.dataset.iso; if (!iso) return; const d = new Date(iso);
+    c.querySelector('.mo')!.textContent = M[d.getMonth()]; c.querySelector('.dy')!.textContent = String(d.getDate()).padStart(2, '0');
+    c.querySelector('.wd')!.textContent = d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+  });
+  document.querySelectorAll<HTMLTimeElement>('.evc time[datetime]').forEach((t) => {
+    if (!t.dateTime) return; const d = new Date(t.dateTime);
+    t.querySelector('.d')!.textContent = `${String(d.getDate()).padStart(2, '0')} ${M[d.getMonth()]}`; t.querySelector('.y')!.textContent = String(d.getFullYear());
+  });
+  const tick = () => document.querySelectorAll<HTMLElement>('.cd[data-to]').forEach((c) => {
+    const ms = +new Date(c.dataset.to!) - Date.now(); const v = c.querySelector('.cdv')!;
+    if (ms <= 0) { v.textContent = 'now'; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, sec = Math.floor(ms / 1e3) % 60;
+    v.textContent = d ? `${d}d ${h}h ${m}m` : `${h}h ${String(m).padStart(2, '0')}m ${String(sec).padStart(2, '0')}s`;
+  });
+  tick(); setInterval(tick, 1000);
+</script>
