@@ -595,11 +595,14 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
 </Base>
 <script>
   // Side nav: highlight the section in view, open History when its link is used
+  // the site header is sticky: sections land just under it (and under the tab row on phones)
+  const setH = () => { const h = (document.querySelector('.site-header') as HTMLElement | null)?.offsetHeight ?? 60; document.documentElement.style.setProperty('--hdr', `${h}px`); const nav = document.querySelector('.mside') as HTMLElement; document.documentElement.style.setProperty('--navh', getComputedStyle(nav).position === 'sticky' && innerWidth <= 900 ? `${nav.offsetHeight}px` : '0px'); };
+  setH(); addEventListener('resize', setH);
   const links = [...document.querySelectorAll<HTMLAnchorElement>('.mnav a')];
   const secs = links.map((a) => document.getElementById(a.dataset.sec!)).filter(Boolean) as HTMLElement[];
   const mark = () => {
     let cur = secs[0];
-    for (const s of secs) if (s.getBoundingClientRect().top < 140) cur = s;
+    for (const s of secs) if (s.getBoundingClientRect().top < parseInt(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) + 120) cur = s;
     links.forEach((a) => a.classList.toggle('on', a.dataset.sec === cur?.id));
     document.querySelector('.mnav a.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };

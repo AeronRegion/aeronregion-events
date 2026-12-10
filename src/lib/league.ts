@@ -173,6 +173,19 @@ export function describeLeague(c: LeagueConfig): [string, string][] {
   return out;
 }
 
+/** Four short facts for the template picker (Grant, 09 DEC 2026: the descriptions were a text wall). */
+export function templateFacts(c: LeagueConfig): { draft: string; team: string; battles: string; season: string } {
+  const d = c.draft, s = c.season;
+  const draft = d.style === 'points' ? `${d.budget} points` : d.style === 'cap' ? `Tiers, max ${c.caps.map((x) => `${x.max} from ${x.tiers.join('/')}`).join(', ')}`
+    : d.style === 'slots' ? c.slots.map((x) => `${x.count} ${x.tier}`).join(' · ') : d.style === 'auction' ? `Auction, ${d.budget !== null && d.budget >= 1000 ? `${d.budget / 1000}k` : d.budget}` : 'Any Pokémon';
+  return {
+    draft,
+    team: d.teamMin ? `${d.teamMin}–${d.teamSize} Pokémon` : `${d.teamSize} Pokémon`,
+    battles: `${{ singles: 'Singles', doubles: 'Doubles', vgc: 'VGC' }[s.battle]} ${s.bring === s.pick ? `${s.bring}v${s.bring}` : `bring ${s.bring} pick ${s.pick}`}${s.bestOf === 3 ? ', Bo3' : ''}`,
+    season: `${s.weeks} weeks, ${s.battlesPerWeek}/week`,
+  };
+}
+
 /** What a coach's roster must still satisfy; used by the draft room in the next phase. */
 export function checkRoster(c: LeagueConfig, picks: { tier: string; points: number }[]): string[] {
   const errs: string[] = [];

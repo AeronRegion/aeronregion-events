@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { db, canHost, uid, log } from '../lib/server';
 import { PRESETS, defaultRules } from '../lib/rules';
-import { TEMPLATES, defaultLeague, templateById } from '../lib/league';
+import { TEMPLATES, defaultLeague, templateById, templateFacts, describeLeague } from '../lib/league';
 import { REGS, REG_GROUPS, regById, applyReg, regOption, groupLabel } from '../lib/regs';
 import { str, msg, localToIso, num, safeUrl } from '../lib/page';
 const user = Astro.locals.user;
@@ -51,7 +51,16 @@ if (f0) {
     <label>Name <input class="field" name="name" required maxlength="80" value={f0 ? str(f0, 'name') : ''} placeholder="Alphabet Draw Tournament" /></label>
     {leaguesReady && <div id="tplbox" hidden>
       <p style="margin:0 0 .4rem;font-weight:600">Template</p>
-      <div class="tpl">{TEMPLATES.map((t, i) => <label><input type="radio" name="template" value={t.id} checked={t.id === 's2'} /><b>{t.label}</b>{t.source && <span class="src">{t.source}</span>}<small>{t.blurb}</small></label>)}</div>
+      <div class="tpl2" role="radiogroup" aria-label="Template">
+        <div class="th" aria-hidden="true"><span></span><span>Template</span><span>How you draft</span><span>Team</span><span>Battles</span><span>Season</span></div>
+        {TEMPLATES.map((t) => { const c = t.config(); const f = templateFacts(c); return (
+          <label title={t.blurb}><input type="radio" name="template" value={t.id} checked={t.id === 's2'} />
+            <span class="tn"><b>{t.label.replace(/ \(.*\)$/, '')}</b>{t.source && <small>{t.source}</small>}</span>
+            <span data-l="Draft">{t.id === 'blank' ? 'You set it up' : f.draft}</span><span data-l="Team">{f.team}</span><span data-l="Battles">{f.battles}</span><span data-l="Season">{f.season}</span>
+          </label>
+        ); })}
+      </div>
+      {TEMPLATES.map((t) => <details class="tpldet" data-for={t.id} hidden={t.id !== 's2'}><summary>Everything in <b>{t.label.replace(/ \(.*\)$/, '')}</b></summary><dl class="kv2">{describeLeague(t.config()).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl></details>)}
       <p class="soft" style="margin:.5rem 0 0">Every number can be changed after. The draft itself is set up by admins first, then opened to coaches.</p>
     </div>}
     <label id="fmtbox">Format <select class="field" name="preset"><optgroup label="Aeron Region">{['vgc', 'alphabet', 'monotype'].map((k) => <option value={k}>{PRESETS[k].label}</option>)}</optgroup>{REG_GROUPS.map((g) => <optgroup label={groupLabel(g)}>{REGS.filter((x) => x.group === g).map((x) => <option value={`reg:${x.id}`}>{regOption(x)}</option>)}</optgroup>)}</select><small>A starting point. Regulations and Smogon tiers fill in the official bans and restricted list. Every setting can be changed after, and a draw can be added to any of them.</small></label>
@@ -66,6 +75,10 @@ if (f0) {
     <div><button class="btn primary">Create draft</button></div>
   </form>
 </Base>
+<script>
+  // show the full rules of the template that is picked
+  document.querySelectorAll<HTMLInputElement>('input[name=template]').forEach((r) => r.addEventListener('change', () => document.querySelectorAll<HTMLElement>('.tpldet').forEach((d) => (d.hidden = d.dataset.for !== r.value))));
+</script>
 <script>
   const kinds = document.querySelectorAll<HTMLInputElement>('input[name=kind]');
   const sync = () => {
