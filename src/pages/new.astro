@@ -44,10 +44,12 @@ if (f0) {
 // What each format allows (Grant, 09 DEC 2026: "I don't understand what mons are within each regulation"): counts plus the banned and restricted Pokémon as icons.
 type Prev = { key: string; allowed: string; banned: string[]; restricted: string[]; restrictedMax: number; link: string | null; draw: string };
 const icon = (n: string) => { const m = findMon(n.replace(/^=/, '')); return { n: m ? formLabel(m) : n.replace(/^=/, ''), src: boxIcon(m) }; };
+// one icon per species (Arceus' 18 forms show as one Arceus); the count says species
+const perSpecies = (names: string[]) => { const seen = new Set<string>(); const out: string[] = []; for (const n of names) { const m = findMon(n.replace(/^=/, '')); const k = m?.b ?? n; if (seen.has(k)) continue; seen.add(k); out.push(m?.b ? m.b : n); } return out; };
 const previews: Prev[] = [
-  ...(['vgc', 'alphabet', 'monotype'] as const).map((k) => { const r = PRESETS[k].rules(); return { key: k, allowed: 'Every Pokémon except the bans below', banned: r.team.bans, restricted: [], restrictedMax: r.team.restrictedMax, link: null,
+  ...(['vgc', 'alphabet', 'monotype'] as const).map((k) => { const r = PRESETS[k].rules(); return { key: k, allowed: 'Every Pokémon except the bans below', banned: perSpecies(r.team.bans), restricted: [], restrictedMax: r.team.restrictedMax, link: null,
     draw: r.draw.kind === 'letters' ? 'Each player draws 2 letters and may only use Pokémon starting with them.' : r.draw.kind === 'types' ? 'Each player draws 2 types, keeps 1, and may only use Pokémon of that type.' : '' }; }),
-  ...REGS.map((g) => { const ban = new Set(g.banned); return { key: `reg:${g.id}`, allowed: `${g.pool.filter((n) => !ban.has(n)).length} Pokémon from ${(GAME_NAME as any)[g.game] ?? g.game}${g.rules.includes('Little Cup') ? ' that can still evolve (Little Cup)' : ''}`, banned: g.banned, restricted: g.restricted ?? [], restrictedMax: g.restrictedMax, link: ardexUrl(g), draw: '' }; }),
+  ...REGS.map((g) => { const ban = new Set(g.banned); return { key: `reg:${g.id}`, allowed: `${g.pool.filter((n) => !ban.has(n)).length} Pokémon from ${(GAME_NAME as any)[g.game] ?? g.game}${g.rules.includes('Little Cup') ? ' that can still evolve (Little Cup)' : ''}`, banned: perSpecies(g.banned), restricted: perSpecies(g.restricted ?? []), restrictedMax: g.restrictedMax, link: ardexUrl(g), draw: '' }; }),
 ];
 
 ---
@@ -79,9 +81,9 @@ const previews: Prev[] = [
       <div class="fprev" data-for={p.key} hidden={i !== 0}>
         <p><b>Allowed:</b> {p.allowed}.{p.link && <> <a href={p.link} target="_blank" rel="noopener">See every one on ARdex ↗</a></>}</p>
         {p.draw && <p>{p.draw}</p>}
-        {p.restricted.length > 0 && <><p><b>Restricted</b> ({p.restricted.length}, {p.restrictedMax < 0 ? 'no limit' : `${p.restrictedMax} per team`})</p><div class="ficons">{p.restricted.slice(0, 48).map((n) => { const x = icon(n); return <img src={x.src} alt={x.n} title={x.n} loading="lazy" />; })}{p.restricted.length > 48 && <span class="more">+{p.restricted.length - 48}</span>}</div></>}
-        <p><b>Banned</b> ({p.banned.length}){!p.banned.length && ': none'}</p>
-        {p.banned.length > 0 && <div class="ficons">{p.banned.slice(0, 60).map((n) => { const x = icon(n); return <img src={x.src} alt={x.n} title={x.n} loading="lazy" />; })}{p.banned.length > 60 && <span class="more">+{p.banned.length - 60} more</span>}</div>}
+        {p.restricted.length > 0 && <><p><b>Restricted</b> ({p.restricted.length}, {p.restrictedMax < 0 ? 'no limit' : `${p.restrictedMax} per team`})</p><div class="ficons">{p.restricted.slice(0, 48).map((n) => { const x = icon(n); return <img src={x.src} alt={x.n} title={x.n} loading="lazy" onerror="this.remove()" />; })}{p.restricted.length > 48 && <span class="more">+{p.restricted.length - 48}</span>}</div></>}
+        <p><b>Banned</b> ({p.banned.length} {p.banned.length === 1 ? 'species' : 'species, every form'}){!p.banned.length && ': none'}</p>
+        {p.banned.length > 0 && <div class="ficons">{p.banned.slice(0, 60).map((n) => { const x = icon(n); return <img src={x.src} alt={x.n} title={x.n} loading="lazy" onerror="this.remove()" />; })}{p.banned.length > 60 && <span class="more">+{p.banned.length - 60} more</span>}</div>}
       </div>
     ))}</div>
     <div class="two">
