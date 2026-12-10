@@ -56,7 +56,7 @@ if (f0) {
         {TEMPLATES.map((t) => { const c = t.config(); const f = templateFacts(c); return (
           <label title={t.blurb}><input type="radio" name="template" value={t.id} checked={t.id === 's2'} />
             <span class="tn"><b>{t.label.replace(/ \(.*\)$/, '')}</b>{t.source && <small>{t.source}</small>}</span>
-            <span data-l="Draft">{t.id === 'blank' ? 'You set it up' : f.draft}</span><span data-l="Team">{f.team}</span><span data-l="Battles">{f.battles}</span><span data-l="Season">{f.season}</span>
+            <span class="facts"><span data-l="Draft">{t.id === 'blank' ? 'you set it up' : f.draft}</span><span data-l="Team">{f.team}</span><span data-l="Battles">{f.battles}</span><span data-l="Season">{f.season}</span></span>
           </label>
         ); })}
       </div>
