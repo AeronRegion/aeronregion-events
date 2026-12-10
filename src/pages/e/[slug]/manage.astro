@@ -4,7 +4,7 @@ import Avatar from '../../../components/Avatar.astro';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, rememberDraw, type User } from '../../../lib/server';
+import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, rememberDraw, uid, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam, generalProblems } from '../../../lib/team';
@@ -88,6 +88,7 @@ if (Astro.request.method === 'POST') {
           restrictedGroups: ['L', 'M', 'P', 'U'].filter((g) => f.getAll('rgroups').includes(g)),
           restrictedExtra: capLines(lines(cap(str(f, 'trextra'), 20000)), 800).filter((x) => !bans.includes(x)),
           restrictedExclude: capLines(lines(cap(str(f, 'trexcl'), 20000)), 800),
+          allow: capLines(lines(cap(str(f, 'tallow'), 20000)), 800).filter((x) => !bans.includes(x)),
           banOHKO: bool(f, 'tohko'),
           bans, banMoves: capLines(lines(cap(str(f, 'tbanmoves'), 20000)), 800), banAbilities: capLines(lines(cap(str(f, 'tbanabilities'), 20000)), 800), banItems: capLines(lines(cap(str(f, 'tbanitems'), 20000)), 800), reg: r.team.reg };
         await set('rules_json = ?', JSON.stringify(r));
@@ -190,6 +191,18 @@ if (Astro.request.method === 'POST') {
         if (en) await forgetDraw(ev.id, en.user_id, en.ign); // the host allowed a new draw
         await log(ev.id, user!.id, 'reset-draw', str(f, 'entry'));
         return back('Draw reset: that player can spin again.');
+      }
+      case 'addPlayer': {
+        // Host adds a player or a test bot (Grant, 09 DEC 2026): an existing account with that in-game name, else a bot account
+        const ign = cap(str(f, 'ign').trim(), 32);
+        if (!/^[A-Za-z0-9_ .-]{2,32}$/.test(ign)) return back('Type an in-game name (letters, numbers, _ . -).', 'bad');
+        if (await db().prepare('SELECT 1 FROM entries WHERE event_id = ? AND lower(ign) = lower(?)').bind(ev.id, ign).first()) return back(`${ign} is already in this event.`, 'bad');
+        let u = await db().prepare('SELECT id, nickname FROM users WHERE lower(ign) = lower(?) LIMIT 1').bind(ign).first<{ id: string; nickname: string | null }>();
+        if (!u) { const id = uid(); await db().prepare("INSERT INTO users (id, name, ign, role) VALUES (?, ?, ?, 'bot')").bind(id, ign, ign).run(); u = { id, nickname: null }; }
+        if (await db().prepare('SELECT 1 FROM entries WHERE event_id = ? AND user_id = ?').bind(ev.id, u.id).first()) return back(`That account is already in this event.`, 'bad');
+        await db().prepare('INSERT INTO entries (id, event_id, user_id, ign, nick) VALUES (?, ?, ?, ?, ?)').bind(uid(), ev.id, u.id, ign, u.nickname ?? null).run();
+        await log(ev.id, user!.id, 'add-player', ign);
+        return back(`${ign} added. Use "Stand in" to draw and submit a team for them.`);
       }
       case 'remove': {
         if (ev.status === 'live') return back("Can't remove players while the bracket runs; drop them instead (Swiss) or report a forfeit.", 'bad');
@@ -411,6 +424,12 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           </div>
           <textarea name="tbans" hidden>{r.team.bans.join('\n')}</textarea>
         </div>
+        <div class="picker" data-kind="mons" data-name="tallow">
+          <span class="lbl">Also allowed <small>Pokémon the regulation leaves out (e.g. not in Scarlet &amp; Violet) that this event allows anyway</small></span>
+          <div class="chips"></div>
+          <div class="row"><input class="field pin" placeholder="Allow a Pokémon…" autocomplete="off" /></div>
+          <textarea name="tallow" hidden>{(r.team.allow ?? []).join('\n')}</textarea>
+        </div>
         <div class="picker" data-kind="moves" data-name="tbanmoves">
           <span class="lbl">Moves</span>
           <label class="check"><input type="checkbox" name="tohko" checked={r.team.banOHKO} /> Ban OHKO (one-hit KO) moves (Fissure, Guillotine, Horn Drill, Sheer Cold)</label>
@@ -531,6 +550,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
               <td>{!e.submitted_at ? <span class="soft">None</span> : e.errors?.length ? <span class="probs"><b>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</b>{generalProblems(e.errors, r.team).map((p) => <span>{p}</span>)}</span> : <span style="color:#2e8b57">Approved</span>}</td>
               <td><div class="row">
                 {e.submitted_at && <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Team</a>}
+                <a class="btn sm2" href={`${base}/entry?as=${e.id}`} title="Draw and submit a team for this player">Stand in</a>
                 {e.draw && r.draw.kind !== 'none' && <form method="post" onsubmit="return confirm('Let this player draw again?')"><input type="hidden" name="action" value="resetDraw" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Reset draw</button></form>}
                 {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && !br.dropped.includes(e.id) && br.players.includes(e.id) && <form method="post" onsubmit="return confirm('Drop this player from the next rounds?')"><input type="hidden" name="action" value="drop" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Drop</button></form>}
                 {ev.status !== 'live' && <form method="post" onsubmit="return confirm('Remove this player? Their team and draw are deleted; if they sign up again they draw fresh.')"><input type="hidden" name="action" value="remove" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2 danger">Remove</button></form>}
@@ -539,6 +559,12 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
           ))}</tbody>
         </table></div>
       )}
+      <form method="post" class="row" style="margin-top:.8rem">
+        <input type="hidden" name="action" value="addPlayer" />
+        <input class="field" name="ign" maxlength="32" required placeholder="In-game name" style="max-width:14rem" />
+        <button class="btn sm2">Add player</button>
+        <span class="soft" style="font-size:.85rem">Adds that player's account, or a test bot if there is none.</span>
+      </form>
     </section>
 
     <section class="panel" id="m-hosts">

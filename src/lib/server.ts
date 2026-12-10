@@ -139,6 +139,11 @@ export async function getEntry(eventId: string, userId: string): Promise<Entry |
   return r ? toEntry(r) : null;
 }
 
+export async function getEntryById(eventId: string, entryId: string): Promise<Entry | null> {
+  const r = await db().prepare('SELECT * FROM entries WHERE event_id = ? AND id = ?').bind(eventId, entryId).first();
+  return r ? toEntry(r) : null;
+}
+
 /** Save the bracket only if nobody else changed it meanwhile. */
 export async function saveBracket(ev: Ev, br: Bracket, extra: Partial<Pick<EventRow, 'status'>> = {}) {
   const res = await db().prepare('UPDATE events SET bracket_json = ?, bracket_version = bracket_version + 1, status = COALESCE(?, status) WHERE id = ? AND bracket_version = ?')

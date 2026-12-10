@@ -30,6 +30,7 @@ export type TeamRules = {
   restrictedGroups: string[]; // which groups count as restricted: L Legendary, M Mythical, P Paradox, U Ultra Beast
   restrictedExtra: string[];  // more Pokémon that count as restricted (same syntax as bans)
   restrictedExclude?: string[]; // Pokémon taken off the restricted list even though their group counts
+  allow?: string[];       // host-allowed Pokémon outside the regulation's game/Pokédex (same syntax as bans; Grant, 09 DEC 2026)
   banOHKO: boolean;       // Fissure, Guillotine, Horn Drill, Sheer Cold
   allowMegas?: boolean;   // no longer read: Megas always follow their base (Grant, 06 DEC 2026)
   reg?: string;           // regulation/tier id from regs.json: only Pokémon and items in its game/Pokédex are allowed

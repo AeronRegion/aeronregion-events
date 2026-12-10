@@ -1,6 +1,6 @@
 // Draw actions: roll, redraw one, keep/pick. All randomness happens here and is saved straight away.
 import type { APIRoute } from 'astro';
-import { getEvent, getEntry, getEntries, db, regOpen, takenByOthers, log, rememberDraw } from '../../lib/server';
+import { getEvent, getEntry, getEntryById, getEntries, db, regOpen, takenByOthers, log, rememberDraw, runsEvent } from '../../lib/server';
 import { roll, redraw, pick, fullyRevealed, publicDraw } from '../../lib/draw';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -8,14 +8,15 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 export const POST: APIRoute = async ({ request, locals }) => {
   const user = locals.user;
   if (!user) return json({ error: 'Sign in first.' }, 401);
-  const body = await request.json<{ slug: string; action: 'roll' | 'redraw' | 'pick' | 'reveal'; which?: string | null; chosen?: string[] }>().catch(() => null);
+  const body = await request.json<{ slug: string; action: 'roll' | 'redraw' | 'pick' | 'reveal'; as?: string | null; which?: string | null; chosen?: string[] }>().catch(() => null);
   if (!body) return json({ error: 'Bad request.' }, 400);
   const ev = await getEvent(body.slug);
   if (!ev || ev.rules.draw.kind === 'none') return json({ error: 'This event has no draw.' }, 404);
   if (!regOpen(ev)) return json({ error: 'Registration is closed.' }, 409);
-  const entry = await getEntry(ev.id, user.id);
+  // a host standing in for a player or test bot draws for them
+  const entry = body.as && runsEvent(user, ev) ? await getEntryById(ev.id, body.as) : await getEntry(ev.id, user.id);
   if (!entry) return json({ error: 'Sign up first.' }, 409);
-  const taken = ev.rules.draw.unique ? takenByOthers(await getEntries(ev.id), user.id) : [];
+  const taken = ev.rules.draw.unique ? takenByOthers(await getEntries(ev.id), entry.user_id) : [];
   try {
     let st;
     if (body.action === 'roll') {
@@ -34,7 +35,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const res = await db().prepare('UPDATE entries SET draw_json = ? WHERE id = ? AND COALESCE(draw_json, \'\') = ?')
       .bind(JSON.stringify(st), entry.id, entry.draw ? JSON.stringify(entry.draw) : '').run();
     if (!res.meta.changes) return json({ error: 'Your draw changed in another tab. Reload the page.' }, 409);
-    await rememberDraw(ev.id, user.id, entry.ign, JSON.stringify(st));
+    await rememberDraw(ev.id, entry.user_id, entry.ign, JSON.stringify(st));
     await log(ev.id, user.id, `draw:${body.action}`, `${st.drawn.join(' ')}${st.redrawn ? ` (redrew ${st.redrawn.from} -> ${st.redrawn.to})` : ''}${st.kept.length ? ` kept ${st.kept.join(' ')}` : ''}`);
     return json({ draw: publicDraw(st), total: st.drawn.length });
   } catch (e: any) {

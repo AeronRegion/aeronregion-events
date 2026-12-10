@@ -169,3 +169,14 @@ test('generalProblems hides names and groups problems', async () => {
   assert.deepEqual(out, ['Banned Pokémon', 'Missing item (×2)', 'Banned move', 'Item Clause (same item twice)']);
   assert.ok(!out.join(' ').match(/Flutter|Pikachu|Baton|Leftovers/));
 });
+
+test('host "Also allowed" list lets a Pokémon outside the regulation in', async () => {
+  const { usable } = await import('../src/lib/team.ts');
+  const { findMon } = await import('../src/lib/dex.ts');
+  const t: any = structuredClone(PRESETS.alphabet.rules()).team;
+  t.reg = 'sm-lc';
+  const staryu = findMon('Staryu')!;
+  assert.equal(usable(staryu, { ...t, allow: [] }), false);
+  assert.equal(usable(staryu, { ...t, allow: ['Staryu'] }), true);
+  assert.equal(usable(staryu, { ...t, allow: ['Staryu'], bans: ['Staryu'] }), false);
+});

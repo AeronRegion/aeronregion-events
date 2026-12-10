@@ -4,7 +4,7 @@ import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
-import { getEvent, getEntry, db, regOpen, uid, log, runsEvent, recalledDraw } from '../../../lib/server';
+import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw } from '../../../lib/server';
 import { checkTeam, isBanned, restrictedBy, usable } from '../../../lib/team';
 import { fullyRevealed, publicDraw } from '../../../lib/draw';
 import { OHKO_MOVES } from '../../../lib/rules';
@@ -20,6 +20,10 @@ const base = `/e/${ev.slug}`;
 if (!user) return Astro.redirect(`/login?next=${base}/entry`);
 if (!user.ign) return Astro.redirect(`/account?welcome=1&next=${base}/entry`);
 let entry = await getEntry(ev.id, user.id);
+// Stand-in (Grant, 09 DEC 2026): hosts can draw and submit a team for any player or test bot (?as=<entry id>)
+const asId = Astro.url.searchParams.get('as');
+const standIn = asId && runsEvent(user, ev) ? await getEntryById(ev.id, asId) : null;
+if (standIn) entry = standIn;
 const open = regOpen(ev);
 const hasDraw = ev.rules.draw.kind !== 'none';
 
@@ -45,7 +49,7 @@ if (Astro.request.method === 'POST') {
     const r = checkTeam(text, ev.rules, entry.draw?.kept ?? []);
     await db().prepare("UPDATE entries SET team_text = ?, team_json = ?, team_errors = ?, submitted_at = datetime('now') WHERE id = ?")
       .bind(text, JSON.stringify(r.sets), JSON.stringify(r.errors), entry.id).run();
-    await log(ev.id, user.id, 'team', r.errors.length ? `saved with ${r.errors.length} problems` : 'legal');
+    await log(ev.id, user.id, standIn ? `team (for ${standIn.ign})` : 'team', r.errors.length ? `saved with ${r.errors.length} problems` : 'legal');
     return Astro.redirect(r.errors.length ? msg(Astro.url, 'Saved, but the team has problems (listed below). Fix them before registration closes.', 'bad') : msg(Astro.url, 'Team submitted. You can change it until registration closes.'));
   }
   if (action === 'leave' && entry) {
@@ -88,6 +92,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
 ---
 <Base title={`Team Submission: ${ev.name}`}>
   <EvHead ev={ev} tab="entry" />
+  {standIn && <p class="notice"><b>Standing in for {standIn.ign}.</b> Draws and the team you submit here are saved as theirs. <a href={`/e/${ev.slug}/manage#m-players`}>Back to Manage</a></p>}
   <p class="stepline" aria-live="polite"><b>Where you are:</b> {
     !entry ? (open ? 'Step 1: sign up below.' : 'Registration is closed.')
     : hasDraw && !(st?.stage === 'done' && opened) ? 'Step 2: do your draw.'
@@ -256,7 +261,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       return el;
     };
     const api = async (body: object) => {
-      const r = await fetch('/api/draw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, ...body }) });
+      const r = await fetch('/api/draw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, as: new URLSearchParams(location.search).get('as'), ...body }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Something went wrong.');
       return j.draw;
@@ -690,7 +695,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const slug = (document.getElementById('wheelbox') as HTMLElement | null)?.dataset.slug ?? location.pathname.split('/')[2];
     const check = async () => {
       if (!ta.value.trim()) { live.textContent = ''; return; }
-      const r = await fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, text: ta.value }) }).then((x) => x.json()).catch(() => null);
+      const r = await fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, text: ta.value, as: new URLSearchParams(location.search).get('as') }) }).then((x) => x.json()).catch(() => null);
       if (!r) return;
       (window as any).__teamcheck = r;
       document.dispatchEvent(new CustomEvent('teamcheck', { detail: r }));

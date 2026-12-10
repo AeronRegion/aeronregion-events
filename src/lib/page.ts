@@ -13,4 +13,4 @@ export const lines = (s: string) => s.split(/[\n,]/).map((x) => x.trim()).filter
 /** "2026-12-05T13:00" in a given UTC offset (minutes, like getTimezoneOffset) -> ISO UTC */
 export const localToIso = (v: string, tzOffsetMin: number) => { if (!v) return null; const t = Date.parse(v + 'Z'); return Number.isFinite(t) ? new Date(t + tzOffsetMin * 6e4).toISOString() : null; };
 export const isoToLocalInput = (iso: string | null) => (iso ? iso.slice(0, 16) : '');
-export const msg = (url: URL, text: string, kind: 'ok' | 'bad' = 'ok') => { const u = new URL(url); u.search = ''; u.searchParams.set(kind, text); return u.pathname + u.search; };
+export const msg = (url: URL, text: string, kind: 'ok' | 'bad' = 'ok') => { const u = new URL(url); const as = u.searchParams.get('as'); u.search = ''; if (as) u.searchParams.set('as', as); u.searchParams.set(kind, text); return u.pathname + u.search; }; // keeps a host's stand-in (?as=)

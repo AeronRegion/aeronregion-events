@@ -98,7 +98,7 @@ export const usable = (m: Mon, t: Rules['team']) => {
   if (inUU(t) && (REMOVED_MEGAS.has(m.n) || UU_OUT.has(m.n))) return false;
   if (inUU(t) && BASE_FORMS.has(m.n)) { const base = findMon(m.b); return !!base && usable(base, t); }
   if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
-  return inPool(m, reg) || olderAllowed(m, t);
+  return inPool(m, reg) || olderAllowed(m, t) || isBanned(m, t.allow ?? []); // host's "Also allowed" list adds Pokémon outside the regulation
 };
 
 /** Event-made refusals ("Banned" on ARdex): the host's own bans (not the regulation's), the UU Mega/Palafin refusals, and Megas/forms of those. Anything else a regulation event refuses is outside the regulation ("Not in DUU"). `hostBans` = hostBans(t), computed once per event. */
