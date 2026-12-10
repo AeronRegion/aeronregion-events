@@ -32,7 +32,7 @@ const banned = (ev?.rules.team.bans ?? []).map((b) => {
 // Not on the ban list but still refused (UU: Mega Latios (Grant 08 DEC 2026), Mega Floette, Eternal Flower Floette, Palafin)
 const refused = !ev || !inUU(ev.rules.team) ? [] : [...REMOVED_MEGAS, 'Floette-Eternal', 'Palafin'].map((n) => findMon(n)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }));
 // Host's "Also allowed" list (Pokémon outside the regulation the event allows anyway)
-const alsoAllowed = (ev?.rules.team.allow ?? []).map((b) => { const m = findMon(b.replace(/^=/, '')); return { label: m ? formLabel(m) : b.replace(/^=/, ''), icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' }; });
+const alsoAllowed = [...(ev?.rules.team.allow ?? [])].sort((x, y) => (findMon(x.replace(/^=/, ''))?.num ?? 9999) - (findMon(y.replace(/^=/, ''))?.num ?? 9999)).map((b) => { const m = findMon(b.replace(/^=/, '')); return { label: m ? formLabel(m) : b.replace(/^=/, ''), icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' }; });
 // Not in the regulation's game (Grant, 09 DEC 2026: Staryu and Tyrunt only showed up as problems after submitting).
 // Little Cup: every unevolved Pokémon that can evolve; other regulations: every Pokémon. One entry per species (forms follow their base).
 const evReg = ev ? regById(ev.rules.team.reg) : null;
@@ -43,13 +43,13 @@ const notInGame = !ev || !evReg ? [] : (() => {
   return cands.filter((m): m is NonNullable<typeof m> => !!m && !/-(Mega|Gmax|Totem|Primal)/.test(m.n) && !isBanned(m, t.bans) && !usable(m, t))
     .filter((m) => { if (seen.has(m.b)) return false; seen.add(m.b); return true; })
     .filter((m) => !evReg.pool.includes(m.b))
-    .map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => a.num - b.num) // Pokédex order (Grant, 10 DEC 2026)
+    .map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }));
 })();
 // Pokemon panel (Grant, 10 DEC 2026): host bans only, then dropdowns for "not in the game" and "not allowed by the regulation", plus a "Can I use...?" box.
 const regBannedSet = new Set([...(evReg ? banEntries(evReg) : []), ...(evReg?.banned ?? [])].map((b) => b.replace(/^=/, '')));
 const tile = (m: NonNullable<ReturnType<typeof findMon>>, label?: string) => ({ label: label ?? formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) });
-const hostBans = !ev ? [] : ev.rules.team.bans.filter((b) => !regBannedSet.has(b.replace(/^=/, ''))).map((b) => {
+const hostBans = !ev ? [] : ev.rules.team.bans.filter((b) => !regBannedSet.has(b.replace(/^=/, ''))).sort((x, y) => (findMon(x.replace(/^=/, ''))?.num ?? 9999) - (findMon(y.replace(/^=/, ''))?.num ?? 9999)).map((b) => {
   const exact = b.startsWith('='); const m = findMon(exact ? b.slice(1) : b);
   const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
   return m ? tile(m, exact && forms > 1 ? exactLabel(m) : formLabel(m)) : { label: b.replace(/^=/, ''), icon: '', art: '', href: '#' };
@@ -59,7 +59,7 @@ const notByReg = !ev || !evReg ? [] : (() => {
   const nig = new Set(notInGame.map((x) => x.label)); const seen = new Set<string>();
   return mons.filter((m) => m.n === m.b && inGame.has(m.n) && !seen.has(m.b) && (seen.add(m.b), true))
     .filter((m) => !usable(m, t) && !isBanned(m, t.bans.filter((b) => !regBannedSet.has(b.replace(/^=/, '')))) && !nig.has(formLabel(m)))
-    .map((m) => tile(m)).sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => a.num - b.num).map((m) => tile(m));
 })();
 const allowedTiles = alsoAllowed;
 // for the "Can I use...?" box: species name -> answer
