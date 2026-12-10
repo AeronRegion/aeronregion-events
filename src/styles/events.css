@@ -788,3 +788,11 @@ html[data-theme='dark'] .tpldet summary { color: var(--blossom); }
 .tpldet[hidden] { display: none; }
 .tpldet .kv2 { grid-template-columns: 8.5rem 1fr; margin-top: .5rem; }
 .clause .enf { font-size: .72em; opacity: .7; font-weight: 400; }
+/* New event: what the picked format allows */
+#fmtprev { margin: -.2rem 0 .4rem; }
+.fprev { border-left: 3px solid var(--blossom); padding: .3rem 0 .3rem .8rem; font-size: .88rem; }
+.fprev[hidden] { display: none; }
+.fprev p { margin: .25rem 0; }
+.ficons { display: flex; flex-wrap: wrap; gap: 0; margin: .1rem 0 .3rem; }
+.ficons img { width: 40px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+.ficons .more { align-self: center; font-size: .8rem; color: var(--ink-soft); margin-left: .3rem; }
