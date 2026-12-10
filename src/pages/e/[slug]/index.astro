@@ -2,7 +2,10 @@
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import When from '../../../components/When.astro';
-import { getEvent, getEntry, db, regOpen, runsEvent, type User } from '../../../lib/server';
+import { getEvent, getEntry, getEntries, db, regOpen, runsEvent, type User } from '../../../lib/server';
+import { fullyRevealed } from '../../../lib/draw';
+import Avatar from '../../../components/Avatar.astro';
+import Who from '../../../components/Who.astro';
 import { describe } from '../../../lib/rules';
 import { regById, ardexUrl, GAME_NAME } from '../../../lib/regs';
 import LC_BASE from '../../../data/lc-base.json';
@@ -10,7 +13,7 @@ import { mons, findMon, boxIcon, artUrl, formLabel, exactLabel } from '../../../
 import { dexPoke } from '../../../lib/fmt';
 import { safeUrl } from '../../../lib/page';
 import { describeLeague, templateById } from '../../../lib/league';
-import { inUU, REMOVED_MEGAS, OLDER_UU_COUNT as olderCount, usable, isBanned } from '../../../lib/team';
+import { inUU, REMOVED_MEGAS, OLDER_UU_COUNT as olderCount, usable, isBanned, generalProblems } from '../../../lib/team';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
 if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite('/404');
@@ -51,6 +54,12 @@ const cd = ev && ev.status !== 'done' && ev.status !== 'live'
     : future(ev.starts_at) ? { label: 'Event starts in', at: ev.starts_at!, next: null, nextLabel: null } : null)
   : null;
 // A reward typed with its place again ("1st: 150m…") shows once
+// Step-path data (10 DEC 2026): your draw, team problems, the player list
+const hasDraw = !!ev && ev.rules.draw.kind !== 'none';
+const drawDone = !!entry?.draw && entry.draw.stage === 'done' && fullyRevealed(entry.draw);
+const problems = entry?.submitted_at && entry.errors?.length ? generalProblems(entry.errors, ev!.rules.team) : [];
+const teamOk = !!entry?.submitted_at && !problems.length;
+const players = ev && !ev.isLeague ? await getEntries(ev.id) : [];
 const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\s*(place)?\s*[:.)\-–]?\s*/i, '');
 ---
 <Base title={ev.name} description={ev.description.slice(0, 160) || `${ev.name}: Aeron Region event`}>
@@ -90,17 +99,31 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
   )}
   <div class="grid2">
     <div class="stack">
+      {/* Your next step (Grant, 10 DEC 2026, step-path concept): the signed-in player's team and what's left to do */}
+      {(entry || regOpen(ev) || ev.status === 'draft') && <section class="nextstep">
+        {!entry && regOpen(ev) && <><h2>Sign up</h2><p>Registration is open{ev.rules.draw.kind !== 'none' ? '. After you sign up you draw, then build your team from your draw.' : '. After you sign up, submit your team.'}</p><a class="btn primary" href={user ? `${base}/entry` : `/login?next=${base}/entry`}>{user ? 'Sign up' : 'Sign in to sign up'}</a></>}
+        {!entry && !regOpen(ev) && <p class="soft" style="margin:0">Draft: only hosts can see this event.</p>}
+        {entry && <>
+          <h2>{teamOk ? 'Your team' : !drawDone && hasDraw ? 'Draw your ' + (ev.rules.draw.kind === 'letters' ? 'letters' : ev.rules.draw.kind === 'colors' ? 'color' : 'type') : entry.submitted_at ? 'Fix your team' : 'Submit your team'}</h2>
+          {drawDone && entry.draw!.kept.length > 0 && <p class="mydraw">You drew {ev.rules.draw.kind === 'letters' ? entry.draw!.kept.map((l) => <span class="lt">{l}</span>) : <b>{entry.draw!.kept.join(' + ')}</b>}</p>}
+          {(entry.sets?.length || drawDone || !hasDraw) && <div class="slots6">
+            {(entry.sets ?? []).map((s) => { const m = findMon(s.species); return <a class="slot6" href={m ? dexPoke(m.b) : '#'} title={m ? formLabel(m) : s.species}><img src={artUrl(m) || boxIcon(m)} alt="" loading="lazy" /><span>{m ? formLabel(m) : s.species}</span></a>; })}
+            {Array.from({ length: Math.max(0, 6 - (entry.sets?.length ?? 0)) }, () => <span class="slot6 empty" aria-hidden="true"></span>)}
+          </div>}
+          <ul class="stepchecks">
+            {entry.submitted_at && !problems.length && <li class="ok"><i aria-hidden="true">✓</i>Team submitted, no problems found</li>}
+            {problems.map((p) => <li class="bad"><i aria-hidden="true">!</i>{p}</li>)}
+            {!entry.submitted_at && <li class="todo"><i aria-hidden="true">!</i>{hasDraw && !drawDone ? 'No draw yet' : 'No team yet'}{regOpen(ev) && ev.reg_closes_at ? <>: sign-ups close <When iso={ev.reg_closes_at} /></> : ''}</li>}
+          </ul>
+          <a class:list={['btn', { primary: !teamOk }]} href={`${base}/entry`}>{!regOpen(ev) ? 'See your entry' : hasDraw && !drawDone ? 'Go to the draw' : teamOk ? 'Edit your team' : entry.submitted_at ? 'Fix your team' : 'Submit your team'}</a>
+        </>}
+      </section>}
       {ev.description && <section><h2>About</h2><p class="desc">{ev.description}</p></section>}
       {ev.rewards && <section><h2>Rewards</h2><ol class="podium">{ev.rewards.split('\n').filter((l) => l.trim()).map((r, i) => { const m = r.match(/^\s*([^:]{1,24}):\s*(.*)$/); return <li><span class="place">{m ? m[1] : (['1st', '2nd', '3rd', '4th', '5th'][i] ?? '')}</span><span class="player">{stripPlace(m ? m[2] : r)}</span></li>; })}</ol></section>}
-      <section>
-        <h2>Rules</h2>
-        <dl class="kv2">{describe(ev.rules).filter(([k]) => SHOW.includes(k)).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
-        {banned.length > 0 && <>
-          <h3 style="margin-top:1.2rem">Banned Pokémon</h3>
-          <div class="banicons">{banned.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
-        </>}
+      {(refused.length > 0 || alsoAllowed.length > 0 || notInGame.length > 0 || inUU(ev.rules.team)) && <section>
+        <h2>More rules</h2>
         {refused.length > 0 && <>
-          <h3 style="margin-top:1.2rem">Also not allowed</h3>
+          <h3>Also not allowed</h3>
           <div class="banicons">{refused.map((b) => <a href={b.href} title={b.label} class="banicon"><img src={b.icon} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${b.art}';this.classList.add('art')`} /><span>{b.label}</span></a>)}</div>
           <p class="soft" style="margin:.5rem 0 0">Mega Latios and Mega Floette (Latiosite and Floettite are refused too), Eternal Flower Floette (illegal in Smogon's DUU; regular Floette is fine) and Palafin (it can turn into Hero Palafin in battle). Every other Mega is allowed when its base Pokémon is.</p>
         </>}
@@ -118,17 +141,23 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
           <h3 style="margin-top:1.2rem">Also allowed</h3>
           <p class="soft" style="margin:.5rem 0 0">Pokémon that aren't in Scarlet &amp; Violet, but that Smogon's National Dex rates UU or lower (RU, LC and the like: {olderCount} Pokémon, such as Pidgeot, Machamp and Tangela). This is an event rule, not part of Showdown's UU. Battle and cosmetic forms (Aegislash-Blade, Zen Darmanitan and so on) are allowed when their base Pokémon is. Anything Smogon rates above UU is still out. The list on ARdex below shows only the regulation's own Pokémon.</p>
         </>}
-        {regById(ev.rules.team.reg) && <p style="margin-top:1rem"><a class="btn sm2" href={ardexUrl(regById(ev.rules.team.reg)!)} target="_blank" rel="noopener">Allowed Pokémon and full {regById(ev.rules.team.reg)!.name} rules on ARdex ↗</a></p>}
-        {safeUrl(ev.rules_url) && <p style="margin-top:1rem"><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">Full rules document ↗</a></p>}
-      </section>
+      </section>}
+      {players.length > 0 && <section>
+        <h2>Players <span class="soft cnt">{players.length}</span></h2>
+        <ul class="plist">{players.map((p) => <li><Avatar ign={p.ign} fallback={p.avatar} /><Who nick={p.nick} ign={p.ign} /></li>)}</ul>
+      </section>}
     </div>
     <aside class="stack">
-      <div class="panel band big-cta">
-        {!user && regOpen(ev) && <><p style="margin:0">Registration is open.</p><a class="btn primary" href={`/login?next=${base}/entry`}>Sign in to sign up</a></>}
-        {user && !entry && regOpen(ev) && <><p style="margin:0">Registration is open.</p><a class="btn primary" href={`${base}/entry`}>Sign up</a></>}
-        {user && entry && <><p style="margin:0">You're signed up{entry.draw?.kept.length ? <> with <b>{entry.draw.kept.join(' + ')}</b></> : ''}.{entry.submitted_at ? (entry.errors?.length ? ' Your team has problems to fix.' : ' Team submitted.') : ' No team yet.'}</p><a class="btn primary" href={`${base}/entry`}>Team Submission</a></>}
-        {!regOpen(ev) && !entry && <p style="margin:0" class="soft">{ev.status === 'draft' ? 'Draft: only hosts can see this event.' : 'Registration is closed.'}</p>}
-        {ev.bracket && <a class="btn" href={`${base}/bracket`}>View bracket</a>}
+      <div class="panel band rulescard">
+        <h2>Rules at a glance</h2>
+        <dl>{describe(ev.rules).filter(([k]) => SHOW.includes(k)).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+        {banned.length > 0 && <>
+          <p class="rk">Banned Pokémon <span>({banned.length})</span></p>
+          <div class="spritegrid">{banned.slice(0, 18).map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div>
+          {banned.length > 18 && <details class="morebans"><summary>All {banned.length} banned Pokémon</summary><div class="spritegrid">{banned.slice(18).map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div></details>}
+        </>}
+        {regById(ev.rules.team.reg) && <p ><a class="btn sm2" href={ardexUrl(regById(ev.rules.team.reg)!)} target="_blank" rel="noopener">Allowed Pokémon and full {regById(ev.rules.team.reg)!.name} rules on ARdex ↗</a></p>}
+        {safeUrl(ev.rules_url) && <p ><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">Full rules document ↗</a></p>}
       </div>
       <div class="panel band" style="background:var(--brick-deep)">
         <dl class="kv2" style="grid-template-columns:1fr">
@@ -137,6 +166,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
           <dt>Players</dt><dd>{count}</dd>
           {hosts.length > 0 && <><dt>Hosts</dt><dd>{hosts.map((h) => h.ign || h.name).join(', ')}</dd></>}
         </dl>
+        {ev.bracket && <a class="btn" style="margin-top:1rem" href={`${base}/bracket`}>View bracket</a>}
       </div>
     </aside>
   </div>

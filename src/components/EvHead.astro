@@ -1,23 +1,76 @@
 ---
-// Event title, status and tabs (shared by every event page).
-import { runsEvent, regOpen, canUseDraftRoom, type Ev } from '../lib/server';
+// Event title, status and navigation (shared by every event page).
+// Tournaments: a numbered step path (Grant, 10 DEC 2026: "alphabet draw looks good. lets switch to it"; concept in
+// claude-notes/websites/concepts/2026-12-10/1210-events-event-path). Each step shows the signed-in player's own state
+// and links to the page that step lives on. Draft leagues keep their tabs.
+import { runsEvent, regOpen, canUseDraftRoom, getEntry, type Ev } from '../lib/server';
+import { fullyRevealed } from '../lib/draw';
+import { generalProblems } from '../lib/team';
 import { STATUS } from '../lib/fmt';
+import When from './When.astro';
 const { ev, tab } = Astro.props as { ev: Ev; tab: string };
 const user = Astro.locals.user;
 const base = `/e/${ev.slug}`;
 const shown = ev.status === 'open' && !regOpen(ev) ? 'closed' : ev.status; // past the deadline = closed, whatever the status says
-const tabs = ev.isLeague ? [
+const leagueTabs = [
   ['overview', base, 'Info'],
   ...(canUseDraftRoom(user, ev) ? [['draft', `${base}/draft`, 'Draft room']] : []),
   ...(runsEvent(user, ev) ? [['manage', `${base}/league`, 'Settings']] : []),
-] : [
-  ['overview', base, 'Info'],
-  ['players', `${base}/players`, 'Players'],
-  ...(ev.bracket ? [['bracket', `${base}/bracket`, 'Bracket']] : []),
-  ...(ev.status !== 'draft' && ev.rules.sheets !== 'hidden' ? [['room', `${base}/room`, 'Battle']] : []),
-  ...(user ? [['entry', `${base}/entry`, 'Team Submission']] : []),
-  ...(runsEvent(user, ev) ? [['manage', `${base}/manage`, 'Manage']] : []),
 ];
+
+type Step = { key: string; label: string; href: string | null; state: 'done' | 'now' | 'later' | 'off'; note: string; at?: string | null };
+let steps: Step[] = [];
+if (!ev.isLeague) {
+  const entry = user ? await getEntry(ev.id, user.id) : null;
+  const open = regOpen(ev);
+  const over = ev.status === 'done';
+  const hasDraw = ev.rules.draw.kind !== 'none';
+  const drawDone = !!entry?.draw && entry.draw.stage === 'done' && fullyRevealed(entry.draw);
+  const submitted = !!entry?.submitted_at;
+  const problems = entry?.submitted_at && entry.errors?.length ? generalProblems(entry.errors, ev.rules.team).length : 0;
+  const teamOk = submitted && !problems;
+  const entryHref = user ? `${base}/entry` : `/login?next=${base}/entry`;
+  const drawWord = ev.rules.draw.kind === 'letters' ? 'letters' : ev.rules.draw.kind === 'colors' ? 'color' : 'type';
+  steps.push({ key: 'signup', label: 'Sign up', href: open || entry ? entryHref : null,
+    state: entry ? 'done' : open ? 'now' : 'off',
+    note: entry ? "You're in" : open ? (user ? 'Sign-ups close' : 'Sign in to join') : 'Sign-ups are closed', at: !entry && open && user ? ev.reg_closes_at : null });
+  if (hasDraw) steps.push({ key: 'draw', label: `Draw ${drawWord}`, href: entry ? entryHref : null,
+    state: drawDone ? 'done' : entry && open ? 'now' : !entry && !open ? 'off' : 'later',
+    note: drawDone ? `You drew ${entry!.draw!.kept.join(' + ')}` : entry ? (open ? 'Your turn to draw' : 'Not drawn') : open ? 'After you sign up' : 'Players only' });
+  const teamReady = !!entry && (!hasDraw || drawDone);
+  steps.push({ key: 'team', label: 'Submit team', href: entry ? entryHref : null,
+    state: teamOk ? 'done' : teamReady && open ? 'now' : !entry && !open ? 'off' : 'later',
+    note: teamOk ? 'Team submitted' : submitted ? `${problems} problem${problems > 1 ? 's' : ''} to fix` : teamReady ? (open ? 'No team yet' : 'Not submitted') : !entry && !open ? 'Players only' : hasDraw ? 'After your draw' : 'After you sign up' });
+  if (ev.status !== 'draft' && ev.rules.sheets !== 'hidden') steps.push({ key: 'room', label: 'Battle room', href: `${base}/room`,
+    state: over ? 'done' : open || !entry ? 'later' : 'now',
+    note: over ? 'Event finished' : open ? 'Opens when sign-ups close' : entry ? 'Open: see sheets and battle' : 'Open for players' });
+  steps.push({ key: 'bracket', label: 'Bracket', href: ev.bracket ? `${base}/bracket` : null,
+    state: over ? 'done' : ev.bracket ? 'now' : 'later',
+    note: over ? 'Results are in' : ev.bracket ? (ev.status === 'live' ? 'In progress' : 'Bracket is out') : 'Starts', at: !over && !ev.bracket ? ev.starts_at : null });
+  // Only one step is "now": the first one; later ones that were also open wait their turn
+  let seen = false;
+  for (const s of steps) { if (s.state === 'now') { if (seen) s.state = 'later'; seen = true; } }
+}
+// Which step this page belongs to (the entry page covers sign-up, draw and team: mark the active one of those)
+const pageStep = tab === 'entry' ? (steps.find((s) => ['signup', 'draw', 'team'].includes(s.key) && s.state === 'now')?.key ?? 'team') : tab;
+const host = runsEvent(user, ev);
+const n = (i: number, s: Step) => (s.state === 'done' ? '✓' : String(i + 1));
 ---
-<div class="evhead"><p class="kicker">{ev.isLeague ? 'Draft League' : ev.rules.format}</p><h1>{ev.name}</h1><span class:list={['pill', shown]}>{STATUS[shown]}</span></div>
-<nav class="tabs2" aria-label="Event">{tabs.map(([k, href, label]) => <a href={href} class:list={{ on: tab === k }} aria-current={tab === k ? 'page' : undefined}>{label}</a>)}</nav>
+<div class="evhead">
+  <p class="kicker">{ev.isLeague ? 'Draft League' : ev.rules.format}</p>
+  <h1><a href={base} class="evtitle">{ev.name}</a></h1>
+  <span class:list={['pill', shown]}>{STATUS[shown]}</span>
+  {!ev.isLeague && <span class="evlinks"><a href={base} aria-current={tab === 'overview' ? 'page' : undefined}>Info</a><a href={`${base}/players`} aria-current={tab === 'players' ? 'page' : undefined}>Players</a>{host && <a href={`${base}/manage`} aria-current={tab === 'manage' ? 'page' : undefined}>Host tools</a>}</span>}
+</div>
+{ev.isLeague ? (
+  <nav class="tabs2" aria-label="Event">{leagueTabs.map(([k, href, label]) => <a href={href} class:list={{ on: tab === k }} aria-current={tab === k ? 'page' : undefined}>{label}</a>)}</nav>
+) : (
+  <nav aria-label="Event steps"><ol class="evpath" style={`--steps:${steps.length}`}>
+    {steps.map((s, i) => {
+      const inner = <><span class="pn" aria-hidden="true">{n(i, s)}</span><b>{s.label}</b><small>{s.note}{s.at && <> <When iso={s.at} /></>}</small></>;
+      return <li class:list={[s.state, { here: pageStep === s.key }]} aria-current={s.state === 'now' ? 'step' : undefined}>
+        {s.href ? <a href={s.href} aria-current={pageStep === s.key ? 'page' : undefined}>{inner}</a> : <span>{inner}</span>}
+      </li>;
+    })}
+  </ol></nav>
+)}
