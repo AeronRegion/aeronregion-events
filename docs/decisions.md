@@ -38,3 +38,4 @@ Grant asked for clause buttons that add to About, no "Note for players", acronym
 - Not-in-game list (Grant, 09 DEC 2026, after Staryu/Tyrunt were only refused on submit): Info shows the regulation's out-of-game Pokémon under the bans, one per species, collapsed when over 150. Submit warns (confirm) when the live check found problems.
 - Also allowed + stand-in (Grant, 09 DEC 2026): hosts can allow single Pokémon outside a regulation (usable() checks team.allow after bans, so a ban still wins); hosts can add players/bots and act for any entry to test draws, drafts and submissions.
 - Events home (Grant, 09 DEC 2026: "more intriguing"): upcoming tournaments as feature cards with a countdown; drafts and leagues stay as the plain list; past events lead with the winner.
+- Clause buttons (Grant, 09 DEC 2026): every clause is a button in About; the ones the site enforces also flip their setting (replaces the 06 DEC rule of not listing enforced clauses).

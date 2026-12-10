@@ -787,3 +787,4 @@ html[data-theme='dark'] .tpldet summary { color: var(--blossom); }
 .tpldet summary:hover { text-decoration: underline; }
 .tpldet[hidden] { display: none; }
 .tpldet .kv2 { grid-template-columns: 8.5rem 1fr; margin-top: .5rem; }
+.clause .enf { font-size: .72em; opacity: .7; font-weight: 400; }

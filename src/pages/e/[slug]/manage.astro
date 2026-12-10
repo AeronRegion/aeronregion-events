@@ -333,7 +333,7 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
         <summary>Clauses and prizes <small class="soft">optional</small></summary>
         <div class="clauses">
           <span class="lbl">Standard clauses <small>click to add or remove</small></span>
-          <div class="row">{CLAUSES.map((c) => <button type="button" class="btn sm2 clause" data-text={'• ' + c.text} title={c.text} aria-pressed="false">{c.label}</button>)}</div>
+          <div class="row">{CLAUSES.map((c) => <button type="button" class="btn sm2 clause" data-text={'• ' + c.text} data-check={c.check} title={c.check ? `${c.text} Also switches the matching setting (checked by the site).` : c.text} aria-pressed="false">{c.label}{c.check && <small class="enf"> ✓ checked</small>}</button>)}</div>
         </div>
         <div class="prizes">
           <span class="lbl">Prizes <small>optional; one row per place</small></span>
@@ -641,19 +641,27 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
       const about = document.getElementById('about') as HTMLTextAreaElement | null;
       const btns = [...document.querySelectorAll<HTMLButtonElement>('button.clause')];
       const lines = () => about!.value.split('\n');
-      const sync = () => btns.forEach((b) => b.setAttribute('aria-pressed', String(lines().some((l) => l.trim() === b.dataset.text))));
+      const box = (b: HTMLButtonElement) => (b.dataset.check ? document.querySelector<HTMLInputElement>(`input[name="${b.dataset.check}"]`) : null);
+      const has = (t: string) => lines().some((l) => l.trim() === t);
+      // a clause tied to a setting shows that setting's state; the rest show whether their line is in About
+      const sync = () => btns.forEach((b) => b.setAttribute('aria-pressed', String(box(b) ? box(b)!.checked : has(b.dataset.text!))));
+      const setLine = (t: string, on: boolean) => {
+        const ls = lines(); const i = ls.findIndex((l) => l.trim() === t);
+        if (on && i < 0) { while (ls.length && ls[ls.length - 1].trim() === '') ls.pop(); ls.push(t); }
+        if (!on && i >= 0) ls.splice(i, 1);
+        about!.value = ls.join('\n'); about!.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      // switching the setting in Teams / Ban list keeps the About line and button in step
+      btns.forEach((b) => box(b)?.addEventListener('change', () => { setLine(b.dataset.text!, box(b)!.checked); sync(); }));
       if (about) {
         sync();
         about.addEventListener('input', sync);
         btns.forEach((b) => b.addEventListener('click', () => {
-          const t = b.dataset.text!;
-          const ls = lines();
-          const i = ls.findIndex((l) => l.trim() === t);
-          if (i >= 0) ls.splice(i, 1);
-          else { while (ls.length && ls[ls.length - 1].trim() === '') ls.pop(); ls.push(t); }
-          about.value = ls.join('\n');
+          const cb = box(b);
+          const on = cb ? !cb.checked : !has(b.dataset.text!);
+          setLine(b.dataset.text!, on);
+          if (cb) { cb.checked = on; cb.dispatchEvent(new Event('change', { bubbles: true })); }
           sync();
-          about.dispatchEvent(new Event('change', { bubbles: true }));
         }));
       }
     }
