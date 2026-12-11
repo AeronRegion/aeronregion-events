@@ -70,18 +70,19 @@ export const isBanned = (m: Mon, bans: string[]) => {
 export { UU_REGS };
 export const inUU = (t: Rules['team']) => UU_REGS.has(t.reg ?? '');
 /** Megas taken out of UU events, with their stones. Every other Mega follows its base like in every other event (Grant, 08 DEC 2026: "ban ONLY Mega Latios"; replaces the 07 DEC National Dex tier rule). Floette-Mega: Grant, 06 DEC 2026 ("remove mega eternal flower floette"). */
-export const REMOVED_MEGAS = new Set(['Floette-Mega', 'Latios-Mega']);
+export const REMOVED_MEGAS = new Set(['Floette-Mega', 'Latios-Mega', 'Latias-Mega']); // Latias added (Grant, 10 DEC 2026: "ban mega latias")
 /** Also refused in UU events: Palafin (Grant, 07 DEC 2026: "just remove base form since you can technically still have it hero"; its Hero form comes from switching in battle). */
 export const UU_OUT = new Set(['Palafin', 'Palafin-Hero']);
 /** Every deliberate UU exception with its reason, so odd-looking splits (Latios vs Latias) are visible and checkable: `npm run check:rules` flags any Mega whose status differs from its base without an entry here. */
 export const UU_EXCEPTIONS: { name: string; reason: string }[] = [
   { name: 'Floette-Mega', reason: 'Grant, 06 DEC 2026: "remove mega eternal flower floette"' },
   { name: 'Latios-Mega', reason: 'Grant, 08 DEC 2026: "ban ONLY Mega Latios"' },
+  { name: 'Latias-Mega', reason: 'Grant, 10 DEC 2026: "I said to ban mega latias"' },
   { name: 'Palafin', reason: 'Grant, 07 DEC 2026: remove base form (Hero form comes from switching in)' },
   { name: 'Palafin-Hero', reason: 'Follows Palafin' },
   { name: 'Floette-Eternal', reason: 'Illegal in Showdown DUU (outside the regulation pool), Grant 07 DEC 2026' },
 ];
-export const REMOVED_STONES = new Set(['floettite', 'latiosite']);
+export const REMOVED_STONES = new Set(['floettite', 'latiosite', 'latiasite']);
 
 /** Pokémon that aren't in Scarlet & Violet but Smogon's National Dex rates UU or lower (293: RU, LC, NFE, UU, RUBL), allowed in UU events only (Grant, 07 DEC 2026: "I want it included in the event", not in the official regulation, so regs.json is untouched). Names come from Showdown's natDexTier; unrated battle/cosmetic forms and anything rated UUBL or higher stay out. */
 const OLDER_UU = new Set((olderUU as string[]).map(toId));

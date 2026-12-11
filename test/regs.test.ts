@@ -92,7 +92,7 @@ test('Megas follow their base Pokémon in every regulation (Heatran allowed -> M
   assert.ok(checkTeam(set('Heatran', 'Heatranite', 'Flash Fire', ['Magma Storm']), r, []).errors.some((e) => /Heatranite is banned/.test(e)));
 });
 
-test('UU events refuse only Mega Latios and Mega Floette; other Megas follow their base', () => {
+test('UU events refuse only Mega Latios, Mega Latias and Mega Floette; other Megas follow their base', () => {
   for (const id of ['sm-uu', 'sm-doublesuu']) {
     const r = rules(id);
     assert.ok(!usable(findMon('Floette-Mega')!, r.team), id);
@@ -100,10 +100,12 @@ test('UU events refuse only Mega Latios and Mega Floette; other Megas follow the
   }
   const r = rules('sm-doublesuu');
   assert.ok(!usable(findMon('Latios-Mega')!, r.team), 'Mega Latios refused (Grant, 08 DEC 2026)');
+  assert.ok(!usable(findMon('Latias-Mega')!, r.team), 'Mega Latias refused (Grant, 10 DEC 2026)');
+  assert.ok(checkTeam(set('Latias', 'Latiasite', 'Levitate', ['Protect']), r, []).errors.some((e) => /Latiasite isn't allowed/.test(e)), 'Latiasite refused');
   assert.ok(checkTeam(set('Latios', 'Latiosite', 'Levitate', ['Protect']), r, []).errors.some((e) => /Latiosite isn't allowed/.test(e)), 'Latiosite refused');
   assert.ok(!checkTeam(set('Latios', 'Sitrus Berry', 'Levitate', ['Protect']), r, []).errors.some((e) => /Latios/.test(e)), 'plain Latios still fine');
   // every other Mega follows its base again (the 07 DEC National Dex rule is gone)
-  for (const [mega, base, stone, ab] of [['Latias-Mega', 'Latias', 'Latiasite', 'Levitate'], ['Scizor-Mega', 'Scizor', 'Scizorite', 'Technician'], ['Charizard-Mega-Y', 'Charizard', 'Charizardite Y', 'Blaze'], ['Metagross-Mega', 'Metagross', 'Metagrossite', 'Clear Body'], ['Garchomp-Mega', 'Garchomp', 'Garchompite', 'Rough Skin']] as const) {
+  for (const [mega, base, stone, ab] of [['Scizor-Mega', 'Scizor', 'Scizorite', 'Technician'], ['Charizard-Mega-Y', 'Charizard', 'Charizardite Y', 'Blaze'], ['Metagross-Mega', 'Metagross', 'Metagrossite', 'Clear Body'], ['Garchomp-Mega', 'Garchomp', 'Garchompite', 'Rough Skin']] as const) {
     assert.ok(usable(findMon(mega)!, r.team), `${mega} allowed`);
     const c = checkTeam(set(base, stone, ab, ['Protect']), r, []);
     assert.ok(!c.errors.some((e) => !/exactly 6/.test(e)), `${base} @ ${stone}: ${c.errors.join('; ')}`);
@@ -161,6 +163,6 @@ test('ARdex labels: event bans say Banned, regulation refusals do not', async ()
   const r = rules('sm-doublesuu'); r.team.bans.push('Shuckle', 'Glastrier', 'Spectrier', 'Iron Bundle');
   const hb = hostBans(r.team);
   assert.deepEqual(hb, ['Shuckle', 'Glastrier', 'Spectrier', 'Iron Bundle']);
-  for (const n of ['Latios-Mega', 'Floette-Mega', 'Palafin', 'Iron Bundle', 'Glastrier']) assert.ok(bannedByEvent(findMon(n)!, r.team, hb), n);
+  for (const n of ['Latios-Mega', 'Latias-Mega', 'Floette-Mega', 'Palafin', 'Iron Bundle', 'Glastrier']) assert.ok(bannedByEvent(findMon(n)!, r.team, hb), n);
   for (const n of ['Incineroar', 'Tyranitar', 'Tyranitar-Mega', 'Floette-Eternal']) assert.ok(!bannedByEvent(findMon(n)!, r.team, hb), n);
 });

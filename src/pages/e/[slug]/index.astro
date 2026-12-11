@@ -154,7 +154,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
         </div>
         <h3>Banned by the host <span class="soft">({hostBans.length + refused.length})</span></h3>
         {hostBans.length + refused.length === 0 ? <p class="soft">None.</p> : <div class="pgrid">{[...hostBans, ...refused].map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div>}
-        {refused.length > 0 && <p class="soft">Mega Latios and Mega Floette (Latiosite and Floettite too), Eternal Flower Floette and Palafin are refused in UU events.</p>}
+        {refused.length > 0 && <p class="soft">Mega Latios, Mega Latias and Mega Floette (Latiosite, Latiasite and Floettite too), Eternal Flower Floette and Palafin are refused in UU events.</p>}
         {allowedTiles.length > 0 && <><h3>Allowed by the host <span class="soft">({allowedTiles.length})</span></h3><p class="soft">Outside the regulation, but allowed in this event.</p><div class="pgrid">{allowedTiles.map((b) => <a href={b.href} title={b.label}><img src={b.art} alt={b.label} loading="lazy" /></a>)}</div></>}
         {inUU(ev.rules.team) && <p class="soft">Also allowed: {olderCount} Pokémon that aren't in Scarlet &amp; Violet but that Smogon's National Dex rates UU or lower (Pidgeot, Machamp, Tangela and the like).</p>}
         {notInGame.length > 0 && evReg && <details class="pdrop">
