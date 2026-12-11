@@ -156,7 +156,7 @@ export function describe(r: Rules): [string, string][] {
   if (t.bans.length) out.push(['Banned Pokémon', t.bans.map((b) => (b.startsWith('=') ? `${b.slice(1)} (only this form)` : b)).join(', ')]);
   if (t.banMoves.length) out.push(['Banned moves', t.banMoves.join(', ')]);
   if (t.banAbilities.length) out.push(['Banned abilities', t.banAbilities.join(', ')]);
-  out.push(['Megas', UU_REGS.has(t.reg ?? '') ? 'Allowed when the base Pokémon is, except Mega Latios and Mega Floette' : 'Allowed when the base Pokémon is (ban the Mega Stone to ban one)']);
+  out.push(['Megas', UU_REGS.has(t.reg ?? '') ? 'Allowed when the base Pokémon is, except Mega Latios, Mega Latias and Mega Floette' : 'Allowed when the base Pokémon is (ban the Mega Stone to ban one)']);
   if (t.banItems?.length) out.push(['Banned items', t.banItems.join(', ')]);
   out.push(['Team sheets', r.sheets === 'closed' ? 'Closed: opponents see your Pokémon only' : r.sheets === 'open' ? 'Open: opponents see full sets' : 'Hidden: only hosts see teams']);
   return out;
