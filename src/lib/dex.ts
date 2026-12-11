@@ -1,7 +1,7 @@
 // Pokémon, item and move names (built by scripts/dex.mjs from @pkmn/dex).
 import data from '../data/dex.json' with { type: 'json' };
 
-export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[]; c: string; fo?: string; bf?: string };
+export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[]; c: string; fo?: string; bf?: string; nfe?: 1 };
 export const mons = data.mons as Mon[];
 export const items: string[] = data.items;
 export const abilities: string[] = data.abilities;

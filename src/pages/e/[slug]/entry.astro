@@ -5,13 +5,14 @@ import EvHead from '../../../components/EvHead.astro';
 import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
 import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw } from '../../../lib/server';
-import { checkTeam, isBanned, restrictedBy, usable } from '../../../lib/team';
+import { checkTeam, isBanned, restrictedBy, usable, bannedByEvent, hostBans } from '../../../lib/team';
 import { fullyRevealed, publicDraw } from '../../../lib/draw';
 import { OHKO_MOVES } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
 import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
 import { str, msg } from '../../../lib/page';
+import { regById } from '../../../lib/regs';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
@@ -88,6 +89,30 @@ const opened = fullyRevealed(st);
 const legal = st?.stage === 'done' && opened ? mons.filter((m) => usable(m, ev.rules.team) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? st.kept.includes(m.c) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
 // Names the team builder suggests: the draw's legal list, or everyone not banned
 const allowed = (st?.stage === 'done' && opened ? legal : mons.filter((m) => usable(m, ev.rules.team) && !/-(Mega|Gmax|Totem)$|-Mega-/.test(m.n))).map((m) => m.n);
+// Draw shelf (Grant, 10 DEC 2026, concept 2009-events-draw-shelf): every Pokémon the draw allows as artwork buttons, grouped by
+// what was drawn; a click fills the next empty slot. [name, group, not fully evolved]
+const groupOf = (m: (typeof mons)[number]) => (d.kind === 'letters' ? letterOf(m, d.ironSurname, d.letterOverrides) : d.kind === 'colors' ? m.c : st!.kept.find((t) => m.t.includes(t))!);
+const shelf = open && st?.stage === 'done' && opened ? legal.map((m) => [m.n, groupOf(m), m.nfe ? 1 : 0]) : [];
+// What the draw seems to allow but doesn't: species not allowed in this event, and letter draws' names that count under another letter
+const shelfOut = (() => {
+  if (!shelf.length) return { banned: [] as string[], moved: [] as string[], notIn: 0 };
+  const hb = hostBans(ev.rules.team);
+  const ok = new Set(legal.map((m) => m.b));
+  const bases = [...new Set(mons.filter((m) => !/-(Mega|Gmax|Totem)/.test(m.n) && !ok.has(m.b)).map((m) => m.b))];
+  const kept = st!.kept;
+  const looks = (m: (typeof mons)[number]) => (d.kind === 'letters' ? kept.includes(m.b[0].toUpperCase()) : d.kind === 'colors' ? kept.includes(m.c) : kept.some((t) => m.t.includes(t)));
+  const banned: string[] = [], moved: string[] = [];
+  let notIn = 0;
+  for (const b of bases) {
+    const m = mons.find((x) => x.n === b) ?? mons.find((x) => x.b === b)!;
+    if (!looks(m)) continue;
+    const L = d.kind === 'letters' ? letterOf(m, d.ironSurname, d.letterOverrides) : null;
+    if (L && !kept.includes(L)) { if (usable(m, ev.rules.team)) moved.push(`${b} (${L})`); }
+    else if (bannedByEvent(m, ev.rules.team, hb)) banned.push(b);
+    else notIn++;
+  }
+  return { banned: banned.sort(), moved: moved.sort(), notIn };
+})();
 const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829', Water: '#2980ef', Electric: '#fac000', Grass: '#3fa129', Ice: '#3dcef3', Fighting: '#ff8000', Poison: '#9141cb', Ground: '#915121', Flying: '#81b9ef', Psychic: '#ef4179', Bug: '#91a119', Rock: '#afa981', Ghost: '#704170', Dragon: '#5060e1', Dark: '#624d4e', Steel: '#60a1b8', Fairy: '#ef70ef' };
 ---
 <Base title={`Team Submission: ${ev.name}`}>
@@ -125,7 +150,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
               </details>
             )}
           </div>
-          {st?.stage === 'done' && opened && (
+          {st?.stage === 'done' && opened && !open && (
             <details>
               <summary style="cursor:pointer;font-weight:600">{legal.length} Pokémon you can use</summary>
               <div style="display:flex;flex-wrap:wrap;gap:.15rem .9rem;margin-top:.6rem;font-size:.85rem">
@@ -161,14 +186,23 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
                 <span class="soft savemsg" id="savemsg" aria-live="polite"></span>
               </div>
               <p class="hint" style="margin:-.3rem 0 .6rem">Saved teams stay on your account (also in the ARdex Teambuilder). Saving doesn't enter the team: use Submit team for that.</p>
-              <div id="builder" data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify(ev.rules.team.banItems ?? [])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])}>
+              <div id="builder" data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify(ev.rules.team.banItems ?? [])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])} data-shelf={shelf.length ? JSON.stringify(shelf) : undefined} data-kind={d.kind} data-kept={JSON.stringify(st?.kept ?? [])} data-colors={d.kind === 'colors' ? JSON.stringify(COLOR_HEX) : undefined}>
                 <p class="empty">Loading the team builder…</p>
               </div>
               <label id="pastebox" hidden>Paste your team from Showdown (Teambuilder → Import/Export), or a PokéPaste link. EVs and natures are ignored.
                 <textarea class="field" name="team" id="teamtext" rows="16" spellcheck="false" placeholder={'Iron Hands @ Assault Vest\nAbility: Quark Drive\nTera Type: Grass\n- Fake Out\n- Drain Punch\n- Wild Charge\n- Heavy Slam'}>{entry.team_text ?? ''}</textarea>
               </label>
+              {shelf.length > 0 && (shelfOut.banned.length || shelfOut.moved.length || shelfOut.notIn > 0) && (
+                <p class="shelfout" id="shelfout" hidden>
+                  {shelfOut.banned.length > 0 && <><b>Banned here:</b> {shelfOut.banned.slice(0, 15).join(', ')}{shelfOut.banned.length > 15 && <> and {shelfOut.banned.length - 15} more</>}. </>}
+                  {shelfOut.notIn > 0 && <>{shelfOut.notIn} more {shelfOut.notIn === 1 ? "isn't" : "aren't"} in {regById(ev.rules.team.reg)?.name ?? 'this event'}. </>}
+                  {shelfOut.moved.length > 0 && <><b>Count under another letter:</b> {shelfOut.moved.join(', ')}. </>}
+                  <a href={base}>Rules</a>
+                </p>
+              )}
               <div id="live" class="soft" style="font-size:.88rem" aria-live="polite"></div>
               <div class="row"><button class="btn primary">Submit team</button></div>
+              {shelf.length > 0 && <div class="teambar" id="teambar"><span id="teambartxt"></span><button class="btn primary">Submit team</button></div>}
             </form>
           ) : !entry.sets && <p class="soft">No team was submitted.</p>}
           {entry.sets && entry.sets.length > 0 && <div style="margin-top:1rem"><Sheet sets={entry.sets} title={`${entry.ign}'s team`} extra="What hosts see. Opponents see what the event's sheet rule allows." /></div>}
@@ -405,7 +439,8 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     const toText = () => slots.filter((s) => s.species).map((s) => [
       s.species + (s.item ? ` @ ${s.item}` : ''), ...(s.ability ? [`Ability: ${s.ability}`] : []), ...(s.shiny ? ['Shiny: Yes'] : []), ...(s.tera && !isMegaStone(s.item) ? [`Tera Type: ${s.tera}`] : []),
       ...s.moves.filter(Boolean).map((m) => `- ${m}`)].join('\n')).join('\n\n');
-    const sync = () => { ta.value = toText(); ta.dispatchEvent(new Event('input')); };
+    let shelfRefresh = () => {}; // the draw shelf's ticks and counts (set up below when the event has a draw)
+    const sync = () => { ta.value = toText(); ta.dispatchEvent(new Event('input')); shelfRefresh(); };
     const monItems = TD.mons.filter((m) => allowed.has(m[0])).map((m) => ({ label: m[5], value: m[0], icon: m[1], fb: m[2], type: m[3] }));
     const itemItems = TD.items.map((m) => ({ label: m[0], icon: m[1], sub: m[2] }));
     const card = (i: number) => {
@@ -580,6 +615,63 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     bEl.innerHTML = ''; bEl.appendChild(cards);
     if (parse(ta.value).length > size) sync(); // extra Pokémon beyond the team size are dropped
     [...cards.children].forEach((el) => wire(el as HTMLElement));
+    // Draw shelf (Grant, 10 DEC 2026): every Pokémon the draw allows as HOME artwork buttons, grouped by letter / type / color.
+    // A click puts it in the next empty slot; clicking one already on the team takes it off. R = counts as restricted.
+    if (bEl.dataset.shelf) {
+      const rows: [string, string, number][] = JSON.parse(bEl.dataset.shelf);
+      const restricted = new Set<string>(JSON.parse(bEl.dataset.restricted || '[]')); const isR = (n: string) => restricted.has(n);
+      const kind = bEl.dataset.kind!, kept: string[] = JSON.parse(bEl.dataset.kept || '[]');
+      const colors: Record<string, string> = JSON.parse(bEl.dataset.colors || '{}');
+      const rmax = Number(bEl.dataset.rmax ?? -1);
+      const hasNfe = rows.some((r) => r[2]) && rows.some((r) => !r[2]); // the toggle only when the draw has both
+      const wrap = document.createElement('details'); wrap.className = 'shelf'; wrap.open = slots.some((x) => !x.species);
+      const head = (g: string) => kind === 'types' ? `<span class="chip" data-type="${esc(g)}">${esc(g)}</span>` : kind === 'colors' ? `<span class="sw" style="background:${colors[g] ?? '#999'}"></span><b>${esc(g)}</b>` : `<span class="lt">${esc(g)}</span>`;
+      const tile = (r: typeof rows[number]) => { const mi = monBy.get(idf(r[0])); const m = mi !== undefined ? TD.mons[mi] : null; if (!m) return '';
+        return `<button type="button" class="pk" data-n="${esc(r[0])}" data-nfe="${r[2]}" data-r="${isR(r[0]) ? 1 : 0}" data-q="${esc(`${m[5]} ${m[3]} ${m[4].join(' ')}`.toLowerCase())}" title="${esc(m[5])}"><img src="${m[2]}" alt="" loading="lazy" width="64" height="64"><span>${esc(m[5])}</span>${isR(r[0]) ? '<i class="rb" title="Counts as restricted">R</i>' : ''}<i class="ck" aria-hidden="true">✓</i></button>`; };
+      const groups = kept.filter((g) => rows.some((r) => r[1] === g));
+      wrap.innerHTML = `<summary><b>Pick from your draw</b> <span class="soft">Click to add or remove.</span><span class="shelfcount" aria-live="polite"></span></summary>
+        <div class="shelftools"><input class="field" type="search" placeholder="Search name, type or ability…" aria-label="Search the Pokémon you can use">
+          ${hasNfe ? '<label class="check"><input type="checkbox" data-f="fe" checked> Fully evolved only</label>' : ''}
+          ${rmax >= 0 && rows.some((r) => isR(r[0])) ? '<label class="check"><input type="checkbox" data-f="nor"> Hide restricted</label>' : ''}</div>
+        ${groups.map((g) => { const list = rows.filter((r) => r[1] === g).sort((a, b) => a[0].localeCompare(b[0])); return `<section class="shelfgrp"><h3>${head(g)} <span class="soft">${list.length} Pokémon</span></h3><div class="pkgrid">${list.map(tile).join('')}</div></section>`; }).join('')}
+        <p class="empty shelfnone" hidden>No Pokémon you can use match that.</p>`;
+      const out = document.getElementById('shelfout'); if (out) { out.hidden = false; wrap.appendChild(out); }
+      bEl.insertBefore(wrap, cards);
+      const q = wrap.querySelector<HTMLInputElement>('.shelftools input[type=search]')!, fe = wrap.querySelector<HTMLInputElement>('[data-f=fe]'), nor = wrap.querySelector<HTMLInputElement>('[data-f=nor]');
+      const count = wrap.querySelector<HTMLElement>('.shelfcount')!, bar = document.getElementById('teambartxt');
+      let problems = 0, note = '';
+      const filter = () => {
+        const t = q.value.trim().toLowerCase(); let shown = 0;
+        wrap.querySelectorAll<HTMLElement>('.shelfgrp').forEach((g) => { let n = 0;
+          g.querySelectorAll<HTMLElement>('.pk').forEach((b) => { const ok = (!t || b.dataset.q!.includes(t)) && !(fe?.checked && b.dataset.nfe === '1' && !b.classList.contains('got')) && !(nor?.checked && b.dataset.r === '1' && !b.classList.contains('got')); b.hidden = !ok; if (ok) n++; });
+          g.hidden = !n; shown += n; });
+        wrap.querySelector<HTMLElement>('.shelfnone')!.hidden = shown > 0;
+      };
+      shelfRefresh = () => {
+        const onTeam = new Map<number, number>(); slots.forEach((x, i) => { const mi = monBy.get(idf(x.species)); if (mi !== undefined) onTeam.set(mi, i); });
+        wrap.querySelectorAll<HTMLElement>('.pk').forEach((b) => { const got = onTeam.has(monBy.get(idf(b.dataset.n!))!); b.classList.toggle('got', got); b.setAttribute('aria-pressed', String(got)); b.title = `${got ? 'Take off your team: ' : 'Add to your team: '}${b.querySelector('span')!.textContent}`; });
+        const filled = slots.filter((x) => x.species).length;
+        const r = slots.filter((x) => { const mi = monBy.get(idf(x.species)); return mi !== undefined && restricted.has(TD.mons[mi][0]); }).length;
+        const txt = `${filled} / ${size} picked${rmax >= 0 ? ` · Restricted ${r} / ${rmax}` : ''}`;
+        count.textContent = note || txt; count.classList.toggle('bad', !!note || (rmax >= 0 && r > rmax));
+        if (bar) bar.innerHTML = `<b>${filled} / ${size}</b>${rmax >= 0 ? ` · Restricted ${r} / ${rmax}` : ''}${problems ? ` · <span class="bad">${problems} to fix</span>` : filled === size ? ' · <span class="ok">✓ legal</span>' : ''}`;
+        filter();
+      };
+      wrap.addEventListener('click', (e) => {
+        const b = (e.target as HTMLElement).closest<HTMLElement>('.pk'); if (!b) return;
+        const mi = monBy.get(idf(b.dataset.n!));
+        const at = slots.findIndex((x) => x.species && monBy.get(idf(x.species)) === mi);
+        if (at >= 0) { slots[at] = blank(); redraw(at); sync(); return; }
+        const free = slots.findIndex((x) => !x.species);
+        if (free < 0) { note = 'Team is full: take one off first'; shelfRefresh(); setTimeout(() => { note = ''; shelfRefresh(); }, 2200); return; }
+        slots[free] = { ...blank(), species: b.dataset.n! }; redraw(free); sync();
+        if (free === slots.length - 1 || slots.every((x) => x.species)) wrap.open = false; // team full: fold the shelf so the set cards come up
+      });
+      q.addEventListener('input', filter); fe?.addEventListener('change', filter); nor?.addEventListener('change', filter);
+      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); // Enter would submit the team
+      document.addEventListener('teamcheck', (e) => { problems = (e as CustomEvent).detail?.errors?.length ?? 0; shelfRefresh(); });
+      shelfRefresh();
+    }
     if ((window as any).__teamcheck) { lastIssues = (window as any).__teamcheck.issues ?? []; markIssues(); } // the first check can finish before the builder loads
     if (ta.value.trim()) ta.dispatchEvent(new Event('input')); // recheck now the boxes exist, so the problems sit on them instead of in a list
     // Random team: fills empty slots with random usable Pokémon (no repeats, restricted limit kept), an ability, item, Tera and four moves
@@ -609,7 +701,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     // saved teams (below) load straight into the boxes
     const loadText = (text: string) => {
       ta.value = text; slots = parse(text); while (slots.length < size) slots.push(blank()); slots = slots.slice(0, size);
-      cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); ta.dispatchEvent(new Event('input'));
+      cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); ta.dispatchEvent(new Event('input')); shelfRefresh();
     };
     window.dispatchEvent(new CustomEvent('teambuilder-ready', { detail: { TD, parse, size, load: loadText } }));
 
@@ -619,7 +711,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       document.querySelectorAll('.modetabs .mt').forEach((x) => x.classList.toggle('on', x === b));
       const paste = b.dataset.mode === 'paste';
       pasteBox.hidden = !paste; bEl.hidden = paste; ta.dispatchEvent(new Event('input')); // recheck so the problems show the way this tab does
-      if (!paste) { slots = parse(ta.value); while (slots.length < size) slots.push(blank()); slots = slots.slice(0, size); cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); markIssues(); }
+      if (!paste) { slots = parse(ta.value); while (slots.length < size) slots.push(blank()); slots = slots.slice(0, size); cards.innerHTML = slots.map((_, i) => card(i)).join(''); [...cards.children].forEach((el) => wire(el as HTMLElement)); markIssues(); shelfRefresh(); }
     }));
   })();
 

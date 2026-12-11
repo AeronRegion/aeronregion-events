@@ -500,6 +500,52 @@ html[data-theme='dark'] .btn.signin, html[data-theme='dark'] .btn.signin:hover {
 .setcard .blankchip { width: 80px; height: 16px; display: inline-block; border: 1px dashed var(--line); border-radius: 8px; }
 .setcard .clr { position: absolute; left: .7rem; bottom: .7rem; width: 96px; }
 @media (max-width: 700px) { .setcard { grid-template-columns: 64px minmax(0, 1fr); } .setcard .art { width: 64px; height: 64px; } .setcard .art img { width: 64px; height: 64px; } .setcard .moves { grid-column: 1 / -1; } }
+/* Draw shelf on the entry page (Grant, 10 DEC 2026): what the draw allows, as HOME artwork buttons grouped by letter / type / color */
+.shelf { border: 2px solid var(--ink); background: var(--card); margin-bottom: .8rem; }
+.shelf > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; padding: .55rem .8rem; background: var(--row); border-bottom: 2px solid var(--line); list-style: none; }
+.shelf > summary::-webkit-details-marker { display: none; }
+.shelf > summary::before { content: '▸'; color: var(--ink-soft); } .shelf[open] > summary::before { content: '▾'; }
+.shelf > summary .soft { font-size: .88rem; }
+.shelf:not([open]) > summary { border-bottom: 0; }
+.shelf > summary:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.shelfcount { margin-left: auto; font-weight: 600; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.shelfcount.bad { color: #b3261e; }
+.shelftools { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .6rem .8rem 0; }
+.shelftools .field { width: 17rem; max-width: 100%; }
+.shelfgrp { padding: .5rem .8rem .7rem; }
+.shelfgrp h3 { display: flex; align-items: center; gap: .5rem; margin: .2rem 0 .5rem; font-size: 1rem; }
+.shelfgrp h3 .soft { font-family: var(--font-ui); font-weight: 600; font-size: .88rem; }
+.shelfgrp .lt { width: 2rem; height: 2rem; font-size: 1.2rem; }
+.shelfgrp .sw { width: 1.2rem; height: 1.2rem; border: 2px solid var(--ink); }
+.pkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .4rem; }
+.pk { position: relative; font: inherit; display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .25rem .2rem .3rem; background: var(--petal); color: var(--ink); border: 2px solid var(--ink); cursor: pointer; font-size: .78rem; font-weight: 600; line-height: 1.15; min-width: 0; }
+.pk img { width: 64px; height: 64px; object-fit: contain; }
+.pk span { max-width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk:hover { outline: 2px solid var(--blossom); outline-offset: -5px; }
+.pk:active { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .25); }
+.pk:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.pk .rb, .pk .ck { position: absolute; top: 3px; width: 18px; height: 18px; display: grid; place-items: center; font-style: normal; font-size: .68rem; font-weight: 800; border: 2px solid var(--ink); color: #2b1d22; line-height: 1; }
+.pk .rb { right: 3px; background: #f3d36b; }
+.pk .ck { left: 3px; background: var(--teal); display: none; }
+.pk.got { background: var(--row); color: var(--ink-soft); }
+.pk.got img { opacity: .45; } .pk.got .ck { display: grid; }
+.shelf .shelfout { margin: 0; padding: .6rem .8rem; border-top: 2px solid var(--line); font-size: .86rem; color: var(--ink-soft); }
+.shelf .shelfout b { color: var(--ink); }
+.shelf .shelfnone { padding: .6rem .8rem; }
+.teambar { display: none; }
+@media (max-width: 700px) {
+  .shelf > summary .soft { display: none; }
+  .shelftools .field { width: 100%; }
+  .pkgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+  .pk { font-size: .68rem; } .pk img { width: 52px; height: 52px; }
+  .teambar { display: flex; align-items: center; gap: .6rem; position: sticky; bottom: 0; z-index: 5; margin: .8rem -1rem -1rem; padding: .5rem .8rem; background: var(--brick); color: var(--on-brick); border-top: 3px solid #000; font-size: .88rem; }
+  .teambar .btn { margin-left: auto; padding: .4rem .8rem; }
+}
+@media (max-width: 380px) {
+  .pkgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.teambar .bad { color: #ffb4ab; white-space: nowrap; } .teambar .ok { color: #9be3da; white-space: nowrap; }
+.teambar #teambartxt { min-width: 0; line-height: 1.25; }
 .field.bad { border-color: #b3261e !important; outline: 2px solid #b3261e; }
 .ovr { display: grid; gap: .45rem; margin-top: .5rem; }
 .ovrow { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
