@@ -29,7 +29,7 @@ const banned = (ev?.rules.team.bans ?? []).map((b) => {
   const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
   return { label: m ? (exact && forms > 1 ? exactLabel(m) : formLabel(m)) : b.replace(/^=/, ''), icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' };
 });
-// Not on the ban list but still refused (UU: Mega Latios (Grant 08 DEC 2026), Mega Floette, Eternal Flower Floette, Palafin)
+// Not on the ban list but still refused (UU: Mega Latios (Grant 08 DEC 2026), Mega Latias (10 DEC 2026), Mega Floette, Eternal Flower Floette, Palafin)
 const refused = !ev || !inUU(ev.rules.team) ? [] : [...REMOVED_MEGAS, 'Floette-Eternal', 'Palafin'].map((n) => findMon(n)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => ({ label: formLabel(m), icon: boxIcon(m), art: artUrl(m), href: dexPoke(m.b) }));
 // Host's "Also allowed" list (Pokémon outside the regulation the event allows anyway)
 const alsoAllowed = [...(ev?.rules.team.allow ?? [])].sort((x, y) => (findMon(x.replace(/^=/, ''))?.num ?? 9999) - (findMon(y.replace(/^=/, ''))?.num ?? 9999)).map((b) => { const m = findMon(b.replace(/^=/, '')); return { label: m ? formLabel(m) : b.replace(/^=/, ''), icon: boxIcon(m), art: artUrl(m), href: m ? dexPoke(m.b) : '#' }; });
