@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { db, canHost, uid, log } from '../lib/server';
+import { db, canHost, canApprove, uid, log } from '../lib/server';
 import { PRESETS, defaultRules } from '../lib/rules';
 import { TEMPLATES, defaultLeague, templateById, templateFacts, describeLeague } from '../lib/league';
 import { REGS, REG_GROUPS, regById, applyReg, regOption, groupLabel } from '../lib/regs';
@@ -38,7 +38,7 @@ if (f0) {
     await db().prepare('INSERT INTO events (id, slug, name, rules_json, rules_url, starts_at, reg_closes_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(id, free, name, JSON.stringify(preset.rules()), safeUrl(str(f0, 'rules_url')), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
     await log(id, user!.id, 'create', name);
-    return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), 'Event created as a draft. Open registration when it looks right.'));
+    return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), canApprove(user) ? 'Event created as a draft. Open registration when it looks right.' : 'Event created as a draft. Send it for approval when it looks right.'));
   }
 }
 // What each format allows (Grant, 09 DEC 2026: "I don't understand what mons are within each regulation"): counts plus the banned and restricted Pokémon as icons.

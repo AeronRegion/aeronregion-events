@@ -13,7 +13,7 @@ const user = Astro.locals.user;
 const mine = Astro.url.searchParams.get('mine') && user;
 type Row = EventRow & { players: number; c_nick: string | null; c_ign: string | null; c_name: string | null };
 const allRows = (await db().prepare(`SELECT e.*, (SELECT COUNT(*) FROM entries x WHERE x.event_id = e.id) AS players, u.nickname AS c_nick, u.ign AS c_ign, u.name AS c_name FROM events e LEFT JOIN users u ON u.id = e.created_by
-  WHERE e.status != 'draft' OR e.created_by = ?1 OR ?2 = 'admin' OR EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = ?1)
+  WHERE e.status != 'draft' OR e.created_by = ?1 OR ?2 IN ('admin', 'moderator') OR EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = ?1)
   ORDER BY COALESCE(e.starts_at, e.created_at) DESC`).bind(user?.id ?? '', user?.role ?? '').all<Row & { cohost?: number }>()).results;
 // My events: ones you created or co-host
 const cohosted = mine ? new Set((await db().prepare('SELECT event_id FROM event_hosts WHERE user_id = ?').bind(user!.id).all<{ event_id: string }>()).results.map((r) => r.event_id)) : new Set<string>();
@@ -22,7 +22,8 @@ const kindOf = (e: Row) => (e as Row & { kind?: string }).kind ?? 'tournament'; 
 const groupsOf = (list: Row[], league: boolean): [string, Row[]][] => [
   ['Happening now', list.filter((e) => e.status === 'live')],
   [league ? 'Sign-ups and drafts' : 'Sign-ups', list.filter((e) => e.status === 'open' || e.status === 'closed')],
-  ['Drafts (only hosts see these)', list.filter((e) => e.status === 'draft')],
+  ['Waiting for approval', list.filter((e) => e.status === 'draft' && e.approval === 'pending')],
+  ['Drafts (only hosts see these)', list.filter((e) => e.status === 'draft' && e.approval !== 'pending')],
   [league ? 'Past leagues' : 'Past events', list.filter((e) => e.status === 'done')],
 ];
 // Tournaments and draft leagues are listed separately. With no draft leagues the page looks exactly as before.

@@ -22,6 +22,12 @@ let leagueCols: Promise<void> | null = null;
 export const ensureLeagueColumns = () => (leagueCols ??= (async () => {
   try {
     const cols = (await E.DB.prepare('PRAGMA table_info(events)').all<{ name: string }>()).results.map((c) => c.name);
+    if (!cols.includes('approval')) {
+      // Migration 0009 (event approval): hosts' events wait for an admin or moderator before sign-ups open. Events already out of draft count as approved.
+      await E.DB.prepare('ALTER TABLE events ADD COLUMN approval TEXT').run();
+      await E.DB.prepare("UPDATE events SET approval = 'approved' WHERE status != 'draft'").run();
+      await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0009_event_approval.sql')").run().catch(() => {});
+    }
     if (cols.includes('kind') && cols.includes('league_json')) return;
     if (!cols.includes('kind')) await E.DB.prepare("ALTER TABLE events ADD COLUMN kind TEXT NOT NULL DEFAULT 'tournament'").run();
     if (!cols.includes('league_json')) await E.DB.prepare('ALTER TABLE events ADD COLUMN league_json TEXT').run();
@@ -44,6 +50,7 @@ export type EventRow = {
   status: 'draft' | 'open' | 'closed' | 'live' | 'done'; starts_at: string | null; reg_closes_at: string | null;
   bracket_json: string | null; bracket_version: number; created_by: string | null;
   kind?: 'tournament' | 'draft-league'; league_json?: string | null; // absent until migration 0007 has run
+  approval?: 'pending' | 'approved' | null; // migration 0009: null = never asked, pending = waiting for an admin or moderator
 };
 export type Ev = EventRow & { rules: Rules; bracket: Bracket | null; hosts: string[]; isLeague: boolean; league: LeagueConfig | null };
 export type Entry = { id: string; event_id: string; user_id: string; ign: string; nick?: string | null; draw: DrawState | null; team_text: string | null; sets: PokeSet[] | null; errors: string[] | null; submitted_at: string | null; avatar?: string | null; name?: string };
@@ -100,6 +107,10 @@ export const canHost = (u: User | null) => u?.role === 'host' || u?.role === 'mo
 /** Moderators manage players and hosts (can make someone a host, never a moderator or admin). */
 export const canManageUsers = (u: User | null) => u?.role === 'moderator' || u?.role === 'admin';
 export const isAdmin = (u: User | null) => u?.role === 'admin';
+/** Admins and moderators approve events; their own events need no approval (Grant, 12 DEC 2026). */
+export const canApprove = (u: User | null) => u?.role === 'moderator' || u?.role === 'admin';
+/** Sign-ups can open: the event was approved, or the person opening it approves events. */
+export const isApproved = (ev: Ev, u: User | null) => ev.approval === 'approved' || canApprove(u);
 /** Admins and moderators run every event; hosts run the events they created or were added to. */
 export const runsEvent = (u: User | null, ev: Ev) => !!u && (u.role === 'admin' || u.role === 'moderator' || ev.created_by === u.id || ev.hosts.includes(u.id));
 

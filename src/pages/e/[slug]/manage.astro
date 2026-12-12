@@ -4,7 +4,7 @@ import Avatar from '../../../components/Avatar.astro';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, getEntries, db, runsEvent, isAdmin, saveBracket, log, regOpen, forgetDraw, rememberDraw, uid, type User } from '../../../lib/server';
+import { getEvent, getEntries, db, runsEvent, isAdmin, canApprove, isApproved, saveBracket, log, regOpen, forgetDraw, rememberDraw, uid, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
 import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
 import { checkTeam, generalProblems } from '../../../lib/team';
@@ -100,10 +100,32 @@ if (Astro.request.method === 'POST') {
         await log(ev.id, user!.id, 'rules');
         return back('Rules saved and every team re-checked.');
       }
+      case 'askApproval': {
+        if (ev.status !== 'draft' || ev.approval === 'approved') return back('This event is already approved.', 'bad');
+        await set("approval = 'pending'");
+        await log(ev.id, user!.id, 'approval', 'asked');
+        return back('Sent for approval. An admin or moderator will look at it.');
+      }
+      case 'approve': {
+        if (!canApprove(user)) return back('Only admins and moderators approve events.', 'bad');
+        const open = str(f, 'open') === '1';
+        await set(open ? "approval = 'approved', status = 'open'" : "approval = 'approved'");
+        await log(ev.id, user!.id, 'approval', open ? 'approved, sign-ups opened' : 'approved');
+        return back(open ? 'Approved, and sign-ups are open.' : 'Approved. The hosts can open sign-ups when ready.');
+      }
+      case 'sendBack': {
+        if (!canApprove(user)) return back('Only admins and moderators approve events.', 'bad');
+        const why = cap(str(f, 'why'), 500);
+        await set('approval = NULL');
+        await log(ev.id, user!.id, 'approval', why ? `sent back: ${why}` : 'sent back');
+        return back('Sent back to the hosts.');
+      }
       case 'status': {
         const to = str(f, 'to');
         if (!['draft', 'open', 'closed', 'done', 'live'].includes(to)) return back('Unknown status.', 'bad');
         if (to === 'live' && !ev.bracket) return back('Start the bracket instead.', 'bad');
+        if (to !== 'draft' && !isApproved(ev, user)) return back('An admin or moderator has to approve this event first.', 'bad');
+        if (to !== 'draft' && ev.approval !== 'approved') await set("approval = 'approved'"); // an admin or moderator opening it approves it
         // reopening after the deadline passed clears the deadline, else entries stay locked under a "Registration open" badge
         if (to === 'open' && ev.reg_closes_at && Date.parse(ev.reg_closes_at) <= Date.now()) await set('status = ?, reg_closes_at = NULL', to);
         else await set('status = ?', to);
@@ -112,6 +134,7 @@ if (Astro.request.method === 'POST') {
       }
       case 'start': {
         if (ev.bracket && ev.status === 'live') return back('The bracket is already running.', 'bad');
+        if (!isApproved(ev, user)) return back('An admin or moderator has to approve this event first.', 'bad');
         const all = await getEntries(ev.id);
         const onlyLegal = bool(f, 'onlyLegal');
         const players = all.filter((e) => !onlyLegal || (e.sets?.length && !e.errors?.length));
@@ -261,6 +284,10 @@ const logRows = (await db().prepare('SELECT l.*, u.name, u.ign FROM log l LEFT J
 const names = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
 const br = ev.bracket;
 const pastDeadline = ev.status === 'open' && !regOpen(ev);
+// last approval note from the log: who asked, or why it was sent back
+const lastAsk = logRows.find((l: any) => l.action === 'approval');
+const hostAsked = lastAsk?.detail === 'asked' ? (lastAsk.ign || lastAsk.name) : null;
+const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: ') ? lastAsk.detail.slice(11) : '';
 ---
 <Base title={`Manage: ${ev.name}`}>
   <EvHead ev={ev} tab="manage" />
@@ -284,14 +311,22 @@ const pastDeadline = ev.status === 'open' && !regOpen(ev);
     <section class="panel nextstep" id="m-status">
       <p class="kicker" style="margin:0">Next step</p>
       <p style="margin:.2rem 0 .8rem;font-size:1.08rem">{
-        ev.status === 'draft' ? 'Only hosts can see this event. Open sign-ups when the details look right.'
+        ev.status === 'draft' ? (isApproved(ev, user) ? (ev.approval === 'pending' && canApprove(user) ? `${hostAsked ? hostAsked + ' asked' : 'The hosts asked'} for approval. Check the details, then approve it.` : 'Only hosts can see this event. Open sign-ups when the details look right.')
+          : ev.approval === 'pending' ? 'Waiting for an admin or moderator to approve it. You can keep editing meanwhile.'
+          : `Only hosts can see this event. When the details look right, send it for approval: an admin or moderator checks it before sign-ups open.${sentBack ? ` Sent back: ${sentBack}` : ''}`)
         : ev.status === 'open' ? `Sign-ups are open: ${entries.length} player${entries.length === 1 ? '' : 's'}${r.team.size ? `, ${legal} approved` : ''}.${pastDeadline ? ' The deadline has passed, so entries are locked.' : ''} Start the bracket when everyone is in.`
         : ev.status === 'closed' ? `Sign-ups are closed (${entries.length} players). Start the bracket.`
         : ev.status === 'live' ? (br?.stage === 'done' ? 'Every match is played. Mark the event finished.' : 'The bracket is running. Enter each result on the Bracket tab: hover a match and click the pencil. You can fix results there too.')
         : 'This event is finished.'
       }</p>
       <div class="row">
-        {ev.status === 'draft' && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn primary">Open sign-ups</button></form>}
+        {ev.status === 'draft' && isApproved(ev, user) && ev.approval === 'pending' && canApprove(user) && <>
+          <form method="post"><input type="hidden" name="action" value="approve" /><input type="hidden" name="open" value="1" /><button class="btn primary">Approve and open sign-ups</button></form>
+          <form method="post"><input type="hidden" name="action" value="approve" /><button class="btn">Approve only</button></form>
+          <form method="post" class="row" onsubmit="this.why.value = prompt('What should the hosts fix? (optional)') ?? ''; return true"><input type="hidden" name="action" value="sendBack" /><input type="hidden" name="why" /><button class="btn">Send back</button></form>
+        </>}
+        {ev.status === 'draft' && isApproved(ev, user) && !(ev.approval === 'pending' && canApprove(user)) && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn primary">Open sign-ups</button></form>}
+        {ev.status === 'draft' && !isApproved(ev, user) && ev.approval !== 'pending' && <form method="post"><input type="hidden" name="action" value="askApproval" /><button class="btn primary">Send for approval</button></form>}
         {(ev.status === 'open' || ev.status === 'closed') && !br && (
           <form method="post" class="row" onsubmit="return confirm('Start the bracket now? Sign-ups close and seeding is fixed.')">
             <input type="hidden" name="action" value="start" />
