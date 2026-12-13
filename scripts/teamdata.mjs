@@ -2,7 +2,7 @@
 // items (sprite), moves (type) and which moves each Pokémon can learn (any game; forms fall back to their base form,
 // evolutions include their pre-evolutions' moves). Run after scripts/dex.mjs.
 import { Dex } from '@pkmn/dex';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const data = JSON.parse(readFileSync('src/data/dex.json', 'utf8'));
 const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites';
@@ -43,9 +43,19 @@ for (const m of data.mons) {
   mons.push([m.n, `${SPR}/pokemon/versions/generation-vii/icons/${m.a}.png`, `${SPR}/pokemon/other/home/${m.a}.png`, m.t.join('/'), m.ab, formLabel(m), Object.values(Dex.species.get(m.n).baseStats), Dex.species.get(m.n).abilities.H ?? '']);
   learnsets.push(await learn(m.n));
 }
-const items = data.items.map((n) => [n, `${SPR}/items/${n.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`, Dex.items.get(n).shortDesc || Dex.items.get(n).desc || '', Dex.items.get(n).megaStone ? 1 : 0]);
+// ARdex's checked text fixes (src/data/*-effects.json there, PokemonDB/Bulbapedia-checked; Grant, 13 DEC 2026), when
+// ARdex sits next to this repo, so both builders show the same corrected text (Fur Coat, Ice Scales, Let's Go moves…)
+const fix = (f) => existsSync(`../aeronregion-dex/src/data/${f}`) ? JSON.parse(readFileSync(`../aeronregion-dex/src/data/${f}`, 'utf8')) : {};
+const abFix = fix('ability-effects.json'), mvFix = fix('move-effects.json'), itFix = fix('item-effects.json');
+if (!Object.keys(abFix).length) console.warn('ARdex not found next to this repo: text fixes not applied');
+const items = data.items.map((n) => [n, `${SPR}/items/${n.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`, itFix[id(n)]?.desc ?? (Dex.items.get(n).shortDesc || Dex.items.get(n).desc || ''), Dex.items.get(n).megaStone ? 1 : 0]);
 // moves with what the Showdown/ARdex move lists show: [name, type, category, power, accuracy, pp, short description]
-const moveInfo = moves.map(([n, t]) => { const m = Dex.moves.get(n); return [n, t, m.category, m.basePower || null, m.accuracy === true ? null : m.accuracy, m.pp, m.shortDesc || m.desc || '']; });
-const abilityText = Object.fromEntries(Dex.abilities.all().filter((a) => a.num > 0).map((a) => [a.name, a.shortDesc || a.desc || '']));
+// (Max / G-Max Moves: Showdown's placeholder power is left out, as on ARdex; fixed 160s stay)
+const moveInfo = moves.map(([n, t]) => {
+  const m = Dex.moves.get(n), f = mvFix[m.id] ?? {};
+  const pow = (m.isMax && m.basePower !== 160) ? null : (m.basePower || null);
+  return [n, t, m.category, f.power ?? pow, f.acc ?? (m.accuracy === true ? null : m.accuracy), f.pp ?? m.pp, f.short ?? (m.shortDesc || m.desc || '')];
+});
+const abilityText = Object.fromEntries(Dex.abilities.all().filter((a) => a.num > 0).map((a) => [a.name, abFix[a.id]?.short ?? (a.shortDesc || a.desc || '')]));
 writeFileSync('public/teamdata.json', JSON.stringify({ mons, items, moves: moveInfo, learn: learnsets, abilities: abilityText }));
 console.log(`teamdata: ${mons.length} Pokémon, ${learnsets.filter((l) => !l.length).length} without moves`);
