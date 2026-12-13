@@ -1,4 +1,6 @@
 ---
+import Picker from '../../../components/Picker.astro';
+import { regItems } from '../../../lib/pick';
 import Avatar from '../../../components/Avatar.astro';
 // Host controls: status, details, every rule, co-hosts, entries, bracket, log.
 import Base from '../../../layouts/Base.astro';
@@ -385,13 +387,9 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
       {curReg
         ? <p>Using <b>{regOption(curReg)}</b> <span class="soft">({curReg.group})</span>: only Pokémon and items from its game and Pokédex are allowed, on top of the ban list below. <a href={ardexUrl(curReg)} target="_blank" rel="noopener">Its rules on ARdex ↗</a></p>
         : <p class="soft">None: any Pokémon not on the ban list is allowed.</p>}
-      <form method="post" class="row" onsubmit="return confirm('Use this regulation? It replaces the team settings, ban list and restricted list (the draw and bracket stay), and re-checks every submitted team.')">
+      <form method="post" onsubmit="return confirm('Use this regulation? It replaces the team settings, ban list and restricted list (the draw and bracket stay), and re-checks every submitted team.')">
         <input type="hidden" name="action" value="reg" />
-        <select class="field" name="reg" aria-label="Regulation" style="max-width:22rem">
-          <option value="" selected={!curReg}>None (custom ban list only)</option>
-          {REG_GROUPS.map((g) => <optgroup label={groupLabel(g)}>{REGS.filter((x) => x.group === g).map((x) => <option value={x.id} selected={curReg?.id === x.id}>{regOption(x)}</option>)}</optgroup>)}
-        </select>
-        <button class="btn">Use this regulation</button>
+        <Picker name="reg" value={curReg?.id ?? ''} items={[{ key: '', group: 'None', label: 'None (custom ban list only)', note: 'Any Pokémon not on the ban list is allowed. Keeps your current ban list.' }, ...regItems()]} button="Use this regulation" id="regpick" search="Search regulations…" />
       </form>
       <p class="hint">Fills in the official rules: team size, level, clauses, restricted Pokémon and every banned Pokémon, move, ability and item, from Pokémon Showdown's rules. Change anything after.</p>
     </section>

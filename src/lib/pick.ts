@@ -1,0 +1,81 @@
+// Picker entries (components/Picker.astro) for regulations, AR presets and Draft League templates.
+// Pages call these; the picker only draws them.
+import { REGS, regOption, GAME_NAME, ardexUrl, type Reg } from './regs';
+import { PRESETS } from './rules';
+import { findMon, formLabel } from './dex';
+import { TEMPLATES, templateFacts, describeLeague } from './league';
+import type { PickItem, PickIcon } from '../components/Picker.astro';
+
+/** One icon per species (Arceus' 18 forms show once), in Pokédex order. */
+export function icons(names: string[]): PickIcon[] {
+  const seen = new Set<string>(); const out: [number, PickIcon][] = [];
+  for (const n of names) {
+    const m = findMon(n.replace(/^=/, '')); if (!m) continue;
+    const exact = n.startsWith('=');
+    const k = exact ? m.n : m.b; if (seen.has(k)) continue; seen.add(k);
+    out.push([m.num, [m.a, exact ? formLabel(m) : m.b]]);
+  }
+  return out.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+}
+const per = (n: number) => (n < 0 ? 'no limit' : `${n} per team`);
+const clauses = (sp: boolean, it: boolean) => [sp && 'Species', it && 'Item'].filter(Boolean).join(', ') || 'None';
+const groupName = (g: string) => g.replace(/^VGC: /, 'VGC ').replace('Smogon: Pokémon Champions', 'Champions tiers');
+
+export function regItem(g: Reg, key = g.id): PickItem {
+  const ban = new Set(g.banned);
+  const allowed = icons(g.pool.filter((n) => !ban.has(n)));
+  const banned = icons(g.banned); const restricted = icons(g.restricted ?? []);
+  const style = g.gameType === 'doubles' ? 'Doubles' : 'Singles';
+  return {
+    key, group: groupName(g.group), label: regOption(g), side: style,
+    sub: [g.group, g.when].filter(Boolean).join(' · '),
+    facts: [['Battle', style], ['Team', g.picked ? `Bring ${g.teamSize}, pick ${g.picked}` : `${g.teamSize} Pokémon`], ['Level', String(g.level)],
+      ['Clauses', clauses(g.speciesClause, g.itemClause)], ['Restricted', restricted.length ? per(g.restrictedMax) : 'None'],
+      ['Allowed', `${allowed.length.toLocaleString('en-US')} Pokémon from ${(GAME_NAME as any)[g.game] ?? g.game}`]],
+    grids: [
+      ...(restricted.length ? [{ title: 'Restricted', count: String(restricted.length), icons: restricted, open: true }] : []),
+      { title: 'Banned', count: String(banned.length), icons: banned, open: true },
+      { title: 'Allowed', count: String(allowed.length), icons: allowed },
+    ],
+    link: ['Full rules on ARdex', ardexUrl(g)],
+  };
+}
+
+const DRAW: Record<string, string> = {
+  alphabet: 'Each player draws 2 letters and may only use Pokémon whose names start with them (Q and U never together; Iron Paradoxes use their second word).',
+  monotype: 'Each player draws 2 types and keeps 1; everyone keeps a different type. Teams use only Pokémon of that type.',
+  vgc: 'No draw: any Pokémon not on the ban list.',
+};
+const NAMES: Record<string, string> = { alphabet: 'Alphabet Draw', monotype: 'Draft Monotype', vgc: 'Standard VGC' };
+
+export function presetItems(): PickItem[] {
+  return (['vgc', 'alphabet', 'monotype'] as const).map((k) => {
+    const r = PRESETS[k].rules(); const t = r.team;
+    return {
+      key: k, group: 'Aeron Region', label: NAMES[k], side: k === 'vgc' ? 'No draw' : 'Draw',
+      sub: 'Aeron Region format', note: DRAW[k],
+      facts: [['Battle', r.style === 'vgc' ? 'VGC doubles' : r.style[0].toUpperCase() + r.style.slice(1)], ['Team', r.bring === '6p4' ? 'Bring 6, pick 4' : r.bring], ['Level', String(t.level)],
+        ['Clauses', clauses(t.speciesClause, t.itemClause)], ['Restricted', t.restrictedMax > 0 ? `${t.restrictedMax} per team` : 'None'],
+        ['Bracket', `${r.bracket.type === 'single' ? 'Single' : r.bracket.type === 'double' ? 'Double' : r.bracket.type} elim, BO${r.bracket.bestOf}`]],
+      grids: [{ title: 'Banned', count: String(icons(t.bans).length), icons: icons(t.bans), open: true }],
+      rows: [
+        ...(t.banMoves.length || t.banOHKO ? [['Banned moves', [...t.banMoves, ...(t.banOHKO ? ['OHKO moves'] : [])].join(', ')] as [string, string]] : []),
+        ...(t.banAbilities.length ? [['Banned abilities', t.banAbilities.join(', ')] as [string, string]] : []),
+        ...(t.banItems.length ? [['Banned items', t.banItems.join(', ')] as [string, string]] : []),
+      ],
+    };
+  });
+}
+
+export const regItems = (prefix = ''): PickItem[] => REGS.map((g) => regItem(g, prefix + g.id));
+
+export function templateItems(): PickItem[] {
+  return TEMPLATES.map((t) => {
+    const c = t.config(); const f = templateFacts(c);
+    return {
+      key: t.id, group: 'Templates', label: t.label.replace(/ \(.*\)$/, ''), side: t.source ?? undefined, sub: t.blurb,
+      facts: [['Draft', t.id === 'blank' ? 'You set it up' : f.draft], ['Team', f.team], ['Battles', f.battles], ['Season', f.season]],
+      rows: [['Pokémon', t.id === 's1' ? 'The Season 1 tier list (load it on the draft board after creating)' : 'Whatever you put on the draft board after creating: you choose the Pokémon and their tiers'], ...describeLeague(c)],
+    };
+  });
+}

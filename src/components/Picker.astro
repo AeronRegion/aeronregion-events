@@ -1,0 +1,73 @@
+---
+// List + detail picker (Grant, 13 DEC 2026: layout B "looks good"): searchable list on the left, the picked option's details on the right.
+// Used for regulations/formats (New event, Manage > Regulation) and Draft League templates. Icon grids are built in the browser
+// only when a pane is shown (lazy), so 30+ regulations with hundreds of Pokémon each don't bloat the page.
+export type PickIcon = [string, string]; // [art id, name]
+export type PickItem = {
+  key: string; group: string; label: string; side?: string; sub?: string; art?: string | null;
+  facts?: [string, string][]; note?: string; link?: [string, string];
+  grids?: { title: string; count?: string; icons: PickIcon[]; open?: boolean }[];
+  rows?: [string, string][];
+};
+type Props = { name: string; value: string; items: PickItem[]; button?: string; id?: string; search?: string };
+const { name, value, items, button, id = 'pick', search = 'Search…' } = Astro.props;
+const groups = [...new Set(items.map((i) => i.group))];
+const cur = items.some((i) => i.key === value) ? value : items[0]?.key;
+const enc = (icons: PickIcon[]) => icons.map(([a, n]) => `${a}|${n}`).join(',');
+---
+<div class="lpk" id={id} data-pk>
+  <input type="hidden" name={name} value={cur} />
+  <nav class="pk-list" aria-label="Options">
+    <input class="field pk-q" type="search" placeholder={search} aria-label={search} autocomplete="off" />
+    {groups.map((g) => <div class="pk-g"><p class="pk-h">{g}</p>{items.filter((i) => i.group === g).map((i) => (
+      <button type="button" class:list={['pk-i', { on: i.key === cur }]} data-k={i.key} aria-pressed={i.key === cur ? 'true' : 'false'}><span>{i.label}</span></button>
+    ))}</div>)}
+    <p class="pk-none soft" hidden>Nothing matches.</p>
+  </nav>
+  <div class="pk-main">
+    {items.map((i) => (
+      <section class="pk-pane" data-pane={i.key} hidden={i.key !== cur}>
+        <div class="pk-head">
+          {i.art && <img src={`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/${i.art}.png`} alt="" width="84" height="84" loading="lazy" onerror="this.remove()" />}
+          <div><h3>{i.label}</h3>{i.sub && <p class="soft">{i.sub}</p>}</div>
+          {button && <button class="btn primary pk-use" name={name} value={i.key}>{button}</button>}
+        </div>
+        {i.facts && i.facts.length > 0 && <dl class="pk-kv">{i.facts.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+        {i.note && <p class="pk-note">{i.note}</p>}
+        {i.grids?.map((g) => g.open ? (
+          <div class="pk-gr"><h4>{g.title} {g.count && <small class="soft">{g.count}</small>}</h4>{g.icons.length ? <div class="pk-ic" data-ic={enc(g.icons)}></div> : <p class="soft">None</p>}</div>
+        ) : (
+          <details class="pk-gr"><summary>{g.title} {g.count && <small class="soft">{g.count}</small>}</summary><div class="pk-ic" data-ic={enc(g.icons)}></div></details>
+        ))}
+        {i.rows && <dl class="kv2">{i.rows.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>}
+        {i.link && <p class="pk-link"><a href={i.link[1]} target="_blank" rel="noopener">{i.link[0]} ↗</a></p>}
+      </section>
+    ))}
+  </div>
+</div>
+<script>
+  const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/';
+  const fill = (el: HTMLElement) => {
+    if (el.dataset.done || !el.dataset.ic) return; el.dataset.done = '1';
+    el.innerHTML = el.dataset.ic.split(',').map((s) => { const [a, n] = s.split('|'); const t = (n ?? '').replace(/"/g, '&quot;'); return `<img src="${SPR}${a}.png" alt="${t}" title="${t}" loading="lazy" onerror="this.remove()">`; }).join('');
+  };
+  document.querySelectorAll<HTMLElement>('[data-pk]').forEach((pk) => {
+    const input = pk.querySelector<HTMLInputElement>(':scope > input[type=hidden]')!;
+    const show = (k: string, focus = false) => {
+      input.value = k;
+      pk.querySelectorAll<HTMLButtonElement>('.pk-i').forEach((b) => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      pk.querySelectorAll<HTMLElement>('.pk-pane').forEach((p) => { p.hidden = p.dataset.pane !== k; if (!p.hidden) p.querySelectorAll<HTMLElement>('.pk-gr:not(details) .pk-ic').forEach(fill); });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      if (focus && matchMedia('(max-width: 760px)').matches) pk.querySelector('.pk-main')!.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
+    pk.querySelectorAll<HTMLButtonElement>('.pk-i').forEach((b) => b.addEventListener('click', () => show(b.dataset.k!, true)));
+    pk.querySelectorAll<HTMLDetailsElement>('details.pk-gr').forEach((d) => d.addEventListener('toggle', () => d.open && fill(d.querySelector('.pk-ic')!)));
+    const q = pk.querySelector<HTMLInputElement>('.pk-q')!;
+    q.addEventListener('input', () => {
+      const t = q.value.toLowerCase().replace(/[^a-z0-9]/g, ''); let any = false;
+      pk.querySelectorAll<HTMLElement>('.pk-g').forEach((g) => { let n = 0; g.querySelectorAll<HTMLElement>('.pk-i').forEach((b) => { const hit = !t || (b.textContent ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(t); b.hidden = !hit; if (hit) n++; }); g.hidden = !n; if (n) any = true; });
+      pk.querySelector<HTMLElement>('.pk-none')!.hidden = any;
+    });
+    show(input.value);
+  });
+</script>

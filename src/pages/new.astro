@@ -1,5 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
+import Picker from '../components/Picker.astro';
+import { presetItems, regItems, templateItems } from '../lib/pick';
 import { db, canHost, canApprove, uid, log } from '../lib/server';
 import { PRESETS, defaultRules } from '../lib/rules';
 import { TEMPLATES, defaultLeague, templateById, templateFacts, describeLeague } from '../lib/league';
@@ -41,22 +43,12 @@ if (f0) {
     return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), canApprove(user) ? 'Event created as a draft. Open registration when it looks right.' : 'Event created as a draft. Send it for approval when it looks right.'));
   }
 }
-// What each format allows (Grant, 09 DEC 2026: "I don't understand what mons are within each regulation"): counts plus the banned and restricted Pokémon as icons.
-type Prev = { key: string; allowed: string; banned: string[]; restricted: string[]; restrictedMax: number; link: string | null; draw: string };
-const icon = (n: string) => { const m = findMon(n.replace(/^=/, '')); return { n: m ? formLabel(m) : n.replace(/^=/, ''), src: boxIcon(m) }; };
-// one icon per species (Arceus' 18 forms show as one Arceus); the count says species
-const perSpecies = (names: string[]) => { const seen = new Set<string>(); const out: string[] = []; for (const n of names) { const m = findMon(n.replace(/^=/, '')); const k = m?.b ?? n; if (seen.has(k)) continue; seen.add(k); out.push(m?.b ? m.b : n); } return out; };
-const previews: Prev[] = [
-  ...(['vgc', 'alphabet', 'monotype'] as const).map((k) => { const r = PRESETS[k].rules(); return { key: k, allowed: 'Every Pokémon except the bans below', banned: perSpecies(r.team.bans), restricted: [], restrictedMax: r.team.restrictedMax, link: null,
-    draw: r.draw.kind === 'letters' ? 'Each player draws 2 letters and may only use Pokémon starting with them.' : r.draw.kind === 'types' ? 'Each player draws 2 types, keeps 1, and may only use Pokémon of that type.' : '' }; }),
-  ...REGS.map((g) => { const ban = new Set(g.banned); return { key: `reg:${g.id}`, allowed: `${g.pool.filter((n) => !ban.has(n)).length} Pokémon from ${(GAME_NAME as any)[g.game] ?? g.game}${g.rules.includes('Little Cup') ? ' that can still evolve (Little Cup)' : ''}`, banned: perSpecies(g.banned), restricted: perSpecies(g.restricted ?? []), restrictedMax: g.restrictedMax, link: ardexUrl(g), draw: '' }; }),
-];
 
 ---
 <Base title="New event">
   <h1>New event</h1>
   {error && <p class="notice bad">{error}</p>}
-  <form method="post" class="panel form" style="max-width:36rem">
+  <form method="post" class="panel form newev">
     <input type="hidden" name="tz" />
     {leaguesReady && <fieldset class="seg" style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:.3rem">Type</legend>
       <div style="display:flex;gap:1.2rem"><label style="display:flex;gap:.4rem;align-items:center"><input type="radio" name="kind" value="tournament" checked /> Tournament</label><label style="display:flex;gap:.4rem;align-items:center"><input type="radio" name="kind" value="draft-league" /> Draft League</label></div>
@@ -64,28 +56,14 @@ const previews: Prev[] = [
     <label>Name <input class="field" name="name" required maxlength="80" value={f0 ? str(f0, 'name') : ''} placeholder="Alphabet Draw Tournament" /></label>
     {leaguesReady && <div id="tplbox" hidden>
       <p style="margin:0 0 .4rem;font-weight:600">Template</p>
-      <div class="tpl2" role="radiogroup" aria-label="Template">
-        <div class="th" aria-hidden="true"><span></span><span>Template</span><span>How you draft</span><span>Team</span><span>Battles</span><span>Season</span></div>
-        {TEMPLATES.map((t) => { const c = t.config(); const f = templateFacts(c); return (
-          <label title={t.blurb}><input type="radio" name="template" value={t.id} checked={t.id === 's2'} />
-            <span class="tn"><b>{t.label.replace(/ \(.*\)$/, '')}</b>{t.source && <small>{t.source}</small>}</span>
-            <span class="facts"><span data-l="Draft">{t.id === 'blank' ? 'you set it up' : f.draft}</span><span data-l="Team">{f.team}</span><span data-l="Battles">{f.battles}</span><span data-l="Season">{f.season}</span></span>
-          </label>
-        ); })}
-      </div>
-      {TEMPLATES.map((t) => <details class="tpldet" data-for={t.id} hidden={t.id !== 's2'}><summary>Everything in <b>{t.label.replace(/ \(.*\)$/, '')}</b></summary><dl class="kv2"><dt>Pokémon</dt><dd>{t.id === 's1' ? 'The Season 1 tier list (load it on the draft board after creating)' : 'Whatever you put on the draft board after creating: you choose the Pokémon and their tiers'}</dd>{describeLeague(t.config()).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl></details>)}
+      <Picker name="template" value="s2" items={templateItems()} id="tplpick" search="Search templates…" />
       <p class="soft" style="margin:.5rem 0 0">Every number can be changed after. The draft itself is set up by admins first, then opened to coaches.</p>
     </div>}
-    <label id="fmtbox">Format <select class="field" name="preset"><optgroup label="Aeron Region">{['vgc', 'alphabet', 'monotype'].map((k) => <option value={k}>{PRESETS[k].label}</option>)}</optgroup>{REG_GROUPS.map((g) => <optgroup label={groupLabel(g)}>{REGS.filter((x) => x.group === g).map((x) => <option value={`reg:${x.id}`}>{regOption(x)}</option>)}</optgroup>)}</select><small>A starting point. Regulations and Smogon tiers fill in the official bans and restricted list. Every setting can be changed after, and a draw can be added to any of them.</small></label>
-    <div id="fmtprev">{previews.map((p, i) => (
-      <div class="fprev" data-for={p.key} hidden={i !== 0}>
-        <p><b>Allowed:</b> {p.allowed}.{p.link && <> <a href={p.link} target="_blank" rel="noopener">See every one on ARdex ↗</a></>}</p>
-        {p.draw && <p>{p.draw}</p>}
-        {p.restricted.length > 0 && <><p><b>Restricted</b> ({p.restricted.length}, {p.restrictedMax < 0 ? 'no limit' : `${p.restrictedMax} per team`})</p><div class="ficons">{p.restricted.slice(0, 48).map((n) => { const x = icon(n); return <img src={x.src} alt={x.n} title={x.n} loading="lazy" onerror="this.remove()" />; })}{p.restricted.length > 48 && <span class="more">+{p.restricted.length - 48}</span>}</div></>}
-        <p><b>Banned</b> ({p.banned.length} {p.banned.length === 1 ? 'species' : 'species, every form'}){!p.banned.length && ': none'}</p>
-        {p.banned.length > 0 && <div class="ficons">{p.banned.slice(0, 60).map((n) => { const x = icon(n); return <img src={x.src} alt={x.n} title={x.n} loading="lazy" onerror="this.remove()" />; })}{p.banned.length > 60 && <span class="more">+{p.banned.length - 60} more</span>}</div>}
-      </div>
-    ))}</div>
+    <div id="fmtbox">
+      <p style="margin:0 0 .4rem;font-weight:600">Format</p>
+      <Picker name="preset" value={f0 ? str(f0, 'preset') || 'vgc' : 'vgc'} items={[...presetItems(), ...regItems('reg:')]} id="fmtpick" search="Search formats and regulations…" />
+      <p class="soft" style="margin:.5rem 0 0">A starting point. Every setting can be changed after, and a draw can be added to any regulation.</p>
+    </div>
     <div class="two">
       <label>Sign-ups close <small>teams lock then</small><input class="field" type="datetime-local" name="closes" /></label>
       <label>Event starts <small>your local time</small><input class="field" type="datetime-local" name="starts" /></label>
@@ -98,12 +76,6 @@ const previews: Prev[] = [
   </form>
 </Base>
 <script>
-  // format preview follows the Format box
-  { const sel = document.querySelector<HTMLSelectElement>('select[name=preset]'); const show = () => document.querySelectorAll<HTMLElement>('.fprev').forEach((d) => (d.hidden = d.dataset.for !== sel!.value)); sel?.addEventListener('change', show); show(); }
-  // show the full rules of the template that is picked
-  document.querySelectorAll<HTMLInputElement>('input[name=template]').forEach((r) => r.addEventListener('change', () => document.querySelectorAll<HTMLElement>('.tpldet').forEach((d) => (d.hidden = d.dataset.for !== r.value))));
-</script>
-<script>
   const kinds = document.querySelectorAll<HTMLInputElement>('input[name=kind]');
   const sync = () => {
     const lg = [...kinds].find((k) => k.checked)?.value === 'draft-league';
@@ -112,3 +84,8 @@ const previews: Prev[] = [
   };
   if (kinds.length) { kinds.forEach((k) => k.addEventListener('change', sync)); sync(); }
 </script>
+<style>
+  .newev { max-width: 64rem; }
+  .newev > label, .newev > .two, .newev > details, .newev > fieldset { max-width: 36rem; }
+  .newev .pk-main { background: var(--row); }
+</style>

@@ -944,3 +944,37 @@ html[data-theme='dark'] #canuse-a.ok { color: #7fd99a; } html[data-theme='dark']
 .pdrop > summary:hover { text-decoration: underline; }
 .pdrop > summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .pdrop .pfilter { max-width: 15rem; margin: 0 0 .5rem; }
+
+/* List + detail picker (components/Picker.astro; Grant, 13 DEC 2026, layout B) */
+.lpk { display: grid; grid-template-columns: 15rem 1fr; gap: 1rem; align-items: start; }
+.pk-list { display: grid; gap: .05rem; position: sticky; top: calc(var(--hdr, 60px) + .5rem); max-height: 75vh; overflow: auto; padding-right: .3rem; }
+.pk-q { margin-bottom: .3rem; }
+.pk-h { margin: .7rem 0 .15rem; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); }
+.pk-g:first-of-type .pk-h { margin-top: .3rem; }
+.pk-i { display: flex; justify-content: space-between; gap: .5rem; width: 100%; padding: .3rem .55rem; font-size: .95rem; border: 0; border-left: 3px solid transparent; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.pk-i small { color: var(--ink-soft); font-size: .8rem; white-space: nowrap; }
+.pk-i:hover { background: var(--row); }
+.pk-i:active { background: color-mix(in srgb, var(--row) 80%, #000); }
+.pk-i:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.pk-i.on { border-left-color: var(--brick); background: var(--row); font-weight: 600; }
+.pk-main { border: 2px solid var(--ink); background: var(--card); padding: 1rem 1.1rem; min-height: 20rem; }
+.pk-head { display: flex; align-items: center; gap: .8rem; }
+.pk-head h3 { margin: 0; font-size: 1.35rem; }
+.pk-head p { margin: .15rem 0 0; }
+.pk-use { margin-left: auto; }
+.pk-kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem 1rem; margin: 1rem 0; }
+.pk-kv dt { font-size: .76rem; color: var(--ink-soft); }
+.pk-kv dd { margin: 0; font-weight: 600; }
+.pk-note { margin: .2rem 0 .6rem; }
+.pk-gr { margin-top: .8rem; }
+.pk-gr h4, .pk-gr summary { font-size: 1rem; font-weight: 600; margin: 0 0 .3rem; }
+.pk-gr summary { cursor: pointer; }
+.pk-ic { display: flex; flex-wrap: wrap; }
+.pk-ic img { width: 40px; height: 30px; image-rendering: pixelated; }
+.pk-link { margin: 1rem 0 0; }
+@media (max-width: 760px) {
+  .lpk { grid-template-columns: 1fr; }
+  .pk-list { position: static; max-height: 15rem; border: 2px solid var(--ink); padding: .4rem; }
+  .pk-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pk-head { flex-wrap: wrap; } .pk-use { margin-left: 0; }
+}
