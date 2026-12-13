@@ -40,7 +40,7 @@ if (f0) {
     await db().prepare('INSERT INTO events (id, slug, name, rules_json, rules_url, starts_at, reg_closes_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(id, free, name, JSON.stringify(preset.rules()), safeUrl(str(f0, 'rules_url')), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
     await log(id, user!.id, 'create', name);
-    return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), canApprove(user) ? 'Event created as a draft. Open registration when it looks right.' : 'Event created as a draft. Send it for approval when it looks right.'));
+    return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), canApprove(user) ? 'Event created as a draft. Set the sign-up and start times under Event info, then open registration.' : 'Event created as a draft. Set the sign-up and start times under Event info, then send it for approval.'));
   }
 }
 
@@ -64,14 +64,10 @@ if (f0) {
       <Picker name="preset" value={f0 ? str(f0, 'preset') || 'vgc' : 'vgc'} items={[...presetItems(), ...regItems('reg:')]} id="fmtpick" search="Search formats and regulations…" />
       <p class="soft" style="margin:.5rem 0 0">A starting point. Every setting can be changed after, and a draw can be added to any regulation.</p>
     </div>
-    <div class="two">
-      <label>Sign-ups close <small>teams lock then</small><input class="field" type="datetime-local" name="closes" /></label>
-      <label>Event starts <small>your local time</small><input class="field" type="datetime-local" name="starts" /></label>
-    </div>
     <details class="more"><summary>Rules link <small class="soft">optional, can be added later</small></summary>
       <label>PDF, Google Doc or Discord post <input class="field" name="rules_url" type="url" value={f0 ? str(f0, 'rules_url') : ''} placeholder="https://…" /></label>
     </details>
-    <p class="hint" style="margin:0">Only hosts see the event until you open sign-ups. Everything else is set on the next page.</p>
+    <p class="hint" style="margin:0">Only hosts see the event until you open sign-ups. Set the sign-up and start times on the next page.</p>
     <div><button class="btn primary">Create draft</button></div>
   </form>
 </Base>
