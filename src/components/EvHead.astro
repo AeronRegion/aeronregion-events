@@ -1,6 +1,7 @@
 ---
 // Event title, status and navigation (shared by every event page).
-// Tournaments: a numbered step path (Grant, 10 DEC 2026: "alphabet draw looks good. lets switch to it"; concept in
+// Tournaments: a side nav (Grant, 13 DEC 2026, layout B: 'the second one is good'): Event links, the steps as Play, Host tools.
+// Before that: a numbered step path (Grant, 10 DEC 2026: "alphabet draw looks good. lets switch to it"; concept in
 // claude-notes/websites/concepts/2026-12-10/1210-events-event-path). Each step shows the signed-in player's own state
 // and links to the page that step lives on. Draft leagues keep their tabs.
 import { runsEvent, regOpen, canUseDraftRoom, getEntry, type Ev } from '../lib/server';
@@ -60,17 +61,25 @@ const n = (i: number, s: Step) => (s.state === 'done' ? '✓' : String(i + 1));
   <p class="kicker">{ev.isLeague ? 'Draft League' : ev.rules.format}</p>
   <h1><a href={base} class="evtitle">{ev.name}</a></h1>
   <span class:list={['pill', shown]}>{STATUS[shown]}</span>
-  {!ev.isLeague && <span class="evlinks"><a href={base} aria-current={tab === 'overview' ? 'page' : undefined}>Info</a><a href={`${base}/players`} aria-current={tab === 'players' ? 'page' : undefined}>Players</a>{host && <a href={`${base}/manage`} aria-current={tab === 'manage' ? 'page' : undefined}>Host tools</a>}</span>}
 </div>
 {ev.isLeague ? (
   <nav class="tabs2" aria-label="Event">{leagueTabs.map(([k, href, label]) => <a href={href} class:list={{ on: tab === k }} aria-current={tab === k ? 'page' : undefined}>{label}</a>)}</nav>
 ) : (
-  <nav aria-label="Event steps"><ol class="evpath" style={`--steps:${steps.length}`}>
-    {steps.map((s, i) => {
-      const inner = <><span class="pn" aria-hidden="true">{n(i, s)}</span><b>{s.label}</b><small>{s.note}{s.at && <> <When iso={s.at} /></>}</small></>;
-      return <li class:list={[s.state, { here: pageStep === s.key }]} aria-current={s.state === 'now' ? 'step' : undefined}>
-        {s.href ? <a href={s.href} aria-current={pageStep === s.key ? 'page' : undefined}>{inner}</a> : <span>{inner}</span>}
-      </li>;
-    })}
-  </ol></nav>
+  <nav class="evside" aria-label="Event">
+    <p class="evs-h">Event</p>
+    {[['overview', base, 'Overview'], ['rules', `${base}#rules`, 'Rules'], ['pokemon', `${base}#pokemon`, 'Pokémon'], ['players', `${base}/players`, 'Players']].map(([k, href, label]) => (
+      <a class:list={['evs-i', { on: tab === k }]} href={href} aria-current={tab === k ? 'page' : undefined}>{label}</a>
+    ))}
+    <p class="evs-h">Play</p>
+    <ol class="evs-steps">
+      {steps.map((s, i) => {
+        const inner = <><span class="pn" aria-hidden="true">{n(i, s)}</span><span class="st"><b>{s.label}</b><small>{s.note}{s.at && <> <When iso={s.at} /></>}</small></span></>;
+        return <li class:list={[s.state, { on: pageStep === s.key }]} aria-current={s.state === 'now' ? 'step' : undefined}>
+          {s.href ? <a href={s.href} aria-current={pageStep === s.key ? 'page' : undefined}>{inner}</a> : <span>{inner}</span>}
+        </li>;
+      })}
+    </ol>
+    {host && <><p class="evs-h">Hosts</p><a class:list={['evs-i', { on: tab === 'manage' }]} href={`${base}/manage`} aria-current={tab === 'manage' ? 'page' : undefined}>Host tools</a></>}
+    <slot name="side" />
+  </nav>
 )}

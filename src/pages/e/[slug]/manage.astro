@@ -292,9 +292,8 @@ const hostAsked = lastAsk?.detail === 'asked' ? (lastAsk.ign || lastAsk.name) : 
 const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: ') ? lastAsk.detail.slice(11) : '';
 ---
 <Base title={`Manage: ${ev.name}`}>
-  <EvHead ev={ev} tab="manage" />
-  <div class="mgrid">
-  <aside class="mside">
+  <EvHead ev={ev} tab="manage">
+  <aside class="mside" slot="side">
     <nav class="mnav" aria-label="Manage sections">
       {[['status','Status'],['info','Event info'],['regulation','Regulation'],['format','Format'],['teams','Teams'],['bans','Ban list'],['draw','Draw'],['bracket','Bracket'],['players',`Players (${entries.length})`],['hosts','Hosts'],['history','History']].map(([k, l]) => <a href={`#${k === 'regulation' ? 'regulation' : 'm-' + k}`} data-sec={k === 'regulation' ? 'regulation' : 'm-' + k}>{l}</a>)}
     </nav>
@@ -309,6 +308,8 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
       <dt>Bracket</dt><dd>{({ single: 'Single elim', double: 'Double elim', swiss: 'Swiss', roundrobin: 'Round robin' } as any)[r.bracket.type] ?? r.bracket.type}, BO{r.bracket.bestOf}</dd>
     </dl>
   </aside>
+  </EvHead>
+  <div class="mgrid">
   <div class="stack mmain">
     <section class="panel nextstep" id="m-status">
       <p class="kicker" style="margin:0">Next step</p>

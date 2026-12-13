@@ -144,7 +144,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
       </section>}
       {ev.description && <section><h2>About</h2><p class="desc">{ev.description}</p></section>}
       {ev.rewards && <section><h2>Rewards</h2><ol class="podium">{ev.rewards.split('\n').filter((l) => l.trim()).map((r, i) => { const m = r.match(/^\s*([^:]{1,24}):\s*(.*)$/); return <li><span class="place">{m ? m[1] : (['1st', '2nd', '3rd', '4th', '5th'][i] ?? '')}</span><span class="player">{stripPlace(m ? m[2] : r)}</span></li>; })}</ol></section>}
-      {(evReg || hostBans.length > 0 || refused.length > 0 || allowedTiles.length > 0) && <section class="pokesec">
+      {(evReg || hostBans.length > 0 || refused.length > 0 || allowedTiles.length > 0) && <section class="pokesec" id="pokemon">
         <h2>Pokémon</h2>
         <div class="canuse">
           <label for="canuse">Can I use…?</label>
@@ -175,7 +175,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
       </section>}
     </div>
     <aside class="stack">
-      <div class="panel band rulescard">
+      <div class="panel band rulescard" id="rules">
         <h2>Rules</h2>
         <dl>{describe(ev.rules).filter(([k]) => SHOW.includes(k)).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
         {safeUrl(ev.rules_url) && <p ><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">Full rules document ↗</a></p>}

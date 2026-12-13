@@ -954,6 +954,7 @@ html[data-theme='dark'] #canuse-a.ok { color: #7fd99a; } html[data-theme='dark']
 .pk-i { display: flex; justify-content: space-between; gap: .5rem; width: 100%; padding: .3rem .55rem; font-size: .95rem; border: 0; border-left: 3px solid transparent; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .pk-i small { color: var(--ink-soft); font-size: .8rem; white-space: nowrap; }
 .pk-i:hover { background: var(--row); }
+a.pk-i { text-decoration: none; }
 .pk-i:active { background: color-mix(in srgb, var(--row) 80%, #000); }
 .pk-i:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 .pk-i.on { border-left-color: var(--brick); background: var(--row); font-weight: 600; }
@@ -977,4 +978,41 @@ html[data-theme='dark'] #canuse-a.ok { color: #7fd99a; } html[data-theme='dark']
   .pk-list { position: static; max-height: 15rem; border: 2px solid var(--ink); padding: .4rem; }
   .pk-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pk-head { flex-wrap: wrap; } .pk-use { margin-left: 0; }
+}
+
+/* Event pages: side nav (EvHead .evside; Grant, 13 DEC 2026, layout B). The page's own content fills the right column. */
+.evs-h { margin: .9rem 0 .2rem; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); }
+.evs-h:first-child { margin-top: 0; }
+.evs-i, .evs-steps a, .evs-steps li > span { display: flex; gap: .5rem; align-items: flex-start; padding: .32rem .55rem; color: var(--ink); text-decoration: none; border-left: 3px solid transparent; font-weight: 500; }
+.evs-i:hover, .evs-steps a:hover { background: var(--row); }
+.evs-i:active, .evs-steps a:active { background: color-mix(in srgb, var(--row) 80%, #000); }
+.evs-i:focus-visible, .evs-steps a:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+.evs-i.on, .evs-steps li.on > a, .evs-steps li.on > span { border-left-color: var(--brick); background: var(--row); font-weight: 700; }
+.evs-steps { list-style: none; margin: 0; padding: 0; }
+.evs-steps .pn { flex: none; display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; border: 2px solid var(--ink); font-weight: 800; font-size: .74rem; background: #fff; color: #2e1a20; margin-top: .05rem; }
+.evs-steps .st { display: grid; } .evs-steps b { font-weight: inherit; } .evs-steps li.on b { font-weight: 700; }
+.evs-steps small { color: var(--ink-soft); font-size: .78rem; line-height: 1.3; font-weight: 400; }
+.evs-steps .done .pn { background: var(--leaf); }
+.evs-steps .now .pn { background: var(--blossom); }
+.evs-steps .now b { font-weight: 700; }
+.evs-steps .later, .evs-steps .off { color: var(--ink-soft); }
+.evs-steps .later .pn, .evs-steps .off .pn { background: transparent; color: var(--ink-soft); border-color: var(--ink-soft); }
+.evs-steps .off b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.evside .mside { position: static; margin-top: 1rem; }
+@media (min-width: 901px) {
+  main.wrap:has(> .evside) { display: grid; grid-template-columns: 14rem minmax(0, 1fr); column-gap: 1.6rem; align-items: start; }
+  main.wrap:has(> .evside) > * { grid-column: 2; min-width: 0; }
+  main.wrap:has(> .evside) > .evhead { grid-column: 1 / -1; grid-row: 1; margin-bottom: 1rem; }
+  main.wrap:has(> .evside) > .evside { grid-column: 1; grid-row: 2 / span 40; position: sticky; top: calc(var(--hdr, 60px) + .8rem); max-height: calc(100vh - var(--hdr, 60px) - 1.6rem); overflow: auto; }
+  main.wrap:has(> .evside) .grid2 { grid-template-columns: minmax(0, 1fr); }
+  main.wrap:has(> .evside) .mgrid { display: block; }
+  main.wrap:has(> .evside) .bwrap { margin-left: 0 !important; max-width: 100% !important; }
+}
+@media (max-width: 900px) {
+  .evside { display: flex; flex-wrap: wrap; gap: .25rem; margin: .4rem 0 1.2rem; }
+  .evside .evs-h { display: none; }
+  .evside .evs-i, .evside .evs-steps a, .evside .evs-steps li > span { border: 2px solid var(--ink); border-left-width: 2px; padding: .25rem .5rem; background: var(--card); }
+  .evside .evs-i.on, .evside .evs-steps li.on > a { background: var(--blossom); color: #2e1a20; }
+  .evs-steps { display: contents; } .evs-steps small { display: none; } .evs-steps .pn { width: 1.15rem; height: 1.15rem; }
+  .evside .mside { width: 100%; }
 }
