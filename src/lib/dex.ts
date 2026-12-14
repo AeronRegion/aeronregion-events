@@ -64,3 +64,17 @@ export const formLabel = (m: Pick<Mon, 'b' | 'fo'>) => {
 };
 /** The base form named when it matters: "Landorus (Incarnate)". */
 export const exactLabel = (m: Mon) => (!m.fo && m.bf ? `${m.b} (${m.bf})` : formLabel(m));
+
+/** League tier lists write forms the way players say them ("Hisuian Arcanine", "Charizard Y", "BM Ursaluna"): map to the dex form. */
+const LREGION: Record<string, string> = { Alolan: 'Alola', Galarian: 'Galar', Hisuian: 'Hisui', Paldean: 'Paldea' };
+const SPECIAL: Record<string, string> = { 'BM Ursaluna': 'Ursaluna-Bloodmoon', 'Eternal Floette': 'Floette-Eternal', 'Lycanroc Midday': 'Lycanroc' };
+export function leagueMon(name: string): Mon | null {
+  const n = name.trim(); const direct = findMon(n); if (direct) return direct;
+  if (SPECIAL[n]) return findMon(SPECIAL[n]);
+  const rg = n.match(/^(Alolan|Galarian|Hisuian|Paldean) (\S+)(?: (.+))?$/);
+  if (rg) return findMon([rg[2], LREGION[rg[1]], rg[3]].filter(Boolean).join('-')) ?? findMon(`${rg[2]}-${LREGION[rg[1]]}`);
+  const mg = n.match(/^(.+) ([XYZ])$/);
+  if (mg) return findMon(`${mg[1]}-Mega-${mg[2]}`) ?? findMon(`${mg[1]}-Mega`);
+  if (/-M$/.test(n)) return findMon(n.slice(0, -2));
+  return null;
+}

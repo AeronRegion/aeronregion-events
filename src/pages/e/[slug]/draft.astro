@@ -5,6 +5,7 @@ import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import { getEvent, getDraft, saveDraft, freshBoard, canUseDraftRoom, uid, log } from '../../../lib/server';
 import { str, bool, num, msg } from '../../../lib/page';
+import { leagueMon, boxIcon, SPR } from '../../../lib/dex';
 import { addTeam, removeTeam, renameTeam, setBoard, parseBoard, boardText, startDraft, makePick, undoPick, suggestChange, resolveSuggestion, resetDraft, slotAt, totalPicks, teamPicks, pointsUsed, takenBy, type Result, type DraftState } from '../../../lib/draft';
 
 const ev = await getEvent(Astro.params.slug!);
@@ -51,6 +52,13 @@ const budget = cfg.draft.style === 'points' ? cfg.draft.budget : null;
 const open = state.suggestions.filter((s) => s.status === 'open');
 const tierPts = (t: string) => cfg.tiers.find((x) => x.name === t)?.points ?? null;
 const monOptions = state.board.flatMap((t) => t.mons);
+// Board grid (Grant, 13 DEC 2026, design B): one column per team in round-1 order, one row per round
+const cols = state.roundOrders[0]?.length ? state.roundOrders[0] : state.teams.map((t) => t.id);
+const pickNo = new Map<string, number>();
+for (let k = 0; k < total; k++) { const sl = slotAt(state, k); if (sl) pickNo.set(`${sl.round}:${sl.team}`, k + 1); }
+const COLORS = ['#e06b8b', '#5b8def', '#e0a23b', '#4fb38a', '#9b6be0', '#e0703b', '#3bb5c9', '#8a8f2e', '#c95b5b', '#5bc98f', '#c9a95b', '#7a7ae0', '#e05bb8', '#5b9ec9', '#a0c95b', '#c97a5b'];
+const color = (id: string) => COLORS[Math.max(0, state.teams.findIndex((t) => t.id === id)) % COLORS.length];
+const FBJS = "if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.classList.add('fb')}";
 ---
 <Base title={`${ev.name}: draft room`}>
   <EvHead ev={ev} tab="draft" />
@@ -106,44 +114,43 @@ const monOptions = state.board.flatMap((t) => t.mons);
   )}
 
   {state.status !== 'setup' && (
-    <div class="dr-grid">
-      <section class="panel dr-board">
-        <h2>Board</h2>
-        {state.status === 'live' ? (
-          <>
-            <div class="dr-tools">
-              <input class="field" id="filter" type="search" placeholder="Find a Pokémon…" autocomplete="off" aria-label="Find a Pokémon" />
-              <label class="check"><input type="checkbox" form="pickform" name="override" /> Admin override: ignore the points and tier rules for this pick</label>
-            </div>
-            <form method="post" id="pickform"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="pick" />
-              {state.board.map((t) => t.mons.length > 0 && (
-                <div class="dr-tier" data-tier>
-                  <h3>{t.tier}{tierPts(t.tier) !== null && <span class="soft"> · {tierPts(t.tier)} pts</span>} <span class="soft dr-small">{left(t.tier)} left</span></h3>
-                  <div class="dr-mons">{t.mons.map((m) => { const by = takenBy(state, m); return by ? <span class="dr-mon taken" title={`Pick ${by.n}: ${team(by.team)?.name}`} data-mon={m}>{m}</span> : <button class="dr-mon" name="mon" value={m} data-mon={m}>{m}</button>; })}</div>
-                </div>
-              ))}
-            </form>
-          </>
-        ) : <p class="soft">The draft is finished. Use Undo last pick to reopen it, or suggest changes below.</p>}
-      </section>
-
-      <div class="dr-side">
-        <section class="panel">
-          <h2>Teams</h2>
-          {slot && <p class="soft dr-small" style="margin-top:0">Next: {[1, 2, 3].map((i) => team(slotAt(state, n + i)?.team ?? '')?.name).filter(Boolean).join(' → ') || 'last pick'}</p>}
-          {state.teams.map((t) => {
-            const ps = teamPicks(state, t.id), used = pointsUsed(state, t.id);
-            return (
-              <div class:list={['dr-team', { turn: slot?.team === t.id }]}>
-                <h3>{t.name}{t.coach && <span class="soft"> · {t.coach}</span>} <span class="soft dr-small">{ps.length}/{cfg.draft.teamSize}{budget !== null ? ` · ${used}/${budget} pts` : ''}</span></h3>
-                {ps.length ? <ol start="1" class="dr-picks">{ps.map((p) => <li><b>{p.mon}</b> <span class="soft dr-small">{p.tier}{budget !== null ? ` · ${p.points}` : ''}{p.override ? ' · override' : ''} · #{p.n}</span></li>)}</ol> : <p class="soft dr-small" style="margin:.2rem 0 0">No picks yet.</p>}
-              </div>
-            );
-          })}
-        </section>
-      </div>
-    </div>
+    <section class="panel db-wrap" aria-label="Draft board">
+      <table class="db" style={`--cols:${cols.length}`}>
+        <thead><tr><th class="db-rd">Rd</th>{cols.map((id) => { const t = team(id)!; const ps = teamPicks(state, id); return (
+          <th style={`--c:${color(id)}`} class:list={{ turn: slot?.team === id }}><b>{t.name}</b><small>{t.coach && <>{t.coach} · </>}{ps.length}/{cfg.draft.teamSize}{budget !== null ? ` · ${budget - pointsUsed(state, id)} pts left` : ''}</small></th>); })}</tr></thead>
+        <tbody>{Array.from({ length: cfg.draft.teamSize }, (_, r) => (
+          <tr><th class="db-rd">{r + 1}</th>{cols.map((id) => { const p = teamPicks(state, id)[r]; const no = pickNo.get(`${r + 1}:${id}`); const now = !!slot && slot.round === r + 1 && slot.team === id; const mm = p ? leagueMon(p.mon) : null; return (
+            <td class:list={{ now, done: !!p }} style={`--c:${color(id)}`} title={p ? `Pick ${p.n}${p.override ? ' (override)' : ''}` : undefined}>
+              {p ? <>{mm && <img src={boxIcon(mm)} data-fb={`${SPR}/pokemon/${mm.a}.png`} alt="" width="40" height="30" loading="lazy" onerror={FBJS} />}<span>{p.mon}</span><small>{p.tier}{budget !== null ? ` · ${p.points}` : ''}</small></>
+                : now ? <span class="db-now">On the clock</span> : <small class="soft">{no ? `#${no}` : ''}</small>}
+            </td>); })}</tr>
+        ))}</tbody>
+      </table>
+    </section>
   )}
+
+  {state.status === 'live' && (
+    <section class="panel db-pool">
+      <div class="db-pooltop">
+        <h2>Available</h2>
+        <input class="field" id="filter" type="search" placeholder="Find a Pokémon…" autocomplete="off" aria-label="Find a Pokémon" />
+        <label class="check"><input type="checkbox" form="pickform" name="override" /> Admin override (ignore points and tier rules)</label>
+      </div>
+      <div class="db-tabs" role="tablist" aria-label="Tiers">
+        <button type="button" class="btn on" data-tier="">All</button>
+        {state.board.filter((t) => t.mons.length).map((t) => <button type="button" class="btn" data-tier={t.tier}>{t.tier} <small>{left(t.tier)}</small></button>)}
+      </div>
+      <form method="post" id="pickform"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="pick" />
+        <div class="db-avail">{state.board.flatMap((t) => t.mons.filter((m) => !takenBy(state, m)).map((m) => { const mm = leagueMon(m); return (
+          <button class="db-a" name="mon" value={m} data-t={t.tier} data-n={m.toLowerCase()} onclick={`return confirm('Draft ${m.replace(/'/g, '')} to ${(slot ? team(slot.team)?.name ?? '' : '').replace(/'/g, '')}?')`}>
+            {mm ? <img src={boxIcon(mm)} data-fb={`${SPR}/pokemon/${mm.a}.png`} alt="" width="40" height="30" loading="lazy" onerror={FBJS} /> : <span class="db-noimg"></span>}
+            <span>{m}</span><small>{t.tier}{tierPts(t.tier) !== null ? ` · ${tierPts(t.tier)} pts` : ''}</small>
+          </button>); }))}</div>
+        <p class="soft db-none" hidden>No Pokémon match.</p>
+      </form>
+    </section>
+  )}
+  {state.status === 'done' && <p class="soft">The draft is finished. Use Undo last pick to reopen it, or suggest changes below.</p>}
 
   {state.picks.length > 0 && (
     <section class="panel">
@@ -226,20 +233,46 @@ const monOptions = state.board.flatMap((t) => t.mons);
   .dr-log li { padding: .15rem 0; }
   .dr-log summary { cursor: pointer; font-size: .85rem; color: var(--ink-soft); }
   .dr-log details { margin-top: .3rem; }
-  @media (max-width: 900px) { .dr-grid { grid-template-columns: 1fr; } .dr-side { order: -1; } }
+  .db-wrap { padding: 0; overflow-x: auto; }
+  .db { border-collapse: collapse; width: 100%; table-layout: fixed; min-width: calc(2.6rem + var(--cols, 8) * 7.5rem); font-size: .82rem; }
+  .db th, .db td { border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent); padding: .25rem .2rem; text-align: center; vertical-align: middle; }
+  .db td { height: 3.7rem; }
+  .db thead th { border-top: 6px solid var(--c); padding: .45rem .3rem; font-weight: 400; }
+  .db thead th b { display: block; font-size: .86rem; font-weight: 700; overflow-wrap: anywhere; }
+  .db thead th small { color: var(--ink-soft); font-size: .74rem; }
+  .db thead th.turn { background: var(--blossom); color: #2e1a20; } .db thead th.turn small { color: #2e1a20; }
+  .db .db-rd { width: 2.6rem; color: var(--ink-soft); font-weight: 600; } .db thead .db-rd { border-top-color: transparent; }
+  .db td.done { background: color-mix(in srgb, var(--c) 18%, transparent); }
+  .db td img { display: block; margin: 0 auto -.15rem; width: 40px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+  .db td img.fb, .db-a img.fb { height: 40px; margin: -5px auto -.4rem; image-rendering: auto; }
+  .db td span { display: block; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+  .db td small { color: var(--ink-soft); font-size: .72rem; }
+  .db td.now { background: var(--blossom); outline: 3px solid var(--c); outline-offset: -3px; color: #2e1a20; }
+  .db-now { font-weight: 700; }
+  .db-pooltop { display: flex; gap: .8rem 1.2rem; align-items: center; flex-wrap: wrap; margin-bottom: .6rem; }
+  .db-pooltop h2 { margin: 0; } .db-pooltop .field { max-width: 15rem; }
+  .db-tabs { display: flex; gap: .3rem; flex-wrap: wrap; margin-bottom: .8rem; }
+  .db-tabs .btn { padding: .2rem .55rem; font-size: .85rem; } .db-tabs .btn small { opacity: .7; } .db-tabs .btn.on { background: var(--blossom); color: #2e1a20; }
+  .db-avail { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: .4rem; }
+  .db-a { display: grid; justify-items: center; gap: .05rem; padding: .3rem .2rem; border: 2px solid var(--ink); background: var(--card); font: 600 .8rem var(--font-ui); color: var(--ink); cursor: pointer; box-shadow: 0 2px 0 var(--ink); text-align: center; }
+  .db-a:hover { background: var(--blossom); color: #2e1a20; } .db-a:active { transform: translateY(2px); box-shadow: none; } .db-a:focus-visible { outline: 3px solid #59c4fb; outline-offset: 1px; }
+  .db-a img { width: 40px; height: 30px; object-fit: contain; image-rendering: pixelated; } .db-noimg { height: 30px; }
+  .db-a small { color: var(--ink-soft); font-weight: 400; font-size: .7rem; } .db-a:hover small { color: #2e1a20; }
   @media (max-width: 640px) { .dr-row .btn { flex: 1 1 auto; } }
 </style>
 <script>
-  // Filter the board as you type (no data leaves the page) and tick the pick clock down from the server's deadline.
+  // Filter the available Pokémon by name and tier (no data leaves the page) and tick the pick clock down from the server's deadline.
   const q = document.getElementById('filter') as HTMLInputElement | null;
-  q?.addEventListener('input', () => {
-    const k = q.value.toLowerCase().replace(/[^a-z0-9]/g, '');
-    document.querySelectorAll<HTMLElement>('[data-tier]').forEach((t) => {
-      let any = false;
-      t.querySelectorAll<HTMLElement>('[data-mon]').forEach((m) => { const hit = !k || (m.dataset.mon ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').includes(k); m.hidden = !hit; any ||= hit; });
-      t.hidden = !any;
-    });
-  });
+  let tier = '';
+  const apply = () => {
+    const k = (q?.value ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''); let n = 0;
+    document.querySelectorAll<HTMLElement>('.db-a').forEach((b) => { const hit = (!tier || b.dataset.t === tier) && (!k || (b.dataset.n ?? '').replace(/[^a-z0-9]/g, '').includes(k)); b.hidden = !hit; if (hit) n++; });
+    const none = document.querySelector<HTMLElement>('.db-none'); if (none) none.hidden = n > 0;
+  };
+  q?.addEventListener('input', apply);
+  document.querySelectorAll<HTMLButtonElement>('.db-tabs .btn').forEach((b) => b.addEventListener('click', () => {
+    tier = b.dataset.tier ?? ''; document.querySelectorAll('.db-tabs .btn').forEach((x) => x.classList.toggle('on', x === b)); apply();
+  }));
   const c = document.querySelector<HTMLElement>('[data-deadline]');
   if (c) {
     const end = Date.parse(c.dataset.deadline!);
