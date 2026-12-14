@@ -27,7 +27,7 @@ export const regOption = (r: Reg) => {
 /** Picker group names with VGC spelled out once. */
 export const groupLabel = (g: string) => g.replace(/^VGC:/, 'VGC (Video Game Championships):');
 export const regLabel = (r: Reg) => `${r.name}${r.group.startsWith('Smogon') ? '' : ` (${r.group.replace('VGC: ', '')})`}`;
-export const GAME_NAME = { sv: 'Scarlet & Violet', champions: 'Pokémon Champions' } as const;
+export const GAME_NAME = { sv: 'Scarlet & Violet', champions: 'Pokémon Champions', natdex: 'National Dex' } as const;
 
 // Fast lookups (the Worker checks 1,000+ Pokémon per page)
 const cache = new Map<string, { pool: Set<string>; items: Set<string> }>();
