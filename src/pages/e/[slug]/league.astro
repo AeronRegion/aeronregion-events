@@ -2,9 +2,10 @@
 // Draft League settings (commissioners / hosts / admins): event info, status, and every template setting.
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, db, runsEvent, canUseDraftRoom, log } from '../../../lib/server';
-import { TEMPLATES, normalizeLeague, templateById, type LeagueConfig } from '../../../lib/league';
+import { getEvent, db, runsEvent, canUseDraftRoom, log, getDraft } from '../../../lib/server';
+import { TEMPLATES, normalizeLeague, templateById, seasonWeeks, weekAt, bpwIn, type LeagueConfig } from '../../../lib/league';
 import { str, num, bool, msg, localToIso, safeUrl } from '../../../lib/page';
+import { fmtDate } from '../../../lib/fmt';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
@@ -40,7 +41,7 @@ if (Astro.request.method === 'POST') {
   if (a === 'info') {
     const name = str(f, 'name').slice(0, 80);
     if (!name) return Astro.redirect(msg(Astro.url, 'Give the league a name.', 'bad'));
-    await set('name = ?, description = ?, rules_url = ?, starts_at = ?, reg_closes_at = ?', name, str(f, 'description').slice(0, 4000), safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), tz), localToIso(str(f, 'closes'), tz));
+    await set('name = ?, description = ?, rules_url = ?, starts_at = ?', name, str(f, 'description').slice(0, 4000), safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), tz)); // leagues only need a start date (Grant, 14 DEC 2026)
     await log(ev.id, user!.id, 'info', name);
     return Astro.redirect(msg(Astro.url, 'Saved.'));
   }
@@ -53,14 +54,28 @@ if (Astro.request.method === 'POST') {
       caps: rows(str(f, 'caps')).map((l) => { const [t, m] = l.split(':'); return { tiers: t.split('/').map((x) => x.trim()), max: Number(m) }; }),
       slots: rows(str(f, 'slots')).map((l) => { const [t, m] = l.split(':'); return { tier: t.trim(), count: Number(m) }; }),
       transactions: { freeAgentsSeason: str(f, 'faSeason') || null, freeAgentsWeek: str(f, 'faWeek') || null, stacking: bool(f, 'stack'), tradesSeason: str(f, 'trSeason') || null, tradesUntilWeek: str(f, 'trUntil') || null, tradeTierRange: str(f, 'trRange') || null, holdDays: num(f, 'hold'), noRepeat: bool(f, 'norepeat'), approval: str(f, 'approval') },
-      season: { weeks: num(f, 'weeks'), battlesPerWeek: num(f, 'bpw'), battle: str(f, 'battle'), bring: num(f, 'bring'), pick: num(f, 'pick'), bestOf: num(f, 'bo'), mega: str(f, 'mega'), playoffTeams: num(f, 'playoffs'), divisions: num(f, 'divs') },
+      season: { weeks: str(f, 'weeks') || null, battlesPerWeek: num(f, 'bpw'), changes: c.season.changes, battle: str(f, 'battle'), bring: num(f, 'bring'), pick: num(f, 'pick'), bestOf: num(f, 'bo'), mega: str(f, 'mega'), playoffTeams: num(f, 'playoffs'), divisions: num(f, 'divs') },
       notes: str(f, 'notes'),
     });
     await set('league_json = ?', JSON.stringify(next)); await log(ev.id, user!.id, 'league settings', '');
     return Astro.redirect(msg(Astro.url, 'Settings saved.'));
   }
+  if (a === 'bpwchange' || a === 'bpwremove') {
+    // Mid-season change of battles per week from a given week on (Grant, 14 DEC 2026); earlier weeks keep what they had
+    const wk = num(f, 'from');
+    const changes = c.season.changes.filter((x) => x.fromWeek !== wk);
+    if (a === 'bpwchange') changes.push({ fromWeek: wk, battlesPerWeek: num(f, 'bpw') });
+    const next = normalizeLeague({ ...c, season: { ...c.season, changes } });
+    await set('league_json = ?', JSON.stringify(next)); await log(ev.id, user!.id, 'league settings', a === 'bpwchange' ? `${num(f, 'bpw')} battles a week from week ${wk}` : `removed change from week ${wk}`);
+    return Astro.redirect(msg(Astro.url, a === 'bpwchange' ? `From week ${wk}: ${num(f, 'bpw')} battle${num(f, 'bpw') === 1 ? '' : 's'} a week.` : 'Change removed.'));
+  }
   return Astro.redirect(msg(Astro.url, 'Nothing to do.', 'bad'));
 }
+const teamsN = (await getDraft(ev)).state.teams.length;
+const weeksN = seasonWeeks(c.season, teamsN);
+const nowWeek = weekAt(ev.starts_at);
+const endIso = ev.starts_at && weeksN ? new Date(Date.parse(ev.starts_at) + weeksN * 7 * 864e5).toISOString() : null;
+const lengthLine = weeksN === null ? 'Add teams in the draft room and the season length works itself out.' : `${weeksN} week${weeksN === 1 ? '' : 's'}${c.season.weeks === null ? ` so each of the ${teamsN} teams plays the other ${teamsN - 1} once` : ' (set by hand)'}${endIso ? '; regular season ends around ' : ''}`;
 const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('bad');
 const STATUSES: [string, string][] = [['draft', 'Hidden (draft)'], ['open', 'Open for sign-ups'], ['closed', 'Sign-ups closed'], ['live', 'Season running'], ['done', 'Finished']];
 ---
@@ -77,16 +92,26 @@ const STATUSES: [string, string][] = [['draft', 'Hidden (draft)'], ['open', 'Ope
     <p class="soft" style="margin:.6rem 0 0">Hidden leagues are only visible to commissioners. {canUseDraftRoom(user, ev) ? <>The <a href={`${base}/draft`}>draft room</a> is open to you (admins and co-hosts only for now).</> : 'The draft room is being built by the admins first; coaches get it later.'}</p>
   </section>
 
+  <section class="panel" style="margin-bottom:1.5rem">
+    <h2>During the season</h2>
+    <p class="soft" style="margin-top:0">You can change any setting below at any time; it applies from the next battle. Battles per week can change from a given week on, and earlier weeks keep what they had.{nowWeek > 0 && <> It is week <b>{nowWeek}</b> now ({bpwIn(c.season, nowWeek)} battle{bpwIn(c.season, nowWeek) === 1 ? '' : 's'} a week).</>}</p>
+    <form method="post" class="row" style="gap:.6rem;align-items:end;flex-wrap:wrap">
+      <input type="hidden" name="action" value="bpwchange" />
+      <label>From week <input class="field" type="number" name="from" min="2" max="52" value={Math.max(2, nowWeek + 1)} style="width:5.5rem" /></label>
+      <label>Battles per week <input class="field" type="number" name="bpw" min="1" max="7" value={bpwIn(c.season, nowWeek + 1)} style="width:5.5rem" /></label>
+      <button class="btn primary">Change</button>
+    </form>
+    {c.season.changes.length > 0 && <ul class="chg">{c.season.changes.map((x) => <li>From week {x.fromWeek}: {x.battlesPerWeek} battle{x.battlesPerWeek === 1 ? '' : 's'} a week <form method="post" style="display:inline"><input type="hidden" name="action" value="bpwremove" /><input type="hidden" name="from" value={x.fromWeek} /><button class="btn sm">Remove</button></form></li>)}</ul>}
+    <p class="soft" style="margin:.6rem 0 0">Season length: {lengthLine}{endIso && <b>{fmtDate(endIso)}</b>}{!ev.starts_at && ' (set a start date under League info)'}.</p>
+  </section>
+
   <form method="post" class="panel form" style="margin-bottom:1.5rem">
     <h2>League info</h2>
     <input type="hidden" name="action" value="info" /><input type="hidden" name="tz" />
     <label>Name <input class="field" name="name" required maxlength="80" value={ev.name} /></label>
     <label>About <small>shown on the league page</small><textarea class="field" name="description" rows="4" maxlength="4000">{ev.description}</textarea></label>
     <label>Rules link <small>optional: PDF, Google Doc or Discord post</small><input class="field" name="rules_url" type="url" value={ev.rules_url} placeholder="https://…" /></label>
-    <div class="two">
-      <label>Sign-ups close <input class="field" type="datetime-local" name="closes" data-iso={ev.reg_closes_at ?? ''} /></label>
-      <label>Draft / season starts <small>your local time</small><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></label>
-    </div>
+    <label style="max-width:20rem">Season starts <small>your local time; the end works itself out</small><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></label>
     <div><button class="btn primary">Save info</button></div>
   </form>
 
@@ -151,7 +176,7 @@ const STATUSES: [string, string][] = [['draft', 'Hidden (draft)'], ['open', 'Ope
 
     <h3>Season</h3>
     <div class="two">
-      <label>Weeks <input class="field" type="number" name="weeks" min="1" max="30" value={c.season.weeks} /></label>
+      <label>Weeks <small>leave blank: every team plays every other once</small><input class="field" type="number" name="weeks" min="1" max="52" value={opt(c.season.weeks)} placeholder={weeksN ? `Auto (${weeksN})` : 'Auto'} /></label>
       <label>Battles per week <input class="field" type="number" name="bpw" min="1" max="7" value={c.season.battlesPerWeek} /></label>
     </div>
     <div class="two">

@@ -31,7 +31,7 @@ const leagues = all.filter((e) => kindOf(e) === 'draft-league');
 const kinds: [string | null, [string, Row[]][]][] = leagues.length
   ? [['Tournaments', groupsOf(all.filter((e) => kindOf(e) !== 'draft-league'), false)], ['Draft Leagues', groupsOf(leagues, true)]]
   : [[null, groupsOf(all, false)]];
-const leagueLine = (e: Row) => { try { const c = normalizeLeague(JSON.parse((e as Row & { league_json?: string }).league_json ?? '{}')); return `Draft League · ${templateById(c.template)?.label ?? 'Custom'} · ${c.season.weeks} weeks`; } catch { return 'Draft League'; } };
+const leagueLine = (e: Row) => { try { const c = normalizeLeague(JSON.parse((e as Row & { league_json?: string }).league_json ?? '{}')); return `Draft League · ${templateById(c.template)?.label ?? 'Custom'} · ${c.season.weeks === null ? `${c.season.battlesPerWeek} battles a week` : `${c.season.weeks} weeks`}`; } catch { return 'Draft League'; } };
 const format = (e: Row) => { try { const r = normalizeRules(JSON.parse(e.rules_json)); return [r.format, { letters: 'Letter draw', types: 'Type draw', colors: 'Color draw', none: '' }[r.draw.kind]].filter(Boolean).join(' · '); } catch { return ''; } };
 // Upcoming events are shown as big cards (Grant, 09 DEC 2026: "make it more intriguing to see the new events"); past events show their winner.
 const soon = all.filter((e) => ['open', 'closed', 'live'].includes(e.status));

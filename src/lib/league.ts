@@ -36,7 +36,9 @@ export type Transactions = {
   approval: 'commissioner' | 'automatic';
 };
 export type Season = {
-  weeks: number; battlesPerWeek: number; battle: BattleStyle; bring: number; pick: number;
+  // weeks: null = worked out from the teams (Grant, 14 DEC 2026: "the end of the draft works itself out"): every team plays every other once
+  // changes: mid-season battles-per-week changes, each from a week on (Grant, 14 DEC 2026: hosts change things mid season)
+  weeks: number | null; battlesPerWeek: number; changes: { fromWeek: number; battlesPerWeek: number }[]; battle: BattleStyle; bring: number; pick: number;
   bestOf: 1 | 3; mega: 'allowed' | 'only' | 'banned'; playoffTeams: number; divisions: number;
 };
 export type LeagueConfig = {
@@ -56,7 +58,7 @@ const base = (): LeagueConfig => ({
   draft: { style: 'free', order: 'snake', teamSize: 10, teamMin: null, budget: null, pickSeconds: [240, 240], fallback: 'skip', evolutionLine: true, graceHours: 24, prepDays: 7 },
   tiers: [], caps: [], slots: [],
   transactions: { freeAgentsSeason: null, freeAgentsWeek: 1, stacking: false, tradesSeason: null, tradesUntilWeek: null, tradeTierRange: null, holdDays: 0, noRepeat: true, approval: 'commissioner' },
-  season: { weeks: 5, battlesPerWeek: 2, battle: 'doubles', bring: 6, pick: 4, bestOf: 1, mega: 'allowed', playoffTeams: 4, divisions: 1 },
+  season: { weeks: null, battlesPerWeek: 2, changes: [], battle: 'doubles', bring: 6, pick: 4, bestOf: 1, mega: 'allowed', playoffTeams: 4, divisions: 1 },
   notes: '',
 });
 const make = (o: { draft?: Partial<Draft>; tiers?: Tier[]; caps?: Cap[]; slots?: Slot[]; transactions?: Partial<Transactions>; season?: Partial<Season>; notes?: string; template: string }): LeagueConfig => {
@@ -71,13 +73,13 @@ export const TEMPLATES: Template[] = [
     config: () => make({ template: 's1', tiers: S1_TIERS,
       draft: { style: 'points', order: 'snake', teamSize: 10, budget: 110, pickSeconds: [420, 240], fallback: 'wheel', evolutionLine: true, graceHours: 24, prepDays: 7 },
       transactions: { freeAgentsSeason: 6, freeAgentsWeek: null, tradesUntilWeek: 6, tradeTierRange: 1, noRepeat: true },
-      season: { weeks: 6, battlesPerWeek: 2, battle: 'doubles', bring: 6, pick: 4, playoffTeams: 4 },
+      season: { battlesPerWeek: 2, battle: 'doubles', bring: 6, pick: 4, playoffTeams: 4 },
       notes: 'Points left after the draft can be spent on free agents, but a team can never go over 120 points. Pokémon from the fill-in wheel get no refund when dropped.' }) },
-  { id: 's2', label: 'Aeron Region Season 2 (no points, cap)', source: 'Aeron Region', blurb: 'Tiers S to D with a cap of 4 from S/A/B combined, the rest unlimited. 5 weeks, 2 battles a week, 1 free agent a week that does not stack.',
+  { id: 's2', label: 'Aeron Region Season 2 (no points, cap)', source: 'Aeron Region', blurb: 'Tiers S to D with a cap of 4 from S/A/B combined, the rest unlimited. 2 battles a week, 1 free agent a week that does not stack.',
     config: () => make({ template: 's2', tiers: T(['S', 'A', 'B', 'C', 'D']), caps: [{ tiers: ['S', 'A', 'B'], max: 4 }],
       draft: { style: 'cap', order: 'snake', teamSize: 10, pickSeconds: [240, 240], fallback: 'queue' },
       transactions: { freeAgentsWeek: 1, stacking: false, tradesSeason: null, holdDays: 7, tradeTierRange: null },
-      season: { weeks: 5, battlesPerWeek: 2, bring: 6, pick: 4, mega: 'only' },
+      season: { battlesPerWeek: 2, bring: 6, pick: 4, mega: 'only' },
       notes: 'A Pokémon you trade for is held for a week before it can play.' }) },
   { id: 'smogon-points', label: 'Smogon standard (points)', source: 'Smogon', blurb: 'The common Smogon format: about 100 points, 9 to 11 Pokémon, snake draft. A coach may stop early and keep points unspent.',
     config: () => make({ template: 'smogon-points', tiers: T(['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4', 'Tier 5', 'Tier 6'], [20, 16, 12, 8, 4, 1]),
@@ -138,7 +140,8 @@ export function normalizeLeague(raw: unknown): LeagueConfig {
       approval: oneOf(t.approval, ['commissioner', 'automatic'], 'commissioner'),
     },
     season: {
-      weeks: int(s.weeks, 1, 30, 5), battlesPerWeek: int(s.battlesPerWeek, 1, 7, 2), battle: oneOf(s.battle, ['singles', 'doubles', 'vgc'], 'doubles'),
+      weeks: nint(s.weeks, 1, 52, null), battlesPerWeek: int(s.battlesPerWeek, 1, 7, 2),
+      changes: (Array.isArray(s.changes) ? s.changes : []).map((x: any) => ({ fromWeek: int(x?.fromWeek, 2, 52, 2), battlesPerWeek: int(x?.battlesPerWeek, 1, 7, 2) })).sort((a: any, b: any) => a.fromWeek - b.fromWeek).filter((x: any, i: number, a: any[]) => i === a.length - 1 || a[i + 1].fromWeek !== x.fromWeek).slice(0, 20), battle: oneOf(s.battle, ['singles', 'doubles', 'vgc'], 'doubles'),
       bring: int(s.bring, 1, 6, 6), pick: Math.min(int(s.pick, 1, 6, 4), int(s.bring, 1, 6, 6)), bestOf: s.bestOf === 3 ? 3 : 1,
       mega: oneOf(s.mega, ['allowed', 'only', 'banned'], 'allowed'), playoffTeams: int(s.playoffTeams, 0, 32, 4), divisions: int(s.divisions, 1, 8, 1),
     },
@@ -168,7 +171,7 @@ export function describeLeague(c: LeagueConfig): [string, string][] {
   out.push(['Free agents', (fa.join(', ') || 'No limit') + (d.graceHours ? `; unlimited for ${d.graceHours} hours after the draft` : '')]);
   out.push(['Trades', [t.tradesSeason === null ? 'No limit' : `${plural(t.tradesSeason, 'trade')} a season`, t.tradesUntilWeek ? `until week ${t.tradesUntilWeek}` : '', t.tradeTierRange !== null ? `within ${plural(t.tradeTierRange, 'tier')} of each other` : '', t.holdDays ? `a new Pokémon is held ${plural(t.holdDays, 'day')}` : ''].filter(Boolean).join(', ')]);
   out.push(['Approval', t.approval === 'commissioner' ? 'A commissioner approves every free agent move and trade' : 'Moves that follow the rules go through automatically']);
-  out.push(['Season', `${plural(s.weeks, 'week')}, ${plural(s.battlesPerWeek, 'battle')} a week${s.divisions > 1 ? `, ${s.divisions} divisions` : ''}${s.playoffTeams ? `, top ${s.playoffTeams} make playoffs` : ''}`]);
+  out.push(['Season', `${s.weeks === null ? 'Every team plays every other once' : plural(s.weeks, 'week')}, ${plural(s.battlesPerWeek, 'battle')} a week${s.changes.map((x) => ` (${x.battlesPerWeek} from week ${x.fromWeek})`).join('')}${s.divisions > 1 ? `, ${s.divisions} divisions` : ''}${s.playoffTeams ? `, top ${s.playoffTeams} make playoffs` : ''}`]);
   out.push(['Battles', `${{ singles: 'Singles', doubles: 'Doubles', vgc: 'VGC' }[s.battle]}, bring ${s.bring} pick ${s.pick}, best of ${s.bestOf}${s.mega === 'only' ? ', Megas only (no Terastallizing)' : s.mega === 'banned' ? ', no Megas' : ''}`]);
   return out;
 }
@@ -182,7 +185,7 @@ export function templateFacts(c: LeagueConfig): { draft: string; team: string; b
     draft,
     team: d.teamMin ? `${d.teamMin}–${d.teamSize} Pokémon` : `${d.teamSize} Pokémon`,
     battles: `${{ singles: 'Singles', doubles: 'Doubles', vgc: 'VGC' }[s.battle]} ${s.bring === s.pick ? `${s.bring}v${s.bring}` : `bring ${s.bring} pick ${s.pick}`}${s.bestOf === 3 ? ', Bo3' : ''}`,
-    season: `${s.weeks} weeks, ${s.battlesPerWeek}/week`,
+    season: `${s.weeks === null ? 'Round robin' : `${s.weeks} weeks`}, ${s.battlesPerWeek}/week`,
   };
 }
 
@@ -196,3 +199,16 @@ export function checkRoster(c: LeagueConfig, picks: { tier: string; points: numb
   for (const s of c.slots) { const n = picks.filter((p) => p.tier === s.tier).length; if (n > s.count) errs.push(`At most ${s.count} ${s.tier} Pokémon (you have ${n}).`); }
   return errs;
 }
+
+/** Battles per week in a given week (1-based), after mid-season changes. */
+export const bpwIn = (s: Season, week: number) => s.changes.filter((x) => x.fromWeek <= week).at(-1)?.battlesPerWeek ?? s.battlesPerWeek;
+/** Regular-season length: the set number of weeks, or enough weeks for every team to play every other once. */
+export function seasonWeeks(s: Season, teams: number): number | null {
+  if (s.weeks !== null) return s.weeks;
+  if (teams < 2) return null;
+  let left = teams - 1, w = 0;
+  while (left > 0 && w < 104) { w++; left -= bpwIn(s, w); }
+  return w;
+}
+/** The week a date falls in (1 = the first 7 days from the start), or 0 before the start. */
+export const weekAt = (startIso: string | null, at = new Date()) => { if (!startIso) return 0; const d = (at.getTime() - Date.parse(startIso)) / 864e5; return d < 0 ? 0 : Math.floor(d / 7) + 1; };
