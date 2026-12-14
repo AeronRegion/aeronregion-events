@@ -971,7 +971,8 @@ a.pk-i { text-decoration: none; }
 .pk-gr h4, .pk-gr summary { font-size: 1rem; font-weight: 600; margin: 0 0 .3rem; }
 .pk-gr summary { cursor: pointer; }
 .pk-ic { display: flex; flex-wrap: wrap; }
-.pk-ic img { width: 40px; height: 30px; image-rendering: pixelated; }
+.pk-ic img { width: 40px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+.pk-ic img.fb { height: 40px; margin: -5px 0; image-rendering: auto; }
 .pk-link { margin: 1rem 0 0; }
 @media (max-width: 760px) {
   .lpk { grid-template-columns: 1fr; }

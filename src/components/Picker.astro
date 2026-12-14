@@ -47,9 +47,10 @@ const enc = (icons: PickIcon[]) => icons.map(([a, n]) => `${a}|${n}`).join(',');
 </div>
 <script>
   const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/';
+  const FB = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'; // Gen 9 and new forms have no box icon: front sprite, like ARdex
   const fill = (el: HTMLElement) => {
     if (el.dataset.done || !el.dataset.ic) return; el.dataset.done = '1';
-    el.innerHTML = el.dataset.ic.split(',').map((s) => { const [a, n] = s.split('|'); const t = (n ?? '').replace(/"/g, '&quot;'); return `<img src="${SPR}${a}.png" alt="${t}" title="${t}" loading="lazy" onerror="this.remove()">`; }).join('');
+    el.innerHTML = el.dataset.ic.split(',').map((s) => { const [a, n] = s.split('|'); const t = (n ?? '').replace(/"/g, '&quot;'); return `<img src="${SPR}${a}.png" data-fb="${FB}${a}.png" alt="${t}" title="${t}" loading="lazy" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.classList.add('fb')}else this.remove()">`; }).join('');
   };
   document.querySelectorAll<HTMLElement>('[data-pk]').forEach((pk) => {
     const input = pk.querySelector<HTMLInputElement>(':scope > input[type=hidden]')!;
