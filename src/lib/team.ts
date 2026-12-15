@@ -1,6 +1,6 @@
 // Showdown team text -> sets, and checks against an event's rules and the player's draw.
 import { findMon, findItem, findMove, toId, letterOf, isMegaStone, type Mon } from './dex.ts';
-import { OHKO_MOVES, UU_REGS, colorOf, colorFits, mustBeShiny, type Rules } from './rules.ts';
+import { OHKO_MOVES, UU_REGS, colorOf, colorFits, colorsFor, mustBeShiny, type Rules } from './rules.ts';
 import { regById, inPool, itemInGame, banEntries, GAME_NAME } from './regs.ts';
 import olderUU from '../data/older-uu.json' with { type: 'json' };
 
@@ -159,7 +159,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     // Draw restriction
     if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname, rules.draw.letterOverrides))) add(i, 'species', `${m.n} doesn't start with ${kept.join(' or ')}.`);
     if (rules.draw.kind === 'types' && kept.length && !kept.some((ty) => m.t.includes(ty))) add(i, 'species', `${m.n} isn't ${kept.join(' or ')} type.`);
-    if (rules.draw.kind === 'colors' && kept.length && !colorFits(m, rules.draw, kept)) add(i, 'species', rules.draw.shiny === 'both' ? `${m.n} is ${m.c} (${m.cs ?? m.c} when shiny), not ${kept.join(' or ')}.` : rules.draw.shiny ? `${m.n} is ${colorOf(m, rules.draw)} when shiny, not ${kept.join(' or ')}.` : `${m.n} is ${m.c} in the Pokédex, not ${kept.join(' or ')}.`);
+    if (rules.draw.kind === 'colors' && kept.length && !colorFits(m, rules.draw, kept)) add(i, 'species', rules.draw.shiny === 'both' ? `${m.n} is ${colorsFor(m, rules.draw).c} (${colorsFor(m, rules.draw).cs} when shiny), not ${kept.join(' or ')}.` : rules.draw.shiny ? `${m.n} is ${colorOf(m, rules.draw)} when shiny, not ${kept.join(' or ')}.` : `${m.n} is ${colorOf(m, rules.draw)}${rules.draw.colorOverrides?.[m.n] ? ' in this event' : ' in the Pokédex'}, not ${kept.join(' or ')}.`);
     // Shiny color draws (Grant, 15 DEC 2026): a Pokémon that fits only through its shiny color has to be shiny
     if (rules.draw.kind === 'colors' && kept.length && colorFits(m, rules.draw, kept) && mustBeShiny(m, rules.draw, kept) && !set.shiny)
       add(i, 'species', `${m.n} counts as ${kept.join(' or ')} only when shiny: mark it shiny ("Shiny: Yes").`);

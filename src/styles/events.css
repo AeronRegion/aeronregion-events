@@ -1036,3 +1036,25 @@ a.pk-i { text-decoration: none; }
 .canuse .shinytag, .pk .shinytag { color: #b8860b; font-weight: 700; font-size: .72rem; white-space: nowrap; }
 html[data-theme='dark'] .canuse .shinytag, html[data-theme='dark'] .pk .shinytag { color: #f0c94a; }
 .pk .sb { position: absolute; top: 2px; left: 24px; font-style: normal; font-size: .9rem; line-height: 1; text-shadow: 0 1px 0 #000; }
+/* Manage > Draw > Custom colors (Grant, 15 DEC 2026) */
+.colovr { display: grid; gap: .25rem; margin: .3rem 0 .4rem; }
+.colovr .colhead, .colovr .colrow { display: grid; grid-template-columns: 84px minmax(8rem, 1fr) 11rem 11rem 2.2rem; gap: .5rem; align-items: center; }
+.colovr .colhead { font-size: .78rem; font-weight: 600; color: var(--ink-soft); }
+.colovr .colrow { border: 2px solid var(--line); background: var(--card); padding: .2rem .4rem; }
+.colovr .cimgs img { width: 38px; height: 38px; object-fit: contain; }
+.colovr .cname { font-weight: 600; }
+.colovr .cpick { display: flex; align-items: center; gap: .35rem; }
+.colovr .cpick .swatch { width: 14px; height: 14px; border: 1px solid #000; flex: none; }
+.colovr .csel { padding: .2rem .3rem; min-width: 0; width: 100%; }
+@media (max-width: 640px) {
+  .colovr .colhead { display: none; }
+  .colovr .colrow { grid-template-columns: 84px 1fr 2.2rem; }
+  .colovr .colrow .cpick { grid-column: 1 / -1; }
+}
+.colovr .cimgs { display: flex; gap: 4px; }
+.colovr .cpick small { display: none; width: 3.8rem; flex: none; font-weight: 600; color: var(--ink-soft); }
+@media (max-width: 640px) {
+  .colovr .colrow { grid-template-columns: 84px 1fr 2.4rem; row-gap: .3rem; }
+  .colovr .cpick small { display: inline; }
+  .colovr .colrow > .btn { grid-column: 3; grid-row: 1; }
+}

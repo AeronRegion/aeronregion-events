@@ -83,7 +83,7 @@ if (Astro.request.method === 'POST') {
         const pool = kind === 'types' ? TYPES.filter((t) => f.getAll('dtypes').includes(t))
           : kind === 'colors' ? COLORS.filter((c) => f.getAll('dcolors').includes(c))
           : lines(str(f, 'dpool').toUpperCase().replace(/[^A-Z,\n ]/g, '').replace(/ +/g, ',')).filter((l) => LETTERS.includes(l));
-        r.draw = { kind, count: int(f, 'dcount', 2, 1, 6), keep: int(f, 'dkeep', 2, 1, 6), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: cap(str(f, 'dredraw'), 4000).split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), neverPair: kind === 'letters' ? str(f, 'dnever').toUpperCase().split(/[^A-Z]+/).map((p) => [...new Set(p.split(''))]).filter((p) => p.length > 1) : [], ironSurname: false, shiny: kind !== 'colors' ? false : str(f, 'dshiny') === 'both' ? 'both' : str(f, 'dshiny') === '1', letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
+        r.draw = { kind, count: int(f, 'dcount', 2, 1, 6), keep: int(f, 'dkeep', 2, 1, 6), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: cap(str(f, 'dredraw'), 4000).split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), neverPair: kind === 'letters' ? str(f, 'dnever').toUpperCase().split(/[^A-Z]+/).map((p) => [...new Set(p.split(''))]).filter((p) => p.length > 1) : [], ironSurname: false, shiny: kind !== 'colors' ? false : str(f, 'dshiny') === 'both' ? 'both' : str(f, 'dshiny') === '1', colorOverrides: kind !== 'colors' ? (r.draw.colorOverrides ?? {}) : Object.fromEntries(cap(str(f, 'dcolov'), 40000).split('\n').map((l) => { const [k, v = ''] = l.split('='); const [c, s] = v.split('|').map((x) => x.trim()); return [k?.trim(), { ...(COLORS.includes(c) ? { c } : {}), ...(COLORS.includes(s) ? { s } : {}) }] as const; }).filter(([k, o]) => k && (o.c || o.s))), letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
         if (r.draw.keep > r.draw.count) r.draw.keep = r.draw.count;
         if (kind !== 'none' && r.draw.pool.length < r.draw.count) return back('The draw pool needs at least as many entries as are drawn.', 'bad');
         const require = { item: bool(f, 'req_item'), ability: bool(f, 'req_ability'), moves: bool(f, 'req_moves'), tera: bool(f, 'req_tera') };
@@ -320,7 +320,7 @@ const ironRows = Object.fromEntries([...new Set(mons.filter((m) => /^Iron /.test
 const ovr = { ...(r.draw.ironSurname ? ironRows : {}), ...(r.draw.letterOverrides ?? {}) };
 // Lists for the ban pickers (same names and icons as ARdex)
 const pickData = JSON.stringify({
-  mons: mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m), m.t.join('/'), formLabel(m), exactLabel(m), m.bf ?? '']),
+  mons: mons.map((m) => [m.n, m.b, boxIcon(m), m.g ?? '', artUrl(m), m.t.join('/'), formLabel(m), exactLabel(m), m.bf ?? '', m.c, m.cs ?? m.c]),
   moves: moveList.map(([n, t]) => [n, t]),
   abilities: abilities.map((n) => [n]),
   items: items.map((n) => [n, itemIcon(n)]),
@@ -566,6 +566,12 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
             <div class="checks">{TYPES.map((t) => <label class="check"><input type="checkbox" name="dtypes" value={t} checked={r.draw.kind !== 'types' || r.draw.pool.includes(t)} /> <span class="chip" data-type={t}>{t}</span></label>)}</div></div>
           <div data-for="colors"><span class="sublbl">Colors in the draw</span>
             <div class="checks">{COLORS.map((c) => <label class="check"><input type="checkbox" name="dcolors" value={c} checked={r.draw.kind !== 'colors' || r.draw.pool.includes(c)} /> <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span></label>)}</div></div>
+          <div data-for="colors" class="ovr">
+            <span class="sublbl">Custom colors <small class="soft" style="font-weight:400">change any Pokémon's normal or shiny color for this event</small></span>
+            <div class="colovr" id="colrows"></div>
+            <div class="row"><input class="field pin" id="colin" placeholder="Add a Pokémon…" autocomplete="off" style="width:16rem" /><button type="button" class="btn sm2" id="colclear">Clear</button></div>
+            <textarea name="dcolov" id="dcolov" data-hex={JSON.stringify(COLOR_HEX)} hidden>{Object.entries(r.draw.colorOverrides ?? {}).map(([k, o]) => `${k}=${o.c ?? ''}|${o.s ?? ''}`).join('\n')}</textarea>
+          </div>
           <label class="check" data-draw><input type="checkbox" name="dunique" checked={r.draw.unique} /> <span><b id="uniqlbl">Unique {r.draw.kind === 'none' ? 'letters' : r.draw.kind}</b>: no two {multi ? "pairs" : "players"} get the same one</span></label>
           <label data-draw data-notletters>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" id="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
           <div data-for="letters" class="ovr">
@@ -907,6 +913,36 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
     });
     oin.addEventListener('input', (e) => e.stopPropagation()); oin.addEventListener('change', (e) => e.stopPropagation());
     drawO();
+  }
+
+  // Custom colors (Grant, 15 DEC 2026): pick a Pokémon, then set its normal and shiny color from the dropdowns. Saved as "Name=Normal|Shiny" lines; only changed colors are stored.
+  const colTa = document.getElementById('dcolov') as HTMLTextAreaElement | null;
+  if (colTa) {
+    const PDc: Record<string, string[][]> = JSON.parse(document.getElementById('pickdata')?.textContent || '{}');
+    const cm = (PDc.mons ?? []).filter((m) => !/-(Gmax|Totem)/.test(m[0]));
+    const byN = new Map(cm.map((m) => [m[0], m]));
+    const HEX: Record<string, string> = JSON.parse(colTa.dataset.hex || '{}');
+    const CL = Object.keys(HEX);
+    let rows: [string, string, string][] = colTa.value.split('\n').map((l) => { const [k, v = ''] = l.split('='); const [c = '', s = ''] = v.split('|'); return [k.trim(), c.trim(), s.trim()] as [string, string, string]; }).filter((r) => r[0]);
+    const box = document.getElementById('colrows')!;
+    const save = () => { colTa.value = rows.map(([k, c, s]) => { const m = byN.get(k); return `${k}=${c && c !== m?.[9] ? c : ''}|${s && s !== m?.[10] ? s : ''}`; }).join('\n'); colTa.dispatchEvent(new Event('change', { bubbles: true })); };
+    const sel = (i: number, which: 1 | 2, cur: string, def: string) => `<select class="field csel" data-ci="${i}" data-cw="${which}" aria-label="${which === 1 ? 'Normal' : 'Shiny'} color">${CL.map((c) => `<option value="${c}"${c === cur ? ' selected' : ''}>${c}${c === def ? ' (default)' : ''}</option>`).join('')}</select>`;
+    const drawC = () => {
+      box.innerHTML = rows.length ? `<div class="colhead"><span></span><span>Pokémon</span><span>Normal</span><span>Shiny</span><span></span></div>` + rows.map(([k, c, s], i) => { const m = byN.get(k); const dc = m?.[9] ?? 'Gray', ds = m?.[10] ?? dc; const art = m?.[4] ?? ''; const nc = c || dc, ns = s || ds;
+        return `<div class="colrow"><span class="cimgs"><img src="${art}" alt="" loading="lazy"><img src="${art.replace('/home/', '/home/shiny/')}" alt="" loading="lazy"></span><span class="cname">${m ? m[6] : k}</span><span class="cpick"><small>Normal</small><span class="swatch" style="background:${HEX[nc]}"></span>${sel(i, 1, nc, dc)}</span><span class="cpick"><small>Shiny</small><span class="swatch" style="background:${HEX[ns]}"></span>${sel(i, 2, ns, ds)}</span><button type="button" class="btn sm2" data-cd="${i}" aria-label="Remove">×</button></div>`; }).join('')
+        : '<p class="soft" style="margin:.2rem 0">None yet: every Pokémon uses its listed colors.</p>';
+    };
+    box.addEventListener('change', (e) => { const t = e.target as HTMLSelectElement; if (t.dataset.ci) { e.stopPropagation(); rows[+t.dataset.ci][+t.dataset.cw!] = t.value; drawC(); save(); } });
+    box.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.dataset.cd) { rows.splice(+t.dataset.cd, 1); drawC(); save(); } });
+    document.getElementById('colclear')!.addEventListener('click', () => { if (rows.length) { rows = []; drawC(); save(); } });
+    const cin = document.getElementById('colin') as HTMLInputElement;
+    autocomplete(cin, () => cm.map((m) => ({ label: m[6], value: m[0], icon: m[2], fb: m[4], type: m[5] })), (it) => {
+      const n = it.value ?? it.label; const m = byN.get(n);
+      if (!rows.some((r) => r[0] === n)) { rows.unshift([n, m?.[9] ?? '', m?.[10] ?? '']); drawC(); save(); }
+      cin.value = '';
+    });
+    cin.addEventListener('input', (e) => e.stopPropagation()); cin.addEventListener('change', (e) => e.stopPropagation());
+    drawC();
   }
 
   // Restricted slots: one list (the ticked groups + added Pokémon − removed − banned); × takes one off, the box adds one.

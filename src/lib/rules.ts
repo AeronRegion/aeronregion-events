@@ -15,18 +15,22 @@ export type DrawRules = {
   neverPair?: string[][]; // never drawn together: once one comes out, the others cannot (e.g. [["Q","U"]])
   ironSurname: boolean;   // Iron Paradoxes count under their second word
   letterOverrides?: Record<string, string>; // species -> letter it counts under (host's choice)
+  colorOverrides?: Record<string, { c?: string; s?: string }>; // color draws: Pokémon name -> host's normal (c) / shiny (s) color
   shiny?: boolean | 'both'; // color draws: true = shiny color only (estimated, ARdex /colors/), 'both' = Pokédex OR shiny color counts (Grant, 15 DEC 2026)
 };
 
 /** The color a Pokémon counts as in a color draw (Pokédex color, or shiny color when the host picked shiny). */
-export const colorOf = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }) => (d.shiny === true ? m.cs ?? m.c : m.c);
+type ColMon = { n?: string; c: string; cs?: string };
+type ColDraw = { shiny?: boolean | 'both'; colorOverrides?: Record<string, { c?: string; s?: string }> };
+/** The Pokémon's normal and shiny colors after the host's per-event edits (Grant, 15 DEC 2026: custom colors). */
+export const colorsFor = (m: ColMon, d: ColDraw) => { const o = (m.n && d.colorOverrides?.[m.n]) || {}; return { c: o.c ?? m.c, cs: o.s ?? m.cs ?? m.c }; };
+export const colorOf = (m: ColMon, d: ColDraw) => { const x = colorsFor(m, d); return d.shiny === true ? x.cs : x.c; };
 /** Every color a Pokémon counts as: one, or both its Pokédex and shiny colors when the host picked "either". */
-export const colorsOf = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }) => (d.shiny === 'both' ? [...new Set([m.c, m.cs ?? m.c])] : [colorOf(m, d)]);
+export const colorsOf = (m: ColMon, d: ColDraw) => { const x = colorsFor(m, d); return d.shiny === 'both' ? [...new Set([x.c, x.cs])] : [colorOf(m, d)]; };
 /** Must the Pokémon be shiny to count? Shiny-only draws: always. "Either" draws: when only its shiny color fits. */
-export const mustBeShiny = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }, kept: string[]) =>
-  d.shiny === true || (d.shiny === 'both' && !kept.includes(m.c) && kept.includes(m.cs ?? m.c));
+export const mustBeShiny = (m: ColMon, d: ColDraw, kept: string[]) => { const x = colorsFor(m, d); return d.shiny === true || (d.shiny === 'both' && !kept.includes(x.c) && kept.includes(x.cs)); };
 /** Does the Pokémon fit any of the kept colors? */
-export const colorFits = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }, kept: string[]) => colorsOf(m, d).some((c) => kept.includes(c));
+export const colorFits = (m: ColMon, d: ColDraw, kept: string[]) => colorsOf(m, d).some((c) => kept.includes(c));
 
 export type TeamRules = {
   size: number;           // Pokémon per team (6)

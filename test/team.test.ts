@@ -217,3 +217,12 @@ test('shiny color draws: Pokémon that fit only by their shiny color must be mar
   assert.ok(checkTeam('Charizard', rb, ['Black']).errors.some(sh));  // fits only when shiny
   assert.ok(!checkTeam('Charizard\nShiny: Yes', rb, ['Black']).errors.some(sh));
 });
+
+test('custom colors: the host can change a Pokémon\'s normal or shiny color for the event', () => {
+  const col = (e: string) => /in the Pokédex|in this event|when shiny, not/.test(e);
+  const r = PRESETS.colors.rules(); r.team.size = 1; r.draw.colorOverrides = { Charizard: { c: 'Blue' } };
+  assert.ok(!checkTeam('Charizard', r, ['Blue']).errors.some(col));
+  assert.ok(checkTeam('Charizard', r, ['Red']).errors.some(col));
+  const s = PRESETS.shinycolors.rules(); s.team.size = 1; s.draw.colorOverrides = { Charizard: { s: 'Green' } };
+  assert.ok(!checkTeam('Charizard\nShiny: Yes', s, ['Green']).errors.some(col));
+});
