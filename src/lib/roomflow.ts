@@ -25,7 +25,7 @@ export const acceptTimes = (now: number, revealSeconds: number) => ({ reveal_at:
 export const doneFor = (m: RoomMatch, me: string) => (m.a === me ? !!m.a_done : !!m.b_done);
 export const opponentOf = (m: RoomMatch, me: string) => (m.a === me ? m.b : m.a);
 
-/** Event rooms open when sign-ups close (same moment teams become visible, see sheetAccess); hosts can always enter. */
+/** Event rooms open when sign-ups close (only the Battle room shows other players' sheets); hosts can always enter. */
 export const roomOpen = (ev: { status: string; reg_closes_at: string | null }, at = Date.now()) =>
   ev.status !== 'draft' && !(ev.status === 'open' && (!ev.reg_closes_at || Date.parse(ev.reg_closes_at) > at));
 

@@ -192,8 +192,9 @@ export const regOpen = (ev: Ev) => ev.status === 'open' && (!ev.reg_closes_at ||
 /** What other people may see of a team: 'full' | 'names' | 'none'. Owners and hosts always see everything. */
 export function sheetAccess(ev: Ev, viewer: User | null, ownerId: string): 'full' | 'names' | 'none' {
   if (viewer && (viewer.id === ownerId || runsEvent(viewer, ev))) return 'full';
-  if (regOpen(ev) || ev.status === 'draft') return 'none';
-  return ev.rules.sheets === 'open' ? 'full' : ev.rules.sheets === 'closed' ? 'names' : 'none';
+  // Nobody else gets a sheet page (Grant, 14 DEC 2026: players could open each other's sheets during the event).
+  // Opponents see each other's sheets only in the Battle room, when a challenge is accepted (rooms.ts).
+  return 'none';
 }
 
 /** Kept letters/types by everyone except this user (for unique draws). */
