@@ -636,12 +636,13 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       const wrap = document.createElement('details'); wrap.className = 'shelf'; wrap.open = slots.some((x) => !x.species);
       const head = (g: string) => kind === 'types' ? `<span class="chip" data-type="${esc(g)}">${esc(g)}</span>` : kind === 'colors' ? `<span class="sw" style="background:${colors[g] ?? '#999'}"></span><b>${esc(g)}</b>` : `<span class="lt">${esc(g)}</span>`;
       const tile = (r: typeof rows[number]) => { const mi = monBy.get(idf(r[0])); const m = mi !== undefined ? TD.mons[mi] : null; if (!m) return '';
-        return `<button type="button" class="pk" data-n="${esc(r[0])}" data-nfe="${r[2]}" data-r="${isR(r[0]) ? 1 : 0}" data-q="${esc(`${m[5]} ${m[3]} ${m[4].join(' ')}`.toLowerCase())}" data-shiny="${r[3] ? 1 : ''}" title="${esc(m[5])}${r[3] ? ' (must be shiny)' : ''}"><img src="${r[3] ? m[2].replace('/home/', '/home/shiny/') : m[2]}" alt="" loading="lazy" width="64" height="64"><span>${esc(m[5])}</span>${r[3] ? '<i class="sb" title="Must be shiny">✨</i>' : ''}${isR(r[0]) ? '<i class="rb" title="Counts as restricted">R</i>' : ''}<i class="ck" aria-hidden="true">✓</i></button>`; };
+        return `<button type="button" class="pk" data-n="${esc(r[0])}" data-nfe="${r[2]}" data-r="${isR(r[0]) ? 1 : 0}" data-q="${esc(`${m[5]} ${m[3]} ${m[4].join(' ')}`.toLowerCase())}" data-shiny="${r[3] ? 1 : ''}" title="${esc(m[5])}${r[3] ? ' (must be shiny)' : ''}"><img src="${r[3] ? m[2].replace('/home/', '/home/shiny/') : m[2]}" data-normal="${m[2]}" data-shinyart="${r[3] ? m[2].replace('/home/', '/home/shiny/') : m[2]}" alt="" loading="lazy" width="64" height="64"><span>${esc(m[5])}</span>${r[3] ? '<i class="sb" title="Must be shiny">✨</i>' : ''}${isR(r[0]) ? '<i class="rb" title="Counts as restricted">R</i>' : ''}<i class="ck" aria-hidden="true">✓</i></button>`; };
       const groups = kept.filter((g) => rows.some((r) => r[1] === g));
       wrap.innerHTML = `<summary><b>Pick from your draw</b> <span class="soft">Click to add or remove.${rows.some((r) => r[3]) ? ' ✨ = counts only when shiny (added as shiny).' : ''}</span><span class="shelfcount" aria-live="polite"></span></summary>
         <div class="shelftools"><input class="field" type="search" placeholder="Search name, type or ability…" aria-label="Search the Pokémon you can use">
           ${hasNfe ? '<label class="check"><input type="checkbox" data-f="fe" checked> Fully evolved only</label>' : ''}
-          ${rmax >= 0 && rows.some((r) => isR(r[0])) ? '<label class="check"><input type="checkbox" data-f="nor"> Hide restricted</label>' : ''}</div>
+          ${rmax >= 0 && rows.some((r) => isR(r[0])) ? '<label class="check"><input type="checkbox" data-f="nor"> Hide restricted</label>' : ''}
+          ${rows.some((r) => r[3]) ? '<span class="artseg" role="group" aria-label="Artwork"><button type="button" class="btn sm2" data-art="shiny" aria-pressed="true">✨ Shiny look</button><button type="button" class="btn sm2" data-art="normal" aria-pressed="false">Normal look</button></span>' : ''}</div>
         ${groups.map((g) => { const list = rows.filter((r) => r[1] === g).sort((a, b) => a[0].localeCompare(b[0])); return `<section class="shelfgrp"><h3>${head(g)} <span class="soft">${list.length} Pokémon</span></h3><div class="pkgrid">${list.map(tile).join('')}</div></section>`; }).join('')}
         <p class="empty shelfnone" hidden>No Pokémon you can use match that.</p>`;
       const out = document.getElementById('shelfout'); if (out) { out.hidden = false; wrap.appendChild(out); }
@@ -677,6 +678,14 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         if (free === slots.length - 1 || slots.every((x) => x.species)) wrap.open = false; // team full: fold the shelf so the set cards come up
       });
       q.addEventListener('input', filter); fe?.addEventListener('change', filter); nor?.addEventListener('change', filter);
+      // Shiny / normal artwork on the shelf (Grant, 15 DEC 2026: "allow for the non shiny to show"); the ✨ badge stays, so the rule is still visible
+      wrap.querySelectorAll<HTMLButtonElement>('.artseg button').forEach((b) => b.addEventListener('click', (e) => {
+        e.preventDefault(); const normal = b.dataset.art === 'normal';
+        wrap.querySelectorAll<HTMLButtonElement>('.artseg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        wrap.querySelectorAll<HTMLImageElement>('.pk img[data-normal]').forEach((img) => { img.src = normal ? img.dataset.normal! : img.dataset.shinyart!; });
+        try { localStorage.setItem('ev-shelfart', normal ? 'normal' : 'shiny'); } catch {}
+      }));
+      try { if (localStorage.getItem('ev-shelfart') === 'normal') wrap.querySelector<HTMLButtonElement>('.artseg [data-art=normal]')?.click(); } catch {}
       q.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); // Enter would submit the team
       document.addEventListener('teamcheck', (e) => { problems = (e as CustomEvent).detail?.errors?.length ?? 0; shelfRefresh(); });
       shelfRefresh();

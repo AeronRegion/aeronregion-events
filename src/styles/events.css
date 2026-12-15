@@ -1073,3 +1073,7 @@ html[data-theme='dark'] .colall .colcell.chg { background: rgb(255 255 255 / .06
 .colall .colcell .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .colall .colcell .swatch { width: 14px; height: 14px; border: 1px solid #000; }
 .colall .colcell .csel { padding: .1rem .2rem; font-size: .85rem; }
+/* shelf: shiny / normal artwork toggle (Grant, 15 DEC 2026) */
+.artseg { display: inline-flex; gap: 0; margin-left: auto; }
+.artseg .btn { margin: 0; }
+.artseg .btn[aria-pressed='true'] { background: var(--brick); color: #fff; }
