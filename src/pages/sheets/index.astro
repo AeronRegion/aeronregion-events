@@ -36,6 +36,16 @@ if (Astro.request.method === 'POST') {
     previewName = str(f, 'name'); previewNames = str(f, 'mode') === 'closed';
   }
 }
+// Preview link from ARdex's Teambuilder (Grant, 15 DEC 2026): /sheets/?team=<base64 Showdown text>&name=<team name>
+let linkText = '';
+if (Astro.request.method === 'GET' && Astro.url.searchParams.get('team')) {
+  try { linkText = decodeURIComponent(escape(atob(Astro.url.searchParams.get('team')!.replace(/-/g, '+').replace(/_/g, '/')))).slice(0, 8000); } catch { linkText = ''; }
+  if (linkText) {
+    preview = parseTeam(linkText).map((s) => ({ ...s, species: findMon(s.species)?.n ?? s.species }));
+    unknown = preview.filter((s) => !findMon(s.species)).map((s) => s.species);
+    previewName = (Astro.url.searchParams.get('name') ?? '').slice(0, 40);
+  }
+}
 ---
 <Base title="Team sheets">
   <section>
@@ -51,11 +61,11 @@ if (Astro.request.method === 'POST') {
       <input type="hidden" name="action" value="preview" />
       <div class="two"><label>Trainer name <input class="field" name="name" value={previewName} maxlength="40" placeholder="e.g. Sparklotix" /></label>
         <label>Show <select class="field" name="mode"><option value="open">Full sets</option><option value="closed" selected={previewNames}>Pokémon only</option></select></label></div>
-      <label>Team <small>Showdown text, a PokéPaste link, or just names</small><textarea class="field" name="team" rows="6" required></textarea></label>
+      <label>Team <small>Showdown text, a PokéPaste link, or just names</small><textarea class="field" name="team" rows="6" required>{linkText}</textarea></label>
       <div><button class="btn">Show sheet</button></div>
     </form>
     {preview && (
-      <div style="margin-top:1.2rem" class="stack">
+      <div style="margin-top:1.2rem" class="stack" id="sheet">
         {pasteError && <p class="notice bad">{pasteError}</p>}
         {unknown.length > 0 && <p class="notice bad">Not recognized: {unknown.join(', ')}</p>}
         <Sheet sets={preview} title={previewName || 'Team sheet'} names={previewNames} />

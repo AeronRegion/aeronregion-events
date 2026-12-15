@@ -150,3 +150,4 @@
 - 15 DEC 2026: Custom colors: Manage > Draw (color draws) lets hosts set any Pokémon's normal and shiny color for the event (draw.colorOverrides, Name=Normal|Shiny; rules.ts colorsFor applies them in team checks, the shelf and the draw lists).
 - 15 DEC 2026: Custom colors now list every Pokémon: two folded lists (Normal colors / Shiny colors) with a color dropdown each, search, a color/"Changed only" filter and Reset all.
 - 15 DEC 2026: Shiny color wording no longer points to ARdex (its colors page is normal colors only); shiny colors are listed in Manage > Custom colors and on the draw page.
+- 15 DEC 2026: /sheets/ takes ?team=<base64 Showdown text>&name= (ARdex Teambuilder's "Team sheet ↗" button) and shows the VGC-style sheet right away.
