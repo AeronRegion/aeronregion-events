@@ -976,7 +976,7 @@ a.pk-i { text-decoration: none; }
 .pk-link { margin: 1rem 0 0; }
 @media (max-width: 760px) {
   .lpk { grid-template-columns: 1fr; }
-  .pk-list { position: static; max-height: 15rem; border: 2px solid var(--ink); padding: .4rem; }
+  .pk-list { position: static; max-height: none; overflow: visible; border: 2px solid var(--ink); padding: .4rem; } /* no inner scroll box on phones: it trapped the swipe (Grant, 14 DEC 2026) */
   .pk-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pk-head { flex-wrap: wrap; } .pk-use { margin-left: 0; }
 }
