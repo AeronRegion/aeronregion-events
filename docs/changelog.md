@@ -152,3 +152,4 @@
 - 15 DEC 2026: Shiny color wording no longer points to ARdex (its colors page is normal colors only); shiny colors are listed in Manage > Custom colors and on the draw page.
 - 15 DEC 2026: /sheets/ takes ?team=<base64 Showdown text>&name= (ARdex Teambuilder's "Team sheet ↗" button) and shows the VGC-style sheet right away.
 - 15 DEC 2026: Draw shelf: "✨ Shiny look / Normal look" toggle on shiny draws swaps the artwork (✨ badge stays; choice remembered per browser).
+- 15 DEC 2026: /api/dex/events gives a signed-in player their own draw per event (mine: kept letters/types/colors, the Pokémon it allows, the ones that must be shiny) so the ARdex Teambuilder can show what they can use.

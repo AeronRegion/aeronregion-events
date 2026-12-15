@@ -3,8 +3,9 @@
 import type { APIRoute } from 'astro';
 import { db, E } from '../../../lib/server';
 import { DEX_ORIGIN } from '../../../lib/teamsync';
-import { normalizeRules } from '../../../lib/rules';
-import { mons } from '../../../lib/dex';
+import { normalizeRules, colorFits, mustBeShiny } from '../../../lib/rules';
+import { mons, findMon, letterOf } from '../../../lib/dex';
+import { fullyRevealed } from '../../../lib/draw';
 import { usable, hostBans, bannedByEvent } from '../../../lib/team';
 
 // Which ARdex Teambuilder format's tier list an event sorts by (Grant, 07 DEC 2026: a Doubles UU event must not show Singles tiers like Uber); null = no tier list
@@ -28,12 +29,28 @@ const origin = (o: string | null) => (o === DEX_ORIGIN || (E.DEV_LOGIN === '1' &
 export const GET: APIRoute = async ({ request, locals }) => {
   const u = locals.user, staff = u?.role === 'admin' || u?.role === 'moderator';
   const rows = (await db().prepare(`SELECT slug, name, status, starts_at, rules_json FROM events WHERE (status NOT IN ('draft', 'cancelled') OR (status = 'draft' AND (?1 OR created_by = ?2 OR EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = events.id AND h.user_id = ?2)))) ORDER BY status = 'draft' DESC, status = 'done', COALESCE(starts_at, created_at) DESC LIMIT 50`).bind(staff ? 1 : 0, u?.id ?? '').all<any>()).results;
+  // The signed-in player's own draws (Grant, 15 DEC 2026: "my account should communicate what I'm able to use"): ARdex limits
+  // the Teambuilder list to what their draw allows and marks the ones that must be shiny.
+  const myDraws = new Map<string, any>();
+  if (u) for (const d of (await db().prepare("SELECT v.slug, e.draw_json FROM entries e JOIN events v ON v.id = e.event_id WHERE e.user_id = ? AND e.draw_json IS NOT NULL").bind(u.id).all<{ slug: string; draw_json: string }>()).results) {
+    try { const st = JSON.parse(d.draw_json); if (st?.stage === 'done' && fullyRevealed(st) && st.kept?.length) myDraws.set(d.slug, st); } catch {}
+  }
   const events = rows.map((r) => {
-    const t = normalizeRules(JSON.parse(r.rules_json)).team;
+    const rules = normalizeRules(JSON.parse(r.rules_json)), t = rules.team;
     // banned: refused by the event itself (host bans, Mega Latios, Palafin...): ARdex labels them "Banned"; every other refused Pokémon is outside the regulation ("Not in <notIn>") (Grant, 08 DEC 2026)
     const hb = hostBans(t), legal: string[] = [], banned: string[] = [];
     for (const m of mons) { if (usable(m, t)) legal.push(m.n); else if (bannedByEvent(m, t, hb)) banned.push(m.n); }
-    return { slug: r.slug, name: r.status === 'draft' ? `${r.name} (private draft)` : r.name, done: r.status === 'done', private: r.status === 'draft', tier: TIER_FORMAT[t.reg ?? ''] ?? null, notIn: NOT_IN[t.reg ?? ''] ?? null, legal, banned };
+    let mine: { kind: string; kept: string[]; legal: string[]; shiny: string[] } | undefined;
+    const st = myDraws.get(r.slug), d = rules.draw;
+    if (st && d.kind !== 'none') {
+      const kept: string[] = st.kept;
+      // Megas, Gmax and battle forms count by their base Pokémon (players enter base + stone)
+      const baseOf = (m: (typeof mons)[number]) => (/-(Mega|Gmax|Primal)/.test(m.n) ? findMon(m.b) ?? m : m);
+      const fits = (m: (typeof mons)[number]) => { const b = baseOf(m); return d.kind === 'letters' ? kept.includes(letterOf(b, d.ironSurname, d.letterOverrides)) : d.kind === 'types' ? kept.some((ty) => b.t.includes(ty)) : colorFits(b, d, kept); };
+      const ml = legal.filter((n) => { const m = findMon(n); return !!m && fits(m); });
+      mine = { kind: d.kind, kept, legal: ml, shiny: d.kind === 'colors' ? ml.filter((n) => mustBeShiny(baseOf(findMon(n)!), d, kept)) : [] };
+    }
+    return { mine, slug: r.slug, name: r.status === 'draft' ? `${r.name} (private draft)` : r.name, done: r.status === 'done', private: r.status === 'draft', tier: TIER_FORMAT[t.reg ?? ''] ?? null, notIn: NOT_IN[t.reg ?? ''] ?? null, legal, banned };
   });
   return new Response(JSON.stringify({ events }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': u ? 'private, no-store' : 'public, max-age=300', 'Access-Control-Allow-Origin': origin(request.headers.get('Origin')), 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin, Cookie' } });
 };
