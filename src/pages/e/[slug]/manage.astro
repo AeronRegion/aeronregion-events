@@ -688,8 +688,15 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
   const mark = () => {
     let cur = secs[0];
     for (const s of secs) if (s.getBoundingClientRect().top < parseInt(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) + 120) cur = s;
+    const was = document.querySelector('.mnav a.on');
     links.forEach((a) => a.classList.toggle('on', a.dataset.sec === cur?.id));
-    document.querySelector('.mnav a.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // Keep the highlighted link visible inside the nav's own scroll box only. scrollIntoView also scrolled the
+    // page back up to the nav on phones (where the nav sits above the sections), so the page couldn't scroll (Grant, 14 DEC 2026).
+    const on = document.querySelector<HTMLElement>('.mnav a.on'), box = on?.closest<HTMLElement>('.evside, .mside');
+    if (on && box && on !== was && box.scrollHeight > box.clientHeight + 1 && getComputedStyle(box).overflowY !== 'visible') {
+      const r = on.getBoundingClientRect(), br = box.getBoundingClientRect();
+      if (r.top < br.top) box.scrollTop -= br.top - r.top; else if (r.bottom > br.bottom) box.scrollTop += r.bottom - br.bottom;
+    }
   };
   addEventListener('scroll', mark, { passive: true }); mark();
   links.find((a) => a.dataset.sec === 'm-history')?.addEventListener('click', () => ((document.getElementById('m-history') as HTMLDetailsElement).open = true));
