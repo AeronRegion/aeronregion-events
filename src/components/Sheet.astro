@@ -37,7 +37,7 @@ import { cardLabel as label } from '../lib/cards';
               })}
             </ul>
           )}
-          <img class="vart" src={artUrl(m)} alt={s.species} loading="lazy" onerror={`this.onerror=null;this.src='${boxIcon(m)}'`} />
+          <img class="vart" src={s.shiny ? artUrl(m).replace('/home/', '/home/shiny/') : artUrl(m)} alt={s.species} loading="lazy" onerror={`this.onerror=null;this.src='${boxIcon(m)}'`} />
         </div>
       </article>
     ))}

@@ -144,3 +144,6 @@
 - 14 DEC 2026: Fix: on phones the format/regulation picker list was a 15rem scroll box that caught the swipe, so New event and Manage > Regulation wouldn't scroll; the list is now part of the page on phones.
 - 15 DEC 2026: Color draws: "Which color counts" = Pokédex color / Shiny color only / Either (draw.shiny false / true / 'both'; rules.ts colorsOf, colorFits). New preset "Color draw (normal or shiny)".
 - 15 DEC 2026: dex.json shiny colors refreshed from ARdex (shiny colors now named by hue; shiny Grimer is Green).
+- 15 DEC 2026: Multi + draws: a pair draws together once paired (draw saved on both partners; /api/draw refuses unpaired players; pairs lock once drawn; host pair copies a draw, host unpair clears it). New "Max teams" setting (rules.maxTeams, sign-up cap; pairs in Multi) and "Multi Color Draw" preset (10 pairs, unique colors).
+- 15 DEC 2026: Shiny color draws: Pokémon that fit only by their shiny color must be "Shiny: Yes" (checkTeam, rules.ts mustBeShiny); the shelf and "Pokémon you can use" show their shiny art with a ✨ badge, and picking one adds it as shiny. Sheets, room cards and the event page show shiny art for shiny sets.
+- 15 DEC 2026: Event battle rooms: players can only challenge their current bracket opponent (hosts anyone), so a challenge can't be used to see other players' sheets.

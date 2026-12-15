@@ -182,7 +182,7 @@ test('host "Also allowed" list lets a Pokémon outside the regulation in', async
 });
 
 test('color draws: Pokédex color by form, shiny color when the host picks shiny', () => {
-  const col = (e: string) => /in the Pokédex|when shiny/.test(e);
+  const col = (e: string) => /in the Pokédex|when shiny\), not|when shiny, not/.test(e);
   const r = PRESETS.colors.rules();
   assert.ok(!checkTeam('Charizard', { ...r, team: { ...r.team, size: 1 } }, ['Red']).errors.some(col));
   assert.ok(checkTeam('Charizard', { ...r, team: { ...r.team, size: 1 } }, ['Black']).errors.some(col));
@@ -199,10 +199,21 @@ test('Multi Battles: each player submits 4 (8 per side), whatever was saved', ()
 });
 
 test('color draws: "either" mode accepts the Pokédex or the shiny color', () => {
-  const col = (e: string) => /in the Pokédex|when shiny/.test(e);
+  const col = (e: string) => /in the Pokédex|when shiny\), not|when shiny, not/.test(e);
   const b = PRESETS.bothcolors.rules();
   const r1 = { ...b, team: { ...b.team, size: 1 } };
   assert.ok(!checkTeam('Charizard', r1, ['Red']).errors.some(col));   // Pokédex color
   assert.ok(!checkTeam('Charizard', r1, ['Black']).errors.some(col)); // shiny color
   assert.ok(checkTeam('Charizard', r1, ['Blue']).errors.some(col));
+});
+
+test('shiny color draws: Pokémon that fit only by their shiny color must be marked shiny', () => {
+  const sh = (e: string) => /only when shiny/.test(e);
+  const s = PRESETS.shinycolors.rules(); const rs = { ...s, team: { ...s.team, size: 1, require: { item: false, ability: false, moves: false, tera: false } } };
+  assert.ok(checkTeam('Charizard', rs, ['Black']).errors.some(sh));
+  assert.ok(!checkTeam('Charizard\nShiny: Yes', rs, ['Black']).errors.some(sh));
+  const b = PRESETS.bothcolors.rules(); const rb = { ...b, team: { ...b.team, size: 1, require: { item: false, ability: false, moves: false, tera: false } } };
+  assert.ok(!checkTeam('Charizard', rb, ['Red']).errors.some(sh));   // fits by its Pokédex color
+  assert.ok(checkTeam('Charizard', rb, ['Black']).errors.some(sh));  // fits only when shiny
+  assert.ok(!checkTeam('Charizard\nShiny: Yes', rb, ['Black']).errors.some(sh));
 });

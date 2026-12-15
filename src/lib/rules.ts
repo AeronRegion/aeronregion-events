@@ -22,6 +22,9 @@ export type DrawRules = {
 export const colorOf = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }) => (d.shiny === true ? m.cs ?? m.c : m.c);
 /** Every color a Pokémon counts as: one, or both its Pokédex and shiny colors when the host picked "either". */
 export const colorsOf = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }) => (d.shiny === 'both' ? [...new Set([m.c, m.cs ?? m.c])] : [colorOf(m, d)]);
+/** Must the Pokémon be shiny to count? Shiny-only draws: always. "Either" draws: when only its shiny color fits. */
+export const mustBeShiny = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }, kept: string[]) =>
+  d.shiny === true || (d.shiny === 'both' && !kept.includes(m.c) && kept.includes(m.cs ?? m.c));
 /** Does the Pokémon fit any of the kept colors? */
 export const colorFits = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }, kept: string[]) => colorsOf(m, d).some((c) => kept.includes(c));
 
@@ -67,12 +70,16 @@ export type Rules = {
   format: string;         // shown label, made from style + bring (formatLabel)
   style: 'singles' | 'doubles' | 'triples' | 'vgc' | 'multi'; // multi: 2v2, each player controls one Pokémon on their side; pairs play the bracket (lib/pairs.ts)
   bring: '6v6' | '3v3' | '6p4' | '4e'; // 4e: Multi Battles, each player brings 4 (8 per side)
+  maxTeams?: number | null; // sign-up cap: players, or pairs in Multi (Grant, 15 DEC 2026: 10 teams, one per color); null = no cap
 };
+
+/** Most players who can sign up (a Multi team is 2 players). */
+export const maxPlayers = (r: Pick<Rules, 'maxTeams' | 'style'>) => (r.maxTeams ? r.maxTeams * (r.style === 'multi' ? 2 : 1) : null);
 
 export const STYLES: [Rules['style'], string][] = [['singles', 'Singles'], ['doubles', 'Doubles'], ['triples', 'Triples'], ['vgc', 'VGC'], ['multi', 'Multi (pairs)']];
 /** Multi Battles (Grant, 14 DEC 2026): players pair up (2 per side), each submits 4 (8 per side), and the bracket is played by pairs. */
 export const isMulti = (r: Pick<Rules, 'style'>) => r.style === 'multi';
-export const MULTI_HINT = 'Multi Battle: 2v2, each player controls one Pokémon on their side. Players sign up alone, then pair up on the Players page (invite, the other accepts). Each player submits one team of 4, so each side has 8 Pokémon; the bracket is played by pairs.';
+export const MULTI_HINT = 'Multi Battle: 2v2, each player controls one Pokémon on their side. Players sign up alone, then pair up on the Players page (invite, the other accepts). Each player submits one team of 4, so each side has 8 Pokémon; the bracket is played by pairs. With a draw, a pair draws together once they are paired, and both partners use that draw.';
 export const BRINGS: [Rules['bring'], string][] = [['6v6', '6v6'], ['3v3', '3v3'], ['6p4', 'Bring 6 pick 4'], ['4e', '4 each (8 per side)']];
 export const formatLabel = (r: Pick<Rules, 'style' | 'bring'>) =>
   `${STYLES.find((s) => s[0] === r.style)?.[1] ?? 'VGC'}, ${(BRINGS.find((b) => b[0] === r.bring)?.[1] ?? 'Bring 6 pick 4').replace('Bring', 'bring')}`;
@@ -137,6 +144,15 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
     rules: () => {
       const r = defaultRules();
       r.draw = { kind: 'colors', count: 1, keep: 1, pool: [...COLOR_POOL], unique: false, redraw: [], ironSurname: true, shiny: 'both' };
+      return r;
+    },
+  },
+  multicolors: {
+    label: 'Multi Color Draw: 10 pairs, one color each',
+    rules: () => {
+      const r = defaultRules();
+      r.style = 'multi'; r.bring = '4e'; r.team.size = 4; r.maxTeams = 10;
+      r.draw = { kind: 'colors', count: 1, keep: 1, pool: [...COLOR_POOL], unique: true, redraw: [], ironSurname: true };
       return r;
     },
   },

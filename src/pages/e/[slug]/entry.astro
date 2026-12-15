@@ -4,10 +4,11 @@ import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
-import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw, dropPairsOf } from '../../../lib/server';
+import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw, dropPairsOf, getPairs } from '../../../lib/server';
+import { partnerOf } from '../../../lib/pairs';
 import { checkTeam, isBanned, restrictedBy, usable, bannedByEvent, hostBans } from '../../../lib/team';
 import { fullyRevealed, publicDraw } from '../../../lib/draw';
-import { OHKO_MOVES, colorOf, colorFits } from '../../../lib/rules';
+import { OHKO_MOVES, colorOf, colorFits, mustBeShiny, maxPlayers, isMulti } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
 import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
@@ -37,6 +38,9 @@ if (Astro.request.method === 'POST') {
     // one sign-up per in-game name (stops a second account from entering as the same player)
     if (user.ign && await db().prepare('SELECT 1 FROM entries WHERE event_id = ? AND lower(ign) = lower(?) AND user_id != ?').bind(ev.id, user.ign, user.id).first())
       return Astro.redirect(msg(Astro.url, `${user.ign} is already signed up for this event.`, 'bad'));
+    // sign-up cap (Grant, 15 DEC 2026: 10 teams, one per color)
+    const cap = maxPlayers(ev.rules);
+    if (cap) { const n = (await db().prepare('SELECT COUNT(*) AS n FROM entries WHERE event_id = ?').bind(ev.id).first<{ n: number }>())?.n ?? 0; if (n >= cap) return Astro.redirect(msg(Astro.url, `This event is full (${ev.rules.maxTeams} ${isMulti(ev.rules) ? 'pairs' : 'players'}).`, 'bad')); }
     // a draw this account (or in-game name) already had comes back: leaving and rejoining can't reroll
     const old = hasDraw ? await recalledDraw(ev.id, user.id, user.ign) : null;
     await db().prepare('INSERT INTO entries (id, event_id, user_id, ign, nick, draw_json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(uid(), ev.id, user.id, user.ign, user.nickname ?? null, old).run();
@@ -64,6 +68,7 @@ if (Astro.request.method === 'POST') {
 
 const d = ev.rules.draw;
 const st = entry?.draw ?? null;
+const partnerId = entry && isMulti(ev.rules) ? partnerOf(await getPairs(ev.id), entry.id) : null;
 // Pokémon the player may use (for the letters / type they kept)
 // Letter rarity (Grant, 30 NOV 2026): letters with the most usable Pokémon are the rarest color.
 // gold (most) > red > pink > purple > blue (fewest), split into five groups by count.
@@ -93,7 +98,9 @@ const allowed = (st?.stage === 'done' && opened ? legal : mons.filter((m) => usa
 // Draw shelf (Grant, 10 DEC 2026, concept 2009-events-draw-shelf): every Pokémon the draw allows as artwork buttons, grouped by
 // what was drawn; a click fills the next empty slot. [name, group, not fully evolved]
 const groupOf = (m: (typeof mons)[number]) => (d.kind === 'letters' ? letterOf(m, d.ironSurname, d.letterOverrides) : d.kind === 'colors' ? (st!.kept.includes(colorOf(m, d)) ? colorOf(m, d) : st!.kept.find((c) => colorFits(m, d, [c]))!) : st!.kept.find((t) => m.t.includes(t))!);
-const shelf = open && st?.stage === 'done' && opened ? legal.map((m) => [m.n, groupOf(m), m.nfe ? 1 : 0]) : [];
+// 4th field: 1 = must be shiny to count (shiny color draws; Grant, 15 DEC 2026)
+const needShiny = (m: (typeof mons)[number]) => d.kind === 'colors' && !!st && mustBeShiny(m, d, st.kept);
+const shelf = open && st?.stage === 'done' && opened ? legal.map((m) => [m.n, groupOf(m), m.nfe ? 1 : 0, needShiny(m) ? 1 : 0]) : [];
 // What the draw seems to allow but doesn't: species not allowed in this event, and letter draws' names that count under another letter
 const shelfOut = (() => {
   if (!shelf.length) return { banned: [] as string[], moved: [] as string[], notIn: 0 };
@@ -138,8 +145,9 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       {hasDraw && (
         <section class="panel" id="draw">
           <h2>Your draw</h2>
-          {!st && open && <p>Draw {d.count} {d.kind}, one click each{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You only get one draw; it's saved straight away.</p>}
-          <div class="case" id="wheelbox" data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-tiers={JSON.stringify(letterTier)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(publicDraw(st))} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(d.kind === 'colors' ? COLOR_HEX : TYPE_COLORS)} data-open={open ? '1' : '0'}>
+          {!st && open && isMulti(ev.rules) && !partnerId && <p class="note bad">Pair up first: you and your partner draw together. <a href={`${base}/players`}>Invite a partner on the Players page</a>.</p>}
+          {!st && open && !(isMulti(ev.rules) && !partnerId) && <p>Draw {d.count} {d.count === 1 ? d.kind.replace(/s$/, '') : d.kind}{isMulti(ev.rules) ? ' for your pair' : ''}, one click each{d.keep < d.count ? `, then keep ${d.keep}` : ''}. You only get one draw; it's saved straight away.</p>}
+          <div class="case" id="wheelbox" hidden={isMulti(ev.rules) && !partnerId && !st} data-slug={ev.slug} data-kind={d.kind} data-pool={JSON.stringify(d.pool)} data-tiers={JSON.stringify(letterTier)} data-count={d.count} data-keep={d.keep} data-draw={JSON.stringify(publicDraw(st))} data-redraw={JSON.stringify(d.redraw)} data-colors={JSON.stringify(d.kind === 'colors' ? COLOR_HEX : TYPE_COLORS)} data-open={open ? '1' : '0'}>
             <div id="reels" class="case"></div>
             <div class="results" id="drawn" aria-live="polite"></div>
             <div class="ctl" id="drawctl"></div>
@@ -155,7 +163,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
             <details>
               <summary style="cursor:pointer;font-weight:600">{legal.length} Pokémon you can use</summary>
               <div style="display:flex;flex-wrap:wrap;gap:.15rem .9rem;margin-top:.6rem;font-size:.85rem">
-                {legal.map((m) => <a class="canuse" href={dexPoke(m.b)} target="_blank" rel="noopener"><img class="box" src={boxIcon(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${artUrl(m)}'`} /><span>{formLabel(m)}</span>{ev.rules.team.restrictedMax >= 0 && restrictedBy(m, ev.rules.team) && <small class="soft" title="Counts as restricted"> (R)</small>}</a>)}
+                {legal.map((m) => <a class="canuse" href={dexPoke(m.b)} target="_blank" rel="noopener">{needShiny(m) ? <img class="box shinyart" src={artUrl(m).replace('/home/', '/home/shiny/')} alt="" loading="lazy" /> : <img class="box" src={boxIcon(m)} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${artUrl(m)}'`} />}<span>{formLabel(m)}</span>{needShiny(m) && <small class="shinytag" title="Only counts for your draw when it's shiny"> ✨ shiny</small>}{ev.rules.team.restrictedMax >= 0 && restrictedBy(m, ev.rules.team) && <small class="soft" title="Counts as restricted"> (R)</small>}</a>)}
               </div>
               <p class="soft" style="font-size:.82rem">(R) = counts as restricted. Banned Pokémon are left out. Check the full rules for anything else.</p>
             </details>
@@ -619,7 +627,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
     // Draw shelf (Grant, 10 DEC 2026): every Pokémon the draw allows as HOME artwork buttons, grouped by letter / type / color.
     // A click puts it in the next empty slot; clicking one already on the team takes it off. R = counts as restricted.
     if (bEl.dataset.shelf) {
-      const rows: [string, string, number][] = JSON.parse(bEl.dataset.shelf);
+      const rows: [string, string, number, number?][] = JSON.parse(bEl.dataset.shelf);
       const restricted = new Set<string>(JSON.parse(bEl.dataset.restricted || '[]')); const isR = (n: string) => restricted.has(n);
       const kind = bEl.dataset.kind!, kept: string[] = JSON.parse(bEl.dataset.kept || '[]');
       const colors: Record<string, string> = JSON.parse(bEl.dataset.colors || '{}');
@@ -628,9 +636,9 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       const wrap = document.createElement('details'); wrap.className = 'shelf'; wrap.open = slots.some((x) => !x.species);
       const head = (g: string) => kind === 'types' ? `<span class="chip" data-type="${esc(g)}">${esc(g)}</span>` : kind === 'colors' ? `<span class="sw" style="background:${colors[g] ?? '#999'}"></span><b>${esc(g)}</b>` : `<span class="lt">${esc(g)}</span>`;
       const tile = (r: typeof rows[number]) => { const mi = monBy.get(idf(r[0])); const m = mi !== undefined ? TD.mons[mi] : null; if (!m) return '';
-        return `<button type="button" class="pk" data-n="${esc(r[0])}" data-nfe="${r[2]}" data-r="${isR(r[0]) ? 1 : 0}" data-q="${esc(`${m[5]} ${m[3]} ${m[4].join(' ')}`.toLowerCase())}" title="${esc(m[5])}"><img src="${m[2]}" alt="" loading="lazy" width="64" height="64"><span>${esc(m[5])}</span>${isR(r[0]) ? '<i class="rb" title="Counts as restricted">R</i>' : ''}<i class="ck" aria-hidden="true">✓</i></button>`; };
+        return `<button type="button" class="pk" data-n="${esc(r[0])}" data-nfe="${r[2]}" data-r="${isR(r[0]) ? 1 : 0}" data-q="${esc(`${m[5]} ${m[3]} ${m[4].join(' ')}`.toLowerCase())}" data-shiny="${r[3] ? 1 : ''}" title="${esc(m[5])}${r[3] ? ' (must be shiny)' : ''}"><img src="${r[3] ? m[2].replace('/home/', '/home/shiny/') : m[2]}" alt="" loading="lazy" width="64" height="64"><span>${esc(m[5])}</span>${r[3] ? '<i class="sb" title="Must be shiny">✨</i>' : ''}${isR(r[0]) ? '<i class="rb" title="Counts as restricted">R</i>' : ''}<i class="ck" aria-hidden="true">✓</i></button>`; };
       const groups = kept.filter((g) => rows.some((r) => r[1] === g));
-      wrap.innerHTML = `<summary><b>Pick from your draw</b> <span class="soft">Click to add or remove.</span><span class="shelfcount" aria-live="polite"></span></summary>
+      wrap.innerHTML = `<summary><b>Pick from your draw</b> <span class="soft">Click to add or remove.${rows.some((r) => r[3]) ? ' ✨ = counts only when shiny (added as shiny).' : ''}</span><span class="shelfcount" aria-live="polite"></span></summary>
         <div class="shelftools"><input class="field" type="search" placeholder="Search name, type or ability…" aria-label="Search the Pokémon you can use">
           ${hasNfe ? '<label class="check"><input type="checkbox" data-f="fe" checked> Fully evolved only</label>' : ''}
           ${rmax >= 0 && rows.some((r) => isR(r[0])) ? '<label class="check"><input type="checkbox" data-f="nor"> Hide restricted</label>' : ''}</div>
@@ -665,7 +673,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
         if (at >= 0) { slots[at] = blank(); redraw(at); sync(); return; }
         const free = slots.findIndex((x) => !x.species);
         if (free < 0) { note = 'Team is full: take one off first'; shelfRefresh(); setTimeout(() => { note = ''; shelfRefresh(); }, 2200); return; }
-        slots[free] = { ...blank(), species: b.dataset.n! }; redraw(free); sync();
+        slots[free] = { ...blank(), species: b.dataset.n!, ...(b.dataset.shiny ? { shiny: true } : {}) }; redraw(free); sync(); // must-be-shiny picks come in shiny
         if (free === slots.length - 1 || slots.every((x) => x.species)) wrap.open = false; // team full: fold the shelf so the set cards come up
       });
       q.addEventListener('input', filter); fe?.addEventListener('change', filter); nor?.addEventListener('change', filter);

@@ -16,7 +16,7 @@ export type Card = { label: string; href: string; art: string; box: string; type
 
 export const cardData = (sets: PokeSet[], namesOnly: boolean): Card[] => sets.map((s) => {
   const m = findMon(s.species);
-  const c: Card = { label: cardLabel(s.species, m?.b), href: dexPoke(m?.b ?? s.species), art: artUrl(m), box: boxIcon(m), types: m?.t ?? [], moves: [] };
+  const c: Card = { label: cardLabel(s.species, m?.b), href: dexPoke(m?.b ?? s.species), art: s.shiny ? artUrl(m).replace('/home/', '/home/shiny/') : artUrl(m), box: boxIcon(m), types: m?.t ?? [], moves: [] };
   if (!namesOnly) {
     c.tera = s.tera; c.ability = s.ability; c.item = s.item; c.itemIcon = s.item ? itemIcon(s.item) : undefined;
     c.moves = s.moves.slice(0, 4).map((n) => ({ name: n, type: moveType(n) }));

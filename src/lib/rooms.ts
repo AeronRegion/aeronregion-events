@@ -164,19 +164,7 @@ export async function state(ctx: Ctx, sinceChat: number) {
   }
   // In an event, point each player at their next bracket match
   // Multi Battles: the bracket holds pairs (id = inviter's entry), so both opposing players are marked
-  let bracketOpp: string[] = [];
-  if (ctx.ev?.bracket && ctx.user && me) {
-    const e = ctx.entry !== undefined ? ctx.entry : await getEntry(ctx.ev.id, ctx.user.id);
-    const multi = isMulti(ctx.ev.rules);
-    const pairs = multi && e ? await getPairs(ctx.ev.id) : [];
-    const cid = e ? competitorOf(pairs, e.id, multi) : null;
-    const bm = cid && ctx.ev.bracket.matches.find((m) => !m.win && (m.a === cid || m.b === cid) && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE');
-    if (bm) {
-      const opp = bm.a === cid ? bm.b! : bm.a!;
-      const ids = multi ? (pairOf(pairs, opp) ? [pairOf(pairs, opp)!.a, pairOf(pairs, opp)!.b] : [opp]) : [opp];
-      bracketOpp = (await db().prepare(`SELECT ign FROM entries WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ ign: string }>()).results.map((r) => lc(r.ign));
-    }
-  }
+  const bracketOpp = me ? await bracketOpponents(ctx) : [];
   const chatRows = (await db().prepare('SELECT id, name, text, at FROM room_chat WHERE room_id = ? AND id > ? ORDER BY id DESC LIMIT 80').bind(room.id, sinceChat).all()).results.reverse();
   const isAdmin = ctx.ev ? ctx.host : !!me?.is_admin || ctx.host;
   const bans = isAdmin ? (await db().prepare('SELECT name FROM room_bans WHERE room_id = ?').bind(room.id).all<{ name: string }>()).results.map((b) => b.name) : [];
@@ -201,6 +189,12 @@ export async function act(ctx: Ctx, cookies: AstroCookies, body: any): Promise<s
     case 'challenge': {
       if (!target) return "That player isn't in the lobby anymore.";
       if (target.name_lc === me.name_lc) return "You can't challenge yourself.";
+      // Event rooms (Grant, 15 DEC 2026: players must not see other players' sheets): a player can only challenge their
+      // current bracket opponent, so a challenge can't be used to look at anyone else's team. Hosts can challenge anyone.
+      if (ctx.ev && !ctx.host) {
+        if (!ctx.ev.bracket) return 'Challenges open once the bracket starts: you can only battle your bracket opponent.';
+        if (!(await bracketOpponents(ctx)).includes(target.name_lc)) return 'You can only challenge your current bracket opponent.';
+      }
       if (mine) return 'Finish your current challenge or battle first.';
       const theirs = matchOf(ms, target.name_lc);
       if (theirs) return phase(theirs, t) === 'pending' ? 'That player already has a challenge open.' : 'That player is currently in a battle.';
@@ -305,6 +299,20 @@ async function withEventTeams(room: Room, players: Player[], ev?: Ev | null): Pr
   return players
     .filter((p) => (p.user_id && byUser.has(p.user_id)) || runs(p.user_id))
     .map((p) => ({ ...p, team_json: p.user_id && byUser.has(p.user_id) ? byUser.get(p.user_id)! : '[]', is_admin: ev ? (runs(p.user_id) ? 1 : 0) : p.is_admin }));
+}
+
+/** In-game names (lowercase) of the signed-in player's opponents in their next unplayed bracket match. Multi: both opposing players. */
+async function bracketOpponents(ctx: Ctx): Promise<string[]> {
+  if (!ctx.ev?.bracket || !ctx.user) return [];
+  const e = ctx.entry !== undefined ? ctx.entry : await getEntry(ctx.ev.id, ctx.user.id);
+  const multi = isMulti(ctx.ev.rules);
+  const pairs = multi && e ? await getPairs(ctx.ev.id) : [];
+  const cid = e ? competitorOf(pairs, e.id, multi) : null;
+  const bm = cid && ctx.ev.bracket.matches.find((m) => !m.win && (m.a === cid || m.b === cid) && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE');
+  if (!bm) return [];
+  const opp = bm.a === cid ? bm.b! : bm.a!;
+  const ids = multi ? (pairOf(pairs, opp) ? [pairOf(pairs, opp)!.a, pairOf(pairs, opp)!.b] : [opp]) : [opp];
+  return (await db().prepare(`SELECT ign FROM entries WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ ign: string }>()).results.map((r) => lc(r.ign));
 }
 
 /** Admins can look at anyone's full team. */

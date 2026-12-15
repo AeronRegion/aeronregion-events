@@ -1031,3 +1031,8 @@ a.pk-i { text-decoration: none; }
 .pcell { gap: .4rem; flex-wrap: nowrap; }
 @media (max-width: 600px) { .pcell { flex-wrap: wrap; } .lfp { font-size: .72rem; } }
 .form fieldset.radios { border: 0; padding: 0; gap: .3rem; } .form fieldset.radios legend { font-weight: 600; padding: 0; margin-bottom: .2rem; }
+/* shiny color draws: Pokémon that count only when shiny (Grant, 15 DEC 2026) */
+.canuse img.shinyart { width: 40px; height: 30px; object-fit: contain; }
+.canuse .shinytag, .pk .shinytag { color: #b8860b; font-weight: 700; font-size: .72rem; white-space: nowrap; }
+html[data-theme='dark'] .canuse .shinytag, html[data-theme='dark'] .pk .shinytag { color: #f0c94a; }
+.pk .sb { position: absolute; top: 2px; left: 24px; font-style: normal; font-size: .9rem; line-height: 1; text-shadow: 0 1px 0 #000; }

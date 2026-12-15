@@ -1,10 +1,10 @@
 // Showdown team text -> sets, and checks against an event's rules and the player's draw.
 import { findMon, findItem, findMove, toId, letterOf, isMegaStone, type Mon } from './dex.ts';
-import { OHKO_MOVES, UU_REGS, colorOf, colorFits, type Rules } from './rules.ts';
+import { OHKO_MOVES, UU_REGS, colorOf, colorFits, mustBeShiny, type Rules } from './rules.ts';
 import { regById, inPool, itemInGame, banEntries, GAME_NAME } from './regs.ts';
 import olderUU from '../data/older-uu.json' with { type: 'json' };
 
-export type PokeSet = { species: string; nickname?: string; item?: string; noItem?: boolean; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; moves: string[] };
+export type PokeSet = { species: string; nickname?: string; item?: string; noItem?: boolean; ability?: string; tera?: string; nature?: string; level?: number; evs?: string; ivs?: string; shiny?: boolean; moves: string[] };
 
 /** Parses Showdown export text. Also accepts a plain list of names (one per line or comma separated). */
 export function parseTeam(text: string): PokeSet[] {
@@ -28,6 +28,7 @@ export function parseTeam(text: string): PokeSet[] {
       else if (/^Ability:/i.test(l)) set.ability = l.slice(8).trim();
       else if (/^Tera Type:/i.test(l)) set.tera = l.slice(10).trim();
       else if (/^Level:/i.test(l)) set.level = Number(l.slice(6)) || undefined;
+      else if (/^Shiny:\s*y/i.test(l)) set.shiny = true;
       else if (/^EVs:/i.test(l)) set.evs = l.slice(4).trim();
       else if (/^IVs:/i.test(l)) set.ivs = l.slice(4).trim();
       else if (/ Nature$/i.test(l)) set.nature = l.replace(/ Nature$/i, '').trim();
@@ -44,6 +45,7 @@ export function exportTeam(sets: PokeSet[], namesOnly = false): string {
     const out = [s.species + (s.item ? ` @ ${s.item}` : s.noItem ? ' @ No Item' : '')];
     if (s.ability) out.push(`Ability: ${s.ability}`);
     if (s.level) out.push(`Level: ${s.level}`);
+    if (s.shiny) out.push('Shiny: Yes');
     if (s.tera) out.push(`Tera Type: ${s.tera}`);
     if (s.evs) out.push(`EVs: ${s.evs}`);
     if (s.nature) out.push(`${s.nature} Nature`);
@@ -158,6 +160,9 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname, rules.draw.letterOverrides))) add(i, 'species', `${m.n} doesn't start with ${kept.join(' or ')}.`);
     if (rules.draw.kind === 'types' && kept.length && !kept.some((ty) => m.t.includes(ty))) add(i, 'species', `${m.n} isn't ${kept.join(' or ')} type.`);
     if (rules.draw.kind === 'colors' && kept.length && !colorFits(m, rules.draw, kept)) add(i, 'species', rules.draw.shiny === 'both' ? `${m.n} is ${m.c} (${m.cs ?? m.c} when shiny), not ${kept.join(' or ')}.` : rules.draw.shiny ? `${m.n} is ${colorOf(m, rules.draw)} when shiny, not ${kept.join(' or ')}.` : `${m.n} is ${m.c} in the Pokédex, not ${kept.join(' or ')}.`);
+    // Shiny color draws (Grant, 15 DEC 2026): a Pokémon that fits only through its shiny color has to be shiny
+    if (rules.draw.kind === 'colors' && kept.length && colorFits(m, rules.draw, kept) && mustBeShiny(m, rules.draw, kept) && !set.shiny)
+      add(i, 'species', `${m.n} counts as ${kept.join(' or ')} only when shiny: mark it shiny ("Shiny: Yes").`);
     sets.push(set);
   });
   if (raw.length !== t.size) add(null, 'size', `The team needs exactly ${t.size} Pokémon (has ${raw.length}).`);

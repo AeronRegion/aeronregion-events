@@ -140,8 +140,8 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
           <h2>{teamOk ? 'Your team' : !drawDone && hasDraw ? 'Draw your ' + (ev.rules.draw.kind === 'letters' ? 'letters' : ev.rules.draw.kind === 'colors' ? 'color' : 'type') : entry.submitted_at ? 'Fix your team' : 'Submit your team'}</h2>
           {drawDone && entry.draw!.kept.length > 0 && <p class="mydraw">You drew {ev.rules.draw.kind === 'letters' ? entry.draw!.kept.map((l) => <span class="lt">{l}</span>) : <b>{entry.draw!.kept.join(' + ')}</b>}</p>}
           {(entry.sets?.length || drawDone || !hasDraw) && <div class="slots6">
-            {(entry.sets ?? []).map((s) => { const m = findMon(s.species); return <a class="slot6" href={m ? dexPoke(m.b) : '#'} title={m ? formLabel(m) : s.species}><img src={artUrl(m) || boxIcon(m)} alt="" loading="lazy" /><span>{m ? formLabel(m) : s.species}</span></a>; })}
-            {Array.from({ length: Math.max(0, 6 - (entry.sets?.length ?? 0)) }, () => <span class="slot6 empty" aria-hidden="true"></span>)}
+            {(entry.sets ?? []).map((s) => { const m = findMon(s.species); return <a class="slot6" href={m ? dexPoke(m.b) : '#'} title={m ? formLabel(m) : s.species}><img src={(s.shiny ? artUrl(m).replace('/home/', '/home/shiny/') : artUrl(m)) || boxIcon(m)} alt="" loading="lazy" /><span>{m ? formLabel(m) : s.species}{s.shiny && ' ✨'}</span></a>; })}
+            {Array.from({ length: Math.max(0, ev.rules.team.size - (entry.sets?.length ?? 0)) }, () => <span class="slot6 empty" aria-hidden="true"></span>)}
           </div>}
           <ul class="stepchecks">
             {entry.submitted_at && !problems.length && <li class="ok"><i aria-hidden="true">✓</i>Team submitted, no problems found</li>}

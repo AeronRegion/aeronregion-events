@@ -1,6 +1,8 @@
 // Draw actions: roll, redraw one, keep/pick. All randomness happens here and is saved straight away.
 import type { APIRoute } from 'astro';
-import { getEvent, getEntry, getEntryById, getEntries, db, regOpen, takenByOthers, log, rememberDraw, runsEvent } from '../../lib/server';
+import { getEvent, getEntry, getEntryById, getEntries, db, regOpen, log, rememberDraw, runsEvent, getPairs } from '../../lib/server';
+import { isMulti } from '../../lib/rules';
+import { partnerOf } from '../../lib/pairs';
 import { roll, redraw, pick, fullyRevealed, publicDraw } from '../../lib/draw';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -16,7 +18,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
   // a host standing in for a player or test bot draws for them
   const entry = body.as && runsEvent(user, ev) ? await getEntryById(ev.id, body.as) : await getEntry(ev.id, user.id);
   if (!entry) return json({ error: 'Sign up first.' }, 409);
-  const taken = ev.rules.draw.unique ? takenByOthers(await getEntries(ev.id), entry.user_id) : [];
+  // Multi Battles (Grant, 15 DEC 2026): a pair draws together, once paired; the draw is saved on both partners
+  const entries = await getEntries(ev.id);
+  let partner = null as (typeof entries)[number] | null;
+  if (isMulti(ev.rules)) {
+    const pid = partnerOf(await getPairs(ev.id), entry.id);
+    if (!pid) return json({ error: 'Pair up first: in Multi Battles you and your partner draw together. Invite a partner on the Players page.' }, 409);
+    partner = entries.find((e) => e.id === pid) ?? null;
+  }
+  const mine = new Set([entry.id, partner?.id]);
+  const taken = ev.rules.draw.unique ? entries.filter((e) => !mine.has(e.id)).flatMap((e) => e.draw?.kept ?? []) : [];
   try {
     let st;
     if (body.action === 'roll') {
@@ -36,6 +47,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .bind(JSON.stringify(st), entry.id, entry.draw ? JSON.stringify(entry.draw) : '').run();
     if (!res.meta.changes) return json({ error: 'Your draw changed in another tab. Reload the page.' }, 409);
     await rememberDraw(ev.id, entry.user_id, entry.ign, JSON.stringify(st));
+    if (partner) { // same draw for the partner
+      await db().prepare('UPDATE entries SET draw_json = ? WHERE id = ?').bind(JSON.stringify(st), partner.id).run();
+      await rememberDraw(ev.id, partner.user_id, partner.ign, JSON.stringify(st));
+    }
     await log(ev.id, user.id, `draw:${body.action}`, `${st.drawn.join(' ')}${st.redrawn ? ` (redrew ${st.redrawn.from} -> ${st.redrawn.to})` : ''}${st.kept.length ? ` kept ${st.kept.join(' ')}` : ''}`);
     return json({ draw: publicDraw(st), total: st.drawn.length });
   } catch (e: any) {

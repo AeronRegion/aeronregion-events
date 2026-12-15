@@ -75,6 +75,7 @@ if (Astro.request.method === 'POST') {
         const r = normalizeRules(ev.rules);
         r.style = (['singles', 'doubles', 'triples', 'vgc', 'multi'].includes(str(f, 'style')) ? str(f, 'style') : r.style) as any;
         r.bring = (['6v6', '3v3', '6p4', '4e'].includes(str(f, 'bring')) ? str(f, 'bring') : r.bring) as any;
+        { const m = str(f, 'maxTeams').trim(); r.maxTeams = m ? Math.max(2, Math.min(256, parseInt(m, 10) || 0)) || null : null; }
         r.format = formatLabel(r);
         r.sheets = (['closed', 'open', 'hidden'].includes(str(f, 'sheets')) ? str(f, 'sheets') : 'closed') as any;
         r.bracket = { type: (['single', 'double', 'swiss', 'roundrobin'].includes(str(f, 'btype')) ? str(f, 'btype') : r.bracket.type) as any, bestOf: Math.max(1, int(f, 'bestOf', 3, 1, 9) | 1), swissRounds: int(f, 'swissRounds', 0, 0, 12), topCut: int(f, 'topCut', 0, 0, 64), seeding: str(f, 'seeding') === 'signup' ? 'signup' : 'random', thirdPlace: bool(f, 'thirdPlace'), grandFinalReset: bool(f, 'gfReset') };
@@ -254,6 +255,11 @@ if (Astro.request.method === 'POST') {
         const x = str(f, 'a'), y = str(f, 'b');
         const why = hostPairProblem(pairs, x, y, all.map((e) => e.id));
         if (why) return back(why, 'bad');
+        // pairs draw together (Grant, 15 DEC 2026): one partner's draw carries to the other; two different draws can't be paired
+        const ex = all.find((e) => e.id === x), ey = all.find((e) => e.id === y);
+        if (ex?.draw && ey?.draw && JSON.stringify(ex.draw.kept) !== JSON.stringify(ey.draw.kept)) return back(`${ex.ign} and ${ey.ign} already drew different things. Clear one draw first (Players table).`, 'bad');
+        const shared = ex?.draw ?? ey?.draw;
+        if (shared) await db().prepare('UPDATE entries SET draw_json = ? WHERE id IN (?, ?)').bind(JSON.stringify(shared), x, y).run();
         const id = uid();
         await db().prepare("INSERT INTO pairs (id, event_id, a, b, status) VALUES (?, ?, ?, ?, 'accepted')").bind(id, ev.id, x, y).run();
         const stale = staleAfterAccept(pairs, { id, a: x, b: y, status: 'accepted' });
@@ -265,9 +271,12 @@ if (Astro.request.method === 'POST') {
       case 'unpair': {
         if (ev.bracket) return back('The bracket has started, so pairs are locked. Delete the bracket first.', 'bad');
         await getPairs(ev.id); // makes sure the table exists
+        const pp = (await getPairs(ev.id)).find((p) => p.id === str(f, 'pair'));
         await db().prepare('DELETE FROM pairs WHERE id = ? AND event_id = ?').bind(str(f, 'pair'), ev.id).run();
+        // the shared draw goes with the pair, so neither keeps a color the pair drew together
+        if (pp && ev.rules.draw.kind !== 'none') await db().prepare('UPDATE entries SET draw_json = NULL WHERE id IN (?, ?) AND event_id = ?').bind(pp.a, pp.b, ev.id).run();
         await log(ev.id, user!.id, 'host-unpair', str(f, 'pair'));
-        return back('Pair split: both players are looking for a partner again.');
+        return back(ev.rules.draw.kind !== 'none' ? 'Pair split and their draw cleared: both players are looking for a partner again.' : 'Pair split: both players are looking for a partner again.');
       }
       case 'addHost': {
         const q = str(f, 'who'), byId = str(f, 'uid');
@@ -450,6 +459,8 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
           </select></label>
         </div>
         <p class="hint" id="multihint" hidden={!multi}>{MULTI_HINT} Hosts can also pair players under Players.</p>
+        <label>Max teams <input class="field" type="number" name="maxTeams" min="2" max="256" placeholder="No limit" value={r.maxTeams ?? ''} style="max-width:9rem" /></label>
+        <p class="hint">Sign-ups close to new players once this many {multi ? 'pairs (2 players each)' : 'players'} have joined. For a color draw with one color per {multi ? 'pair' : 'player'}, use 10 and tick "Unique colors".</p>
       </section>
       <section class="panel form" id="m-teams">
         <h2>Teams <span class="savestate" aria-live="polite"></span></h2>
@@ -555,7 +566,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
             <div class="checks">{TYPES.map((t) => <label class="check"><input type="checkbox" name="dtypes" value={t} checked={r.draw.kind !== 'types' || r.draw.pool.includes(t)} /> <span class="chip" data-type={t}>{t}</span></label>)}</div></div>
           <div data-for="colors"><span class="sublbl">Colors in the draw</span>
             <div class="checks">{COLORS.map((c) => <label class="check"><input type="checkbox" name="dcolors" value={c} checked={r.draw.kind !== 'colors' || r.draw.pool.includes(c)} /> <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span></label>)}</div></div>
-          <label class="check" data-draw><input type="checkbox" name="dunique" checked={r.draw.unique} /> <span><b id="uniqlbl">Unique {r.draw.kind === 'none' ? 'letters' : r.draw.kind}</b>: no two players get the same one</span></label>
+          <label class="check" data-draw><input type="checkbox" name="dunique" checked={r.draw.unique} /> <span><b id="uniqlbl">Unique {r.draw.kind === 'none' ? 'letters' : r.draw.kind}</b>: no two {multi ? "pairs" : "players"} get the same one</span></label>
           <label data-draw data-notletters>Redraw combos <small>optional, one per line: drawing all of them together lets the player redraw one (e.g. "U Q")</small><textarea class="field" name="dredraw" id="dredraw" rows="2">{r.draw.redraw.map((s) => s.join(' ')).join('\n')}</textarea></label>
           <div data-for="letters" class="ovr">
             <span class="sublbl">Letter overrides <small class="soft" style="font-weight:400">Pokémon that count under a different letter</small></span>
