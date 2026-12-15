@@ -544,7 +544,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
             <label data-draw>Draw how many <input class="field" type="number" min="1" max="6" name="dcount" value={r.draw.count} /></label>
             <label data-draw>Keep how many <input class="field" type="number" min="1" max="6" name="dkeep" value={r.draw.keep} /></label>
           </div>
-          <p class="hint" data-for="colors">Each Pokémon's color is its Pokédex color (the one ARdex and Bulbapedia list; forms can differ), or its shiny color, or either one, as you pick below. Both lists are on <a href="https://dex.aeronregion.net/colors/" target="_blank" rel="noopener">ARdex: Pokémon by color</a>.</p>
+          <p class="hint" data-for="colors">Each Pokémon's color is its Pokédex color (the one ARdex and Bulbapedia list; forms can differ), or its shiny color, or either one, as you pick below. Pokédex colors are on <a href="https://dex.aeronregion.net/colors/" target="_blank" rel="noopener">ARdex: Pokémon by color</a>; shiny colors are in the Custom colors lists below.</p>
           <fieldset class="radios" data-for="colors"><legend>Which color counts</legend>
             <label class="check"><input type="radio" name="dshiny" value="" checked={!r.draw.shiny} /> <span><b>Pokédex color</b> (normal)</span></label>
             <label class="check"><input type="radio" name="dshiny" value="1" checked={r.draw.shiny === true} /> <span><b>Shiny color</b> only</span></label>

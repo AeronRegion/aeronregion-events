@@ -45,8 +45,8 @@ const DRAW: Record<string, string> = {
   alphabet: 'Each player draws 2 letters and may only use Pokémon whose names start with them (Q and U never together; Iron Paradoxes use their second word).',
   monotype: 'Each player draws 2 types and keeps 1; everyone keeps a different type. Teams use only Pokémon of that type.',
   colors: 'Each player draws 1 Pokédex color (Bulbapedia\'s list, forms can differ) and may only use Pokémon of that color.',
-  shinycolors: 'Each player draws 1 color and may only use Pokémon that are that color when shiny (estimated from HOME shiny artwork; list on ARdex: Pokémon by color, Shiny).',
-  bothcolors: 'Each player draws 1 color and may use Pokémon whose Pokédex color OR shiny color matches it (bigger pool; lists on ARdex: Pokémon by color).',
+  shinycolors: 'Each player draws 1 color and may only use Pokémon that are that color when shiny (estimated from HOME shiny artwork; the draw page shows which ones).',
+  bothcolors: 'Each player draws 1 color and may use Pokémon whose Pokédex color OR shiny color matches it (bigger pool; the draw page shows which ones must be shiny).',
   multicolors: 'Multi Battles for up to 10 pairs. Players pair up first, then each pair draws one Pokédex color; every color goes to one pair only. Each player submits 4 Pokémon of the pair\'s color (8 per side).',
   vgc: 'No draw: any Pokémon not on the ban list.',
 };

@@ -207,7 +207,7 @@ export function describe(r: Rules): [string, string][] {
     if (d.redraw.length) out.push(['Redraw', d.redraw.map((s) => `drawing ${s.join(' and ')} together lets you redraw one`).join('; ')]);
     if (d.kind === 'letters' && d.ironSurname) out.push(['Iron Paradoxes', 'count under their second word (Iron Hands is H)']);
     if (d.kind === 'letters' && Object.keys(d.letterOverrides ?? {}).length) out.push(['Letter overrides', Object.entries(d.letterOverrides!).map(([k, v]) => `${k} = ${v}`).join(', ')]);
-    if (d.kind === 'colors') out.push(['Colors', d.shiny === 'both' ? "each Pokémon's Pokédex color or its shiny color: either one counts (ARdex: Pokémon by color, Normal and Shiny)" : d.shiny ? "each Pokémon's shiny color (as listed on ARdex's Pokémon by color page, Shiny)" : 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia; forms can differ)']);
+    if (d.kind === 'colors') out.push(['Colors', d.shiny === 'both' ? "each Pokémon's Pokédex color or its shiny color: either one counts (the draw page lists the Pokémon you can use; ✨ = must be shiny)" : d.shiny ? "each Pokémon's shiny color (the draw page lists the Pokémon you can use; they must be shiny)" : 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia; forms can differ)']);
   }
   const t = r.team;
   if (t.reg) out.push(['Regulation', regNames[t.reg] ?? t.reg]);
