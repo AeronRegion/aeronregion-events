@@ -1058,3 +1058,18 @@ html[data-theme='dark'] .canuse .shinytag, html[data-theme='dark'] .pk .shinytag
   .colovr .cpick small { display: inline; }
   .colovr .colrow > .btn { grid-column: 3; grid-row: 1; }
 }
+/* Custom colors: every Pokémon, two folded lists (Grant, 15 DEC 2026) */
+.colall { border: 2px solid var(--line); background: var(--card); margin: .35rem 0; }
+.colall > summary { cursor: pointer; padding: .45rem .7rem; }
+.colall .colbody { padding: 0 .7rem .7rem; }
+.colall .coltools { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.colall .coltools input { max-width: 16rem; } .colall .coltools select { width: auto; }
+.colall .colgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: .25rem .6rem; }
+.colall .colcell { display: grid; grid-template-columns: 40px 1fr 14px 6.6rem; gap: .35rem; align-items: center; padding: .1rem .25rem; border: 1px solid transparent; font-size: .85rem; }
+.colall .colcell[hidden] { display: none; }
+.colall .colcell.chg { border-color: var(--ink); background: var(--petal, #f6dfe4); }
+html[data-theme='dark'] .colall .colcell.chg { background: rgb(255 255 255 / .06); }
+.colall .colcell img { width: 40px; height: 30px; object-fit: contain; }
+.colall .colcell .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colall .colcell .swatch { width: 14px; height: 14px; border: 1px solid #000; }
+.colall .colcell .csel { padding: .1rem .2rem; font-size: .85rem; }

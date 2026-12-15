@@ -148,3 +148,4 @@
 - 15 DEC 2026: Shiny color draws: Pokémon that fit only by their shiny color must be "Shiny: Yes" (checkTeam, rules.ts mustBeShiny); the shelf and "Pokémon you can use" show their shiny art with a ✨ badge, and picking one adds it as shiny. Sheets, room cards and the event page show shiny art for shiny sets.
 - 15 DEC 2026: Event battle rooms: players can only challenge their current bracket opponent (hosts anyone), so a challenge can't be used to see other players' sheets.
 - 15 DEC 2026: Custom colors: Manage > Draw (color draws) lets hosts set any Pokémon's normal and shiny color for the event (draw.colorOverrides, Name=Normal|Shiny; rules.ts colorsFor applies them in team checks, the shelf and the draw lists).
+- 15 DEC 2026: Custom colors now list every Pokémon: two folded lists (Normal colors / Shiny colors) with a color dropdown each, search, a color/"Changed only" filter and Reset all.
