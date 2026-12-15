@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkTeam, parseTeam, exportTeam } from '../src/lib/team.ts';
-import { PRESETS } from '../src/lib/rules.ts';
+import { PRESETS, normalizeRules } from '../src/lib/rules.ts';
 import { roll, redraw, pick } from '../src/lib/draw.ts';
 import { findMon, letterOf } from '../src/lib/dex.ts';
 
@@ -189,4 +189,11 @@ test('color draws: Pokédex color by form, shiny color when the host picks shiny
   const s = PRESETS.shinycolors.rules();
   assert.ok(!checkTeam('Charizard', { ...s, team: { ...s.team, size: 1 } }, ['Black']).errors.some(col));
   assert.ok(checkTeam('Charizard', { ...s, team: { ...s.team, size: 1 } }, ['Red']).errors.some((e) => /when shiny/.test(e)));
+});
+
+test('Multi Battles: each player submits 4 (8 per side), whatever was saved', () => {
+  const r = normalizeRules({ ...PRESETS.vgc.rules(), style: 'multi', bring: '6p4' });
+  assert.equal(r.bring, '4e'); assert.equal(r.team.size, 4); assert.match(r.format, /4 each/);
+  assert.ok(checkTeam('Pikachu\nCharizard\nVenusaur\nBlastoise\nGengar', r, []).errors.some((e) => /exactly 4/.test(e)));
+  const back = normalizeRules({ ...r, style: 'vgc' }); assert.equal(back.bring, '6p4');
 });

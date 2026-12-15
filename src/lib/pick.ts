@@ -56,7 +56,7 @@ export function presetItems(): PickItem[] {
     return {
       key: k, group: 'Aeron Region', label: NAMES[k], side: k === 'vgc' ? 'No draw' : 'Draw',
       sub: 'Aeron Region format', note: DRAW[k],
-      facts: [['Battle', r.style === 'vgc' ? 'VGC doubles' : r.style[0].toUpperCase() + r.style.slice(1)], ['Team', r.bring === '6p4' ? 'Bring 6, pick 4' : r.bring], ['Level', String(t.level)],
+      facts: [['Battle', r.style === 'vgc' ? 'VGC doubles' : r.style[0].toUpperCase() + r.style.slice(1)], ['Team', r.bring === '6p4' ? 'Bring 6, pick 4' : r.bring === '4e' ? '4 each (8 per side)' : r.bring], ['Level', String(t.level)],
         ['Clauses', clauses(t.speciesClause, t.itemClause)], ['Restricted', t.restrictedMax > 0 ? `${t.restrictedMax} per team` : 'None'],
         ['Bracket', `${r.bracket.type === 'single' ? 'Single' : r.bracket.type === 'double' ? 'Double' : r.bracket.type} elim, BO${r.bracket.bestOf}`]],
       grids: [{ title: 'Banned', count: String(icons(t.bans).length), icons: icons(t.bans), open: true }],

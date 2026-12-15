@@ -74,7 +74,7 @@ if (Astro.request.method === 'POST') {
       case 'rules': {
         const r = normalizeRules(ev.rules);
         r.style = (['singles', 'doubles', 'triples', 'vgc', 'multi'].includes(str(f, 'style')) ? str(f, 'style') : r.style) as any;
-        r.bring = (['6v6', '3v3', '6p4'].includes(str(f, 'bring')) ? str(f, 'bring') : r.bring) as any;
+        r.bring = (['6v6', '3v3', '6p4', '4e'].includes(str(f, 'bring')) ? str(f, 'bring') : r.bring) as any;
         r.format = formatLabel(r);
         r.sheets = (['closed', 'open', 'hidden'].includes(str(f, 'sheets')) ? str(f, 'sheets') : 'closed') as any;
         r.bracket = { type: (['single', 'double', 'swiss', 'roundrobin'].includes(str(f, 'btype')) ? str(f, 'btype') : r.bracket.type) as any, bestOf: Math.max(1, int(f, 'bestOf', 3, 1, 9) | 1), swissRounds: int(f, 'swissRounds', 0, 0, 12), topCut: int(f, 'topCut', 0, 0, 64), seeding: str(f, 'seeding') === 'signup' ? 'signup' : 'random', thirdPlace: bool(f, 'thirdPlace'), grandFinalReset: bool(f, 'gfReset') };
@@ -442,7 +442,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
         {ev.status === 'live' && <p class="notice bad">The bracket is running: bracket changes only apply if you restart it.</p>}
         <div class="three">
           <label>Battle style <select class="field" name="style" id="bstyle">{STYLES.map(([v, l]) => <option value={v} selected={r.style === v}>{l}</option>)}</select></label>
-          <label>Team format <select class="field" name="bring">{BRINGS.map(([v, l]) => <option value={v} selected={r.bring === v}>{l}</option>)}</select></label>
+          <label>Team format <select class="field" name="bring" id="bbring">{BRINGS.filter(([v]) => multi ? v === '4e' : v !== '4e').map(([v, l]) => <option value={v} selected={r.bring === v}>{l}</option>)}</select></label>
           <label>Team sheets <select class="field" name="sheets">
             <option value="closed" selected={r.sheets === 'closed'}>Closed (Pokémon only)</option>
             <option value="open" selected={r.sheets === 'open'}>Open (full sets)</option>
@@ -455,7 +455,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
         <h2>Teams <span class="savestate" aria-live="polite"></span></h2>
         
           <div class="three">
-            <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" value={r.team.size} /></label>
+            <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" id="tsize" value={r.team.size} readonly={multi} title={multi ? 'Multi Battles: each player submits 4' : undefined} /></label>
             <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
           </div>
           <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No two Pokémon with the same Pokédex number</label>
@@ -796,7 +796,13 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
   // Bracket type: show only the settings and explanation for the chosen type
   const bt = document.getElementById('btype') as HTMLSelectElement | null;
   const bs = document.getElementById('bstyle') as HTMLSelectElement | null;
-  bs?.addEventListener('change', () => { const h = document.getElementById('multihint'); if (h) h.hidden = bs.value !== 'multi'; });
+  bs?.addEventListener('change', () => {
+    const h = document.getElementById('multihint'); if (h) h.hidden = bs.value !== 'multi';
+    // Multi: 4 each (8 per side); the server enforces it too (normalizeRules)
+    const br = document.getElementById('bbring') as HTMLSelectElement | null, ts = document.getElementById('tsize') as HTMLInputElement | null, m = bs.value === 'multi';
+    if (br) br.innerHTML = m ? '<option value="4e" selected>4 each (8 per side)</option>' : '<option value="6v6">6v6</option><option value="3v3">3v3</option><option value="6p4" selected>Bring 6 pick 4</option>';
+    if (ts) { ts.readOnly = m; if (m) ts.value = '4'; }
+  });
   const syncBt = () => document.querySelectorAll<HTMLElement>('[data-bt]').forEach((el) => (el.hidden = bt!.value !== el.dataset.bt));
   bt?.addEventListener('change', syncBt); if (bt) syncBt();
 

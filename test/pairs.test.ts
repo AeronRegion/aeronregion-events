@@ -94,6 +94,6 @@ test('pair brackets: elimination and Swiss run on pair ids', () => {
 test('Multi battle style', () => {
   const r = normalizeRules({ style: 'multi', bring: '6p4' });
   assert.ok(isMulti(r));
-  assert.equal(formatLabel(r), 'Multi (pairs), bring 6 pick 4');
+  assert.equal(formatLabel(r), 'Multi (pairs), 4 each (8 per side)');
   assert.ok(!isMulti(normalizeRules({})));
 });
