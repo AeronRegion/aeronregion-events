@@ -1,6 +1,6 @@
 // Showdown team text -> sets, and checks against an event's rules and the player's draw.
 import { findMon, findItem, findMove, toId, letterOf, isMegaStone, type Mon } from './dex.ts';
-import { OHKO_MOVES, UU_REGS, colorOf, type Rules } from './rules.ts';
+import { OHKO_MOVES, UU_REGS, colorOf, colorFits, type Rules } from './rules.ts';
 import { regById, inPool, itemInGame, banEntries, GAME_NAME } from './regs.ts';
 import olderUU from '../data/older-uu.json' with { type: 'json' };
 
@@ -157,7 +157,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     // Draw restriction
     if (rules.draw.kind === 'letters' && kept.length && !kept.includes(letterOf(m, rules.draw.ironSurname, rules.draw.letterOverrides))) add(i, 'species', `${m.n} doesn't start with ${kept.join(' or ')}.`);
     if (rules.draw.kind === 'types' && kept.length && !kept.some((ty) => m.t.includes(ty))) add(i, 'species', `${m.n} isn't ${kept.join(' or ')} type.`);
-    if (rules.draw.kind === 'colors' && kept.length && !kept.includes(colorOf(m, rules.draw))) add(i, 'species', rules.draw.shiny ? `${m.n} is ${colorOf(m, rules.draw)} when shiny, not ${kept.join(' or ')}.` : `${m.n} is ${m.c} in the Pokédex, not ${kept.join(' or ')}.`);
+    if (rules.draw.kind === 'colors' && kept.length && !colorFits(m, rules.draw, kept)) add(i, 'species', rules.draw.shiny === 'both' ? `${m.n} is ${m.c} (${m.cs ?? m.c} when shiny), not ${kept.join(' or ')}.` : rules.draw.shiny ? `${m.n} is ${colorOf(m, rules.draw)} when shiny, not ${kept.join(' or ')}.` : `${m.n} is ${m.c} in the Pokédex, not ${kept.join(' or ')}.`);
     sets.push(set);
   });
   if (raw.length !== t.size) add(null, 'size', `The team needs exactly ${t.size} Pokémon (has ${raw.length}).`);

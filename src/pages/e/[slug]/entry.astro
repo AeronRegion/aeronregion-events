@@ -7,7 +7,7 @@ import When from '../../../components/When.astro';
 import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw, dropPairsOf } from '../../../lib/server';
 import { checkTeam, isBanned, restrictedBy, usable, bannedByEvent, hostBans } from '../../../lib/team';
 import { fullyRevealed, publicDraw } from '../../../lib/draw';
-import { OHKO_MOVES, colorOf } from '../../../lib/rules';
+import { OHKO_MOVES, colorOf, colorFits } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
 import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
@@ -87,12 +87,12 @@ const RARITY = [['Gold', '#e4ae39'], ['Red', '#eb4b4b'], ['Pink', '#d32ce6'], ['
 const legend = RARITY.map(([name, col], k) => ({ name, col, letters: Object.keys(letterTier).filter((L) => letterTier[L] === 4 - k).sort((a, b) => letterCount[b] - letterCount[a]) })).filter((r) => r.letters.length);
 const showTera = ev.rules.team.require.tera || ev.rules.style === 'vgc';
 const opened = fullyRevealed(st);
-const legal = st?.stage === 'done' && opened ? mons.filter((m) => usable(m, ev.rules.team) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? st.kept.includes(colorOf(m, d)) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
+const legal = st?.stage === 'done' && opened ? mons.filter((m) => usable(m, ev.rules.team) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? colorFits(m, d, st.kept) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
 // Names the team builder suggests: the draw's legal list, or everyone not banned
 const allowed = (st?.stage === 'done' && opened ? legal : mons.filter((m) => usable(m, ev.rules.team) && !/-(Mega|Gmax|Totem)$|-Mega-/.test(m.n))).map((m) => m.n);
 // Draw shelf (Grant, 10 DEC 2026, concept 2009-events-draw-shelf): every Pokémon the draw allows as artwork buttons, grouped by
 // what was drawn; a click fills the next empty slot. [name, group, not fully evolved]
-const groupOf = (m: (typeof mons)[number]) => (d.kind === 'letters' ? letterOf(m, d.ironSurname, d.letterOverrides) : d.kind === 'colors' ? colorOf(m, d) : st!.kept.find((t) => m.t.includes(t))!);
+const groupOf = (m: (typeof mons)[number]) => (d.kind === 'letters' ? letterOf(m, d.ironSurname, d.letterOverrides) : d.kind === 'colors' ? (st!.kept.includes(colorOf(m, d)) ? colorOf(m, d) : st!.kept.find((c) => colorFits(m, d, [c]))!) : st!.kept.find((t) => m.t.includes(t))!);
 const shelf = open && st?.stage === 'done' && opened ? legal.map((m) => [m.n, groupOf(m), m.nfe ? 1 : 0]) : [];
 // What the draw seems to allow but doesn't: species not allowed in this event, and letter draws' names that count under another letter
 const shelfOut = (() => {
@@ -101,7 +101,7 @@ const shelfOut = (() => {
   const ok = new Set(legal.map((m) => m.b));
   const bases = [...new Set(mons.filter((m) => !/-(Mega|Gmax|Totem)/.test(m.n) && !ok.has(m.b)).map((m) => m.b))];
   const kept = st!.kept;
-  const looks = (m: (typeof mons)[number]) => (d.kind === 'letters' ? kept.includes(m.b[0].toUpperCase()) : d.kind === 'colors' ? kept.includes(colorOf(m, d)) : kept.some((t) => m.t.includes(t)));
+  const looks = (m: (typeof mons)[number]) => (d.kind === 'letters' ? kept.includes(m.b[0].toUpperCase()) : d.kind === 'colors' ? colorFits(m, d, kept) : kept.some((t) => m.t.includes(t)));
   const banned: string[] = [], moved: string[] = [];
   let notIn = 0;
   for (const b of bases) {

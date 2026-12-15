@@ -197,3 +197,12 @@ test('Multi Battles: each player submits 4 (8 per side), whatever was saved', ()
   assert.ok(checkTeam('Pikachu\nCharizard\nVenusaur\nBlastoise\nGengar', r, []).errors.some((e) => /exactly 4/.test(e)));
   const back = normalizeRules({ ...r, style: 'vgc' }); assert.equal(back.bring, '6p4');
 });
+
+test('color draws: "either" mode accepts the Pokédex or the shiny color', () => {
+  const col = (e: string) => /in the Pokédex|when shiny/.test(e);
+  const b = PRESETS.bothcolors.rules();
+  const r1 = { ...b, team: { ...b.team, size: 1 } };
+  assert.ok(!checkTeam('Charizard', r1, ['Red']).errors.some(col));   // Pokédex color
+  assert.ok(!checkTeam('Charizard', r1, ['Black']).errors.some(col)); // shiny color
+  assert.ok(checkTeam('Charizard', r1, ['Blue']).errors.some(col));
+});

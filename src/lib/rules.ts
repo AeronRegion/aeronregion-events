@@ -15,11 +15,15 @@ export type DrawRules = {
   neverPair?: string[][]; // never drawn together: once one comes out, the others cannot (e.g. [["Q","U"]])
   ironSurname: boolean;   // Iron Paradoxes count under their second word
   letterOverrides?: Record<string, string>; // species -> letter it counts under (host's choice)
-  shiny?: boolean;        // color draws: use each Pokémon's shiny color (estimated, ARdex /colors/) instead of its Pokédex color
+  shiny?: boolean | 'both'; // color draws: true = shiny color only (estimated, ARdex /colors/), 'both' = Pokédex OR shiny color counts (Grant, 15 DEC 2026)
 };
 
 /** The color a Pokémon counts as in a color draw (Pokédex color, or shiny color when the host picked shiny). */
-export const colorOf = (m: { c: string; cs?: string }, d: { shiny?: boolean }) => (d.shiny ? m.cs ?? m.c : m.c);
+export const colorOf = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }) => (d.shiny === true ? m.cs ?? m.c : m.c);
+/** Every color a Pokémon counts as: one, or both its Pokédex and shiny colors when the host picked "either". */
+export const colorsOf = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }) => (d.shiny === 'both' ? [...new Set([m.c, m.cs ?? m.c])] : [colorOf(m, d)]);
+/** Does the Pokémon fit any of the kept colors? */
+export const colorFits = (m: { c: string; cs?: string }, d: { shiny?: boolean | 'both' }, kept: string[]) => colorsOf(m, d).some((c) => kept.includes(c));
 
 export type TeamRules = {
   size: number;           // Pokémon per team (6)
@@ -128,6 +132,14 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
       return r;
     },
   },
+  bothcolors: {
+    label: 'Color draw (normal or shiny): draw 1 color',
+    rules: () => {
+      const r = defaultRules();
+      r.draw = { kind: 'colors', count: 1, keep: 1, pool: [...COLOR_POOL], unique: false, redraw: [], ironSurname: true, shiny: 'both' };
+      return r;
+    },
+  },
   vgc: { label: 'Standard: no draw', rules: defaultRules },
 };
 
@@ -175,7 +187,7 @@ export function describe(r: Rules): [string, string][] {
     if (d.redraw.length) out.push(['Redraw', d.redraw.map((s) => `drawing ${s.join(' and ')} together lets you redraw one`).join('; ')]);
     if (d.kind === 'letters' && d.ironSurname) out.push(['Iron Paradoxes', 'count under their second word (Iron Hands is H)']);
     if (d.kind === 'letters' && Object.keys(d.letterOverrides ?? {}).length) out.push(['Letter overrides', Object.entries(d.letterOverrides!).map(([k, v]) => `${k} = ${v}`).join(', ')]);
-    if (d.kind === 'colors') out.push(['Colors', d.shiny ? "each Pokémon's shiny color (as listed on ARdex's Pokémon by color page, Shiny)" : 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia; forms can differ)']);
+    if (d.kind === 'colors') out.push(['Colors', d.shiny === 'both' ? "each Pokémon's Pokédex color or its shiny color: either one counts (ARdex: Pokémon by color, Normal and Shiny)" : d.shiny ? "each Pokémon's shiny color (as listed on ARdex's Pokémon by color page, Shiny)" : 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia; forms can differ)']);
   }
   const t = r.team;
   if (t.reg) out.push(['Regulation', regNames[t.reg] ?? t.reg]);

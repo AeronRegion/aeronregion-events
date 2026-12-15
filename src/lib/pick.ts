@@ -46,12 +46,13 @@ const DRAW: Record<string, string> = {
   monotype: 'Each player draws 2 types and keeps 1; everyone keeps a different type. Teams use only Pokémon of that type.',
   colors: 'Each player draws 1 Pokédex color (Bulbapedia\'s list, forms can differ) and may only use Pokémon of that color.',
   shinycolors: 'Each player draws 1 color and may only use Pokémon that are that color when shiny (estimated from HOME shiny artwork; list on ARdex: Pokémon by color, Shiny).',
+  bothcolors: 'Each player draws 1 color and may use Pokémon whose Pokédex color OR shiny color matches it (bigger pool; lists on ARdex: Pokémon by color).',
   vgc: 'No draw: any Pokémon not on the ban list.',
 };
-const NAMES: Record<string, string> = { alphabet: 'Alphabet Draw', monotype: 'Draft Monotype', vgc: 'Standard VGC', colors: 'Color Draw', shinycolors: 'Shiny Color Draw' };
+const NAMES: Record<string, string> = { alphabet: 'Alphabet Draw', monotype: 'Draft Monotype', vgc: 'Standard VGC', colors: 'Color Draw', shinycolors: 'Shiny Color Draw', bothcolors: 'Color Draw (normal or shiny)' };
 
 export function presetItems(): PickItem[] {
-  return (['vgc', 'alphabet', 'monotype', 'colors', 'shinycolors'] as const).map((k) => {
+  return (['vgc', 'alphabet', 'monotype', 'colors', 'shinycolors', 'bothcolors'] as const).map((k) => {
     const r = PRESETS[k].rules(); const t = r.team;
     return {
       key: k, group: 'Aeron Region', label: NAMES[k], side: k === 'vgc' ? 'No draw' : 'Draw',

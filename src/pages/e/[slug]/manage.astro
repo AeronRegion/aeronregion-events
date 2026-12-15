@@ -82,7 +82,7 @@ if (Astro.request.method === 'POST') {
         const pool = kind === 'types' ? TYPES.filter((t) => f.getAll('dtypes').includes(t))
           : kind === 'colors' ? COLORS.filter((c) => f.getAll('dcolors').includes(c))
           : lines(str(f, 'dpool').toUpperCase().replace(/[^A-Z,\n ]/g, '').replace(/ +/g, ',')).filter((l) => LETTERS.includes(l));
-        r.draw = { kind, count: int(f, 'dcount', 2, 1, 6), keep: int(f, 'dkeep', 2, 1, 6), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: cap(str(f, 'dredraw'), 4000).split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), neverPair: kind === 'letters' ? str(f, 'dnever').toUpperCase().split(/[^A-Z]+/).map((p) => [...new Set(p.split(''))]).filter((p) => p.length > 1) : [], ironSurname: false, shiny: kind === 'colors' && bool(f, 'dshiny'), letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
+        r.draw = { kind, count: int(f, 'dcount', 2, 1, 6), keep: int(f, 'dkeep', 2, 1, 6), pool: [...new Set(pool)], unique: bool(f, 'dunique'), redraw: cap(str(f, 'dredraw'), 4000).split('\n').map((l) => l.toUpperCase().split(/[^A-Za-z]+/).filter(Boolean)).filter((s) => s.length > 1), neverPair: kind === 'letters' ? str(f, 'dnever').toUpperCase().split(/[^A-Z]+/).map((p) => [...new Set(p.split(''))]).filter((p) => p.length > 1) : [], ironSurname: false, shiny: kind !== 'colors' ? false : str(f, 'dshiny') === 'both' ? 'both' : str(f, 'dshiny') === '1', letterOverrides: Object.fromEntries(str(f, 'dovr').split('\n').map((l) => l.split('=').map((x) => x.trim())).filter(([k, v]) => k && /^[A-Z]$/.test(v ?? ''))) };
         if (r.draw.keep > r.draw.count) r.draw.keep = r.draw.count;
         if (kind !== 'none' && r.draw.pool.length < r.draw.count) return back('The draw pool needs at least as many entries as are drawn.', 'bad');
         const require = { item: bool(f, 'req_item'), ability: bool(f, 'req_ability'), moves: bool(f, 'req_moves'), tera: bool(f, 'req_tera') };
@@ -533,8 +533,12 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
             <label data-draw>Draw how many <input class="field" type="number" min="1" max="6" name="dcount" value={r.draw.count} /></label>
             <label data-draw>Keep how many <input class="field" type="number" min="1" max="6" name="dkeep" value={r.draw.keep} /></label>
           </div>
-          <p class="hint" data-for="colors">Each Pokémon's color is its Pokédex color (the one ARdex and Bulbapedia list; forms can differ), or its shiny color if you tick the box below. Both lists are on <a href="https://dex.aeronregion.net/colors/" target="_blank" rel="noopener">ARdex: Pokémon by color</a>.</p>
-          <label class="check" data-for="colors"><input type="checkbox" name="dshiny" checked={!!r.draw.shiny} /> <span><b>Shiny colors</b>: each Pokémon counts as its shiny color</span></label>
+          <p class="hint" data-for="colors">Each Pokémon's color is its Pokédex color (the one ARdex and Bulbapedia list; forms can differ), or its shiny color, or either one, as you pick below. Both lists are on <a href="https://dex.aeronregion.net/colors/" target="_blank" rel="noopener">ARdex: Pokémon by color</a>.</p>
+          <fieldset class="radios" data-for="colors"><legend>Which color counts</legend>
+            <label class="check"><input type="radio" name="dshiny" value="" checked={!r.draw.shiny} /> <span><b>Pokédex color</b> (normal)</span></label>
+            <label class="check"><input type="radio" name="dshiny" value="1" checked={r.draw.shiny === true} /> <span><b>Shiny color</b> only</span></label>
+            <label class="check"><input type="radio" name="dshiny" value="both" checked={r.draw.shiny === 'both'} /> <span><b>Either</b>: normal or shiny color counts (bigger pool)</span></label>
+          </fieldset>
           <div data-for="letters">
             <span class="sublbl">Letters <small class="soft" style="font-weight:400">click a letter to make it active or inactive</small></span>
             <div class="lrow" id="lrow" role="group" aria-label="Active letters"></div>

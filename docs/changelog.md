@@ -142,3 +142,4 @@
 - 14 DEC 2026: Team sheet pages (/e/<slug>/sheet/<entry>) are only for the team's owner and the event's hosts; other players see opponents' sheets only in the Battle room (sheetAccess). Before, anyone with the link could open a closed/open sheet once sign-ups closed.
 - 14 DEC 2026: Fix: Manage page couldn't be scrolled on phones. The section-nav highlight called scrollIntoView on every scroll, which pulled the page back up to the nav (it sits above the sections on phones); it now only scrolls the nav's own box.
 - 14 DEC 2026: Fix: on phones the format/regulation picker list was a 15rem scroll box that caught the swipe, so New event and Manage > Regulation wouldn't scroll; the list is now part of the page on phones.
+- 15 DEC 2026: Color draws: "Which color counts" = Pokédex color / Shiny color only / Either (draw.shiny false / true / 'both'; rules.ts colorsOf, colorFits). New preset "Color draw (normal or shiny)".

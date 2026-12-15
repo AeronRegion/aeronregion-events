@@ -1030,3 +1030,4 @@ a.pk-i { text-decoration: none; }
 .hostpair { gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; }
 .pcell { gap: .4rem; flex-wrap: nowrap; }
 @media (max-width: 600px) { .pcell { flex-wrap: wrap; } .lfp { font-size: .72rem; } }
+.form fieldset.radios { border: 0; padding: 0; gap: .3rem; } .form fieldset.radios legend { font-weight: 600; padding: 0; margin-bottom: .2rem; }
