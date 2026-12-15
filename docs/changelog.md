@@ -143,3 +143,4 @@
 - 14 DEC 2026: Fix: Manage page couldn't be scrolled on phones. The section-nav highlight called scrollIntoView on every scroll, which pulled the page back up to the nav (it sits above the sections on phones); it now only scrolls the nav's own box.
 - 14 DEC 2026: Fix: on phones the format/regulation picker list was a 15rem scroll box that caught the swipe, so New event and Manage > Regulation wouldn't scroll; the list is now part of the page on phones.
 - 15 DEC 2026: Color draws: "Which color counts" = Pokédex color / Shiny color only / Either (draw.shiny false / true / 'both'; rules.ts colorsOf, colorFits). New preset "Color draw (normal or shiny)".
+- 15 DEC 2026: dex.json shiny colors refreshed from ARdex (shiny colors now named by hue; shiny Grimer is Green).
