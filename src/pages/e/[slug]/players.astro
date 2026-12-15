@@ -6,21 +6,98 @@ import { COLOR_HEX } from '../../../lib/dex';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, getEntries, runsEvent, sheetAccess } from '../../../lib/server';
+import { getEvent, getEntries, getEntry, runsEvent, sheetAccess, getPairs, db, uid, log } from '../../../lib/server';
+import { isMulti } from '../../../lib/rules';
+import { pairOf, partnerOf, invitesFor, invitesFrom, inviteProblem, inviteKind, acceptProblem, staleAfterAccept, canDrop, competitors } from '../../../lib/pairs';
+import { str, msg } from '../../../lib/page';
 import { findMon, boxIcon, artUrl } from '../../../lib/dex';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
 if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite('/404');
+const multi = isMulti(ev.rules);
+// Multi Battles (Grant, 14 DEC 2026): invite a partner here; the other player accepts or declines. Locked once the bracket exists.
+if (Astro.request.method === 'POST') {
+  if (!multi) return Astro.redirect(Astro.url.pathname);
+  if (!user) return Astro.redirect(`/login?next=/e/${ev.slug}/players`);
+  const back = (text: string, kind: 'ok' | 'bad' = 'ok') => Astro.redirect(msg(Astro.url, text, kind));
+  if (ev.bracket) return back('The bracket has started, so pairs are locked. Ask a host if something is wrong.', 'bad');
+  if (ev.status === 'done') return back('This event is finished.', 'bad');
+  const me = await getEntry(ev.id, user.id);
+  if (!me) return back('Sign up for this event first.', 'bad');
+  const f = await Astro.request.formData();
+  const pairs = await getPairs(ev.id);
+  const ids = (await db().prepare('SELECT id, ign FROM entries WHERE event_id = ?').bind(ev.id).all<{ id: string; ign: string }>()).results;
+  const ign = (id: string) => ids.find((x) => x.id === id)?.ign ?? 'that player';
+  const accept = async (pairId: string) => {
+    const p = pairs.find((x) => x.id === pairId)!;
+    await db().prepare("UPDATE pairs SET status = 'accepted' WHERE id = ? AND status = 'pending'").bind(p.id).run();
+    const stale = staleAfterAccept(pairs, { ...p, status: 'accepted' });
+    if (stale.length) await db().prepare(`DELETE FROM pairs WHERE id IN (${stale.map(() => '?').join(',')})`).bind(...stale).run();
+    await log(ev.id, user.id, 'pair', `${ign(p.a)} & ${ign(p.b)}`);
+    return back(`You're paired with ${ign(p.a === me.id ? p.b : p.a)}.`);
+  };
+  switch (str(f, 'action')) {
+    case 'invite': {
+      const to = str(f, 'to');
+      const k = inviteKind(pairs, me.id, to);
+      if (k.kind === 'accept' && !acceptProblem(pairs, k.pair.id, me.id)) return accept(k.pair.id); // they already invited you
+      const why = inviteProblem(pairs, me.id, to, ids.map((x) => x.id));
+      if (why) return back(why, 'bad');
+      await db().prepare("INSERT INTO pairs (id, event_id, a, b, status) VALUES (?, ?, ?, ?, 'pending')").bind(uid(), ev.id, me.id, to).run();
+      await log(ev.id, user.id, 'pair-invite', ign(to));
+      return back(`Invite sent to ${ign(to)}. You're paired once they accept.`);
+    }
+    case 'accept': {
+      const why = acceptProblem(pairs, str(f, 'pair'), me.id);
+      if (why) return back(why, 'bad');
+      return accept(str(f, 'pair'));
+    }
+    case 'drop': { // decline an invite, cancel your own, or leave your pair
+      const id = str(f, 'pair');
+      if (!canDrop(pairs, id, me.id)) return back('That invite or pair is gone.', 'bad');
+      const p = pairs.find((x) => x.id === id)!;
+      await db().prepare('DELETE FROM pairs WHERE id = ? AND event_id = ?').bind(id, ev.id).run();
+      const other = ign(p.a === me.id ? p.b : p.a);
+      await log(ev.id, user.id, p.status === 'accepted' ? 'pair-leave' : p.a === me.id ? 'pair-cancel' : 'pair-decline', other);
+      return back(p.status === 'accepted' ? `You left your pair with ${other}.` : p.a === me.id ? `Invite to ${other} canceled.` : `Invite from ${other} declined.`);
+    }
+  }
+  return Astro.redirect(Astro.url.pathname);
+}
 const entries = await getEntries(ev.id);
+const pairs = multi ? await getPairs(ev.id) : [];
+const mine = user ? entries.find((e) => e.user_id === user.id) ?? null : null;
+const ignOf = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
+const myPair = mine ? pairOf(pairs, mine.id) : null;
+const incoming = mine ? invitesFor(pairs, mine.id) : [];
+const outgoing = mine ? invitesFrom(pairs, mine.id) : [];
+const teams = multi ? competitors(pairs, entries) : [];
+const locked = !!ev.bracket || ev.status === 'done';
 const host = runsEvent(user, ev);
 const base = `/e/${ev.slug}`;
 const kind = ev.rules.draw.kind;
 ---
 <Base title={`Players: ${ev.name}`}>
   <EvHead ev={ev} tab="players" />
+  {multi && <section class="panel pairbox">
+    <h2>Pairs <span class="soft">({teams.length})</span></h2>
+    <p class="soft" style="margin-top:0">Multi Battle: teams of 2. {locked ? 'The bracket has started, so pairs are locked.' : 'Invite a partner from the list below; once they accept, you enter the bracket together. Either of you can leave the pair until the bracket starts.'}</p>
+    {mine && !locked && <div class="mypair">
+      {myPair ? <form method="post" class="row"><input type="hidden" name="action" value="drop" /><input type="hidden" name="pair" value={myPair.id} /><span>Your partner: <b>{ignOf[partnerOf(pairs, mine.id)!]}</b></span><button class="btn sm2" onclick="return confirm('Leave this pair? You both go back to looking for a partner.')">Leave pair</button></form>
+        : <>
+          {incoming.map((p) => <div class="row invite"><span><b>{ignOf[p.a]}</b> invited you to be their partner.</span>
+            <form method="post"><input type="hidden" name="action" value="accept" /><input type="hidden" name="pair" value={p.id} /><button class="btn primary sm2">Accept</button></form>
+            <form method="post"><input type="hidden" name="action" value="drop" /><input type="hidden" name="pair" value={p.id} /><button class="btn sm2">Decline</button></form></div>)}
+          {outgoing.map((p) => <form method="post" class="row invite"><input type="hidden" name="action" value="drop" /><input type="hidden" name="pair" value={p.id} /><span>Waiting for <b>{ignOf[p.b]}</b> to accept your invite.</span><button class="btn sm2">Cancel invite</button></form>)}
+          {!incoming.length && !outgoing.length && <p style="margin:0">You don't have a partner yet. Press <b>Invite</b> next to a player who is looking for one.</p>}
+        </>}
+    </div>}
+    {!mine && !locked && <p style="margin:0" class="soft">Sign up first, then invite a partner here.</p>}
+    {teams.length > 0 && <ul class="pairlist">{teams.map((t) => <li>{t.members.map((id) => { const e = entries.find((x) => x.id === id)!; return <span class="who"><Avatar ign={e.ign} fallback={e.avatar} />{e.ign}</span>; })}</li>)}</ul>}
+  </section>}
   {!entries.length ? <p class="empty">Nobody has signed up yet.</p> : (
     <div style="overflow-x:auto"><table class="data">
-      <thead><tr><th class="n" style="width:2.5rem">#</th><th>Player</th>{kind !== 'none' && <th>{kind === 'letters' ? 'Letters' : kind === 'colors' ? 'Color' : 'Type'}</th>}<th>Team</th><th style="width:6rem"></th></tr></thead>
+      <thead><tr><th class="n" style="width:2.5rem">#</th><th>Player</th>{kind !== 'none' && <th>{kind === 'letters' ? 'Letters' : kind === 'colors' ? 'Color' : 'Type'}</th>}{multi && <th>Partner</th>}<th>Team</th><th style="width:6rem"></th></tr></thead>
       <tbody>{entries.map((e, i) => {
         // Teams stay hidden here (bring 6 pick 4: opponents only see them in Battle). Hosts and the owner still see theirs.
         const access = host || e.user_id === user?.id ? sheetAccess(ev, user, e.user_id) : 'none';
@@ -29,6 +106,16 @@ const kind = ev.rules.draw.kind;
             <td class="n">{i + 1}</td>
             <td><span class="who"><Avatar ign={e.ign} fallback={e.avatar} /><Who nick={e.nick} ign={e.ign} /></span></td>
             {kind !== 'none' && <td>{e.draw?.stage === 'done' && fullyRevealed(e.draw) ? (kind === 'letters' ? <span class="letters">{e.draw.kept.map((l) => <span class="lt">{l}</span>)}</span> : kind === 'colors' ? e.draw.kept.map((c) => <span class="colorchip"><span class="swatch" style={`background:${COLOR_HEX[c]}`}></span>{c}</span>) : e.draw.kept.map((t) => <span class="chip" data-type={t}>{t}</span>)) : <span class="soft">{e.draw ? 'Choosing…' : 'Not drawn'}</span>}</td>}
+            {multi && <td>{(() => {
+              const partner = partnerOf(pairs, e.id);
+              if (partner) return <span>{ignOf[partner]}</span>;
+              const sent = mine && pairs.find((p) => p.status === 'pending' && p.a === mine.id && p.b === e.id);
+              const got = mine && pairs.find((p) => p.status === 'pending' && p.a === e.id && p.b === mine.id);
+              return <span class="row pcell">
+                <span class="lfp">Looking for a partner</span>
+                {!locked && mine && !myPair && e.id !== mine.id && (sent ? <span class="soft">Invited</span> : <form method="post"><input type="hidden" name="action" value="invite" /><input type="hidden" name="to" value={e.id} /><button class:list={['btn', 'sm2', { primary: !!got }]}>{got ? 'Accept' : 'Invite'}</button></form>)}
+              </span>;
+            })()}</td>}
             <td>
               {e.sets?.length ? <span class="sprites subs" title="Teams stay hidden here so they can't be spoiled; open the Sheet to see one">{e.sets.map(() => <img src="https://play.pokemonshowdown.com/sprites/substitutes/gen5/substitute.png" alt="Hidden Pokémon" loading="lazy" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png'" />)}</span>
                 : e.submitted_at ? (host && e.errors?.length ? <span style="color:#b3261e" title={generalProblems(e.errors, ev.rules.team).join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span>Submitted</span>) : <span class="soft">No team yet</span>}

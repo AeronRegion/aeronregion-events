@@ -1017,3 +1017,16 @@ a.pk-i { text-decoration: none; }
   .evs-steps { display: contents; } .evs-steps small { display: none; } .evs-steps .pn { width: 1.15rem; height: 1.15rem; }
   .evside .mside { width: 100%; }
 }
+
+/* Multi Battle pairs (Players page, Manage > Players) */
+.pairbox { margin-bottom: 1.25rem; }
+.pairbox h2 { margin-top: 0; }
+.mypair { display: grid; gap: .5rem; padding: .7rem .8rem; border: 2px solid var(--ink); background: var(--row); }
+.mypair .invite, .mypair form.row { gap: .5rem; align-items: center; flex-wrap: wrap; }
+.pairlist { list-style: none; margin: .9rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.pairlist li { display: inline-flex; align-items: center; gap: .75rem; padding: .35rem .7rem; border: 1px solid var(--line); background: var(--card); font-weight: 600; }
+.pairlist li .who + .who::before { content: '&'; font-weight: 400; margin-right: .25rem; opacity: .7; }
+.lfp { display: inline-block; font-size: .8rem; font-weight: 600; padding: .1rem .5rem; border: 1px dashed var(--line); white-space: nowrap; }
+.hostpair { gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; }
+.pcell { gap: .4rem; flex-wrap: nowrap; }
+@media (max-width: 600px) { .pcell { flex-wrap: wrap; } .lfp { font-size: .72rem; } }

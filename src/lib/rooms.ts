@@ -1,11 +1,12 @@
 // Team sheet rooms (teamsheets.app flow) on D1. Pages and /api/room/[slug] call these.
 import type { AstroCookies } from 'astro';
-import { db, uid, shortId, sha256, getEntry, runsEvent, getEvent, type User, type Ev } from './server';
+import { db, uid, shortId, sha256, getEntry, getPairs, runsEvent, getEvent, type User, type Ev } from './server';
 import { checkTeam, parseTeam, type PokeSet } from './team';
 import { findMon } from './dex';
 import { cardData } from './cards';
 import { phase, acceptTimes, opponentOf, roomOpen, type RoomMatch } from './roomflow';
-import { defaultRules } from './rules';
+import { defaultRules, isMulti } from './rules';
+import { competitorOf, pairOf } from './pairs';
 
 export type Room = { id: string; slug: string; name: string; mode: 'closed' | 'open'; reveal_seconds: number; password_hash: string | null; access_key: string; admin_code_hash: string; event_id: string | null; created_by: string | null; created_at: string };
 export type Player = { room_id: string; name: string; name_lc: string; user_id: string | null; token_hash: string; team_json: string; is_admin: number; muted: number; last_seen: number };
@@ -162,13 +163,18 @@ export async function state(ctx: Ctx, sinceChat: number) {
     };
   }
   // In an event, point each player at their next bracket match
-  let bracketOpp: string | null = null;
+  // Multi Battles: the bracket holds pairs (id = inviter's entry), so both opposing players are marked
+  let bracketOpp: string[] = [];
   if (ctx.ev?.bracket && ctx.user && me) {
     const e = ctx.entry !== undefined ? ctx.entry : await getEntry(ctx.ev.id, ctx.user.id);
-    const bm = e && ctx.ev.bracket.matches.find((m) => !m.win && (m.a === e.id || m.b === e.id) && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE');
+    const multi = isMulti(ctx.ev.rules);
+    const pairs = multi && e ? await getPairs(ctx.ev.id) : [];
+    const cid = e ? competitorOf(pairs, e.id, multi) : null;
+    const bm = cid && ctx.ev.bracket.matches.find((m) => !m.win && (m.a === cid || m.b === cid) && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE');
     if (bm) {
-      const oppEntry = await db().prepare('SELECT ign FROM entries WHERE id = ?').bind(bm.a === e!.id ? bm.b : bm.a).first<{ ign: string }>();
-      bracketOpp = oppEntry?.ign ?? null;
+      const opp = bm.a === cid ? bm.b! : bm.a!;
+      const ids = multi ? (pairOf(pairs, opp) ? [pairOf(pairs, opp)!.a, pairOf(pairs, opp)!.b] : [opp]) : [opp];
+      bracketOpp = (await db().prepare(`SELECT ign FROM entries WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ ign: string }>()).results.map((r) => lc(r.ign));
     }
   }
   const chatRows = (await db().prepare('SELECT id, name, text, at FROM room_chat WHERE room_id = ? AND id > ? ORDER BY id DESC LIMIT 80').bind(room.id, sinceChat).all()).results.reverse();
@@ -177,7 +183,7 @@ export async function state(ctx: Ctx, sinceChat: number) {
   return {
     now: t, room: { name: room.name, slug: room.slug, mode: room.mode, revealSeconds: room.reveal_seconds, event: ctx.ev ? { name: ctx.ev.name, slug: ctx.ev.slug } : null },
     me: me ? { name: me.name, admin: isAdmin, muted: !!me.muted, count: team(me).length, team: cardData(team(me), false) } : null,
-    players: players.map((p) => ({ name: p.name, status: status(p), admin: !!p.is_admin, muted: !!p.muted, away: t - p.last_seen > 90_000, count: team(p).length, me: p.name_lc === me?.name_lc, bracket: !!bracketOpp && lc(bracketOpp) === p.name_lc })),
+    players: players.map((p) => ({ name: p.name, status: status(p), admin: !!p.is_admin, muted: !!p.muted, away: t - p.last_seen > 90_000, count: team(p).length, me: p.name_lc === me?.name_lc, bracket: bracketOpp.includes(p.name_lc) })),
     match, chat: chatRows, bans,
   };
 }

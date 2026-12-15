@@ -3,7 +3,9 @@ import { mcHead } from '../../../lib/fmt';
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import BracketView from '../../../components/BracketView.astro';
-import { getEvent, getEntries, getEntry, runsEvent } from '../../../lib/server';
+import { getEvent, getEntries, getEntry, runsEvent, getPairs } from '../../../lib/server';
+import { isMulti } from '../../../lib/rules';
+import { bracketLabels, competitorOf, competitors } from '../../../lib/pairs';
 import { roundDone } from '../../../lib/bracket';
 import { placings, currentRound, hasResults } from '../../../lib/bracket';
 const ev = await getEvent(Astro.params.slug!);
@@ -12,16 +14,22 @@ if (!ev || (ev.status === 'draft' && !runsEvent(user, ev))) return Astro.rewrite
 const base = `/e/${ev.slug}`;
 if (!ev.bracket) return Astro.redirect(base);
 const entries = await getEntries(ev.id);
-const names = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
+// Multi Battles: competitors are pairs ("PlayerA & PlayerB", id = the inviter's entry); draws join both players'
+const multi = isMulti(ev.rules);
+const pairs = multi ? await getPairs(ev.id) : [];
+const pl = multi ? bracketLabels(pairs, entries.map((e) => ({ id: e.id, ign: e.ign, draw: e.draw?.stage === 'done' ? e.draw.kept : [] }))) : null;
+const names: Record<string, string> = pl ? pl.names : Object.fromEntries(entries.map((e) => [e.id, e.ign]));
 const avatars = Object.fromEntries(entries.map((e) => [e.id, mcHead(e.ign) || e.avatar || null]));
 // each player's draw next to their name (letters, types or colors)
-const draws = Object.fromEntries(entries.map((e) => [e.id, e.draw?.stage === 'done' ? e.draw.kept : []]));
-const me = user ? (await getEntry(ev.id, user.id))?.id ?? null : null;
+const draws: Record<string, string[]> = pl ? pl.draws : Object.fromEntries(entries.map((e) => [e.id, e.draw?.stage === 'done' ? e.draw.kept : []]));
+const myEntry = user ? (await getEntry(ev.id, user.id))?.id ?? null : null;
+const me = myEntry ? competitorOf(pairs, myEntry, multi) : null;
 const br = ev.bracket;
 const done = br.stage === 'done';
 const host = runsEvent(user, ev);
 const podium = done ? placings(br).slice(0, 3) : [];
-const missing = host && (br.type === 'single' || br.type === 'double') && !done ? entries.filter((e) => !br.players.includes(e.id)) : [];
+const missing = host && (br.type === 'single' || br.type === 'double') && !done
+  ? (multi ? competitors(pairs, entries).map((c) => ({ id: c.id, ign: c.name })) : entries).filter((e) => !br.players.includes(e.id)) : [];
 const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) && m.a && m.b && m.a !== 'BYE' && m.b !== 'BYE') : null;
 ---
 <Base title={`Bracket: ${ev.name}`}>
@@ -35,7 +43,7 @@ const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) 
         {br.type === 'swiss' && br.stage === 'main' && <button type="button" class="btn primary sm2" data-host="next" disabled={!roundDone(br, currentRound(br))}>{currentRound(br) < (br.swissRounds ?? 0) ? `Pair round ${currentRound(br) + 1}` : br.topCut ? `Start top ${br.topCut}` : 'Finish Swiss'}</button>}
         {br.stage === 'done' && <button type="button" class="btn primary sm2" data-host="status" data-to="done">Mark event finished</button>}
         {!hasResults(br) && <button type="button" class="btn sm2" data-host="shuffle" data-confirm="Shuffle the seeds? Every first-round pairing changes." title="New random seeds for the same players (only before any score is in)"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px;margin-right:.35rem"><path fill="currentColor" d="M17 3l4 4-4 4V8h-2.6l-2.2 3.2-1.2-1.7L13.4 6H17zM3 6h4.6l8.8 12H17v-3l4 4-4 4v-3h-2.6L5.6 8H3zm0 12h2.6l2.2-3.2 1.2 1.7L7.6 20H3z"/></svg>Shuffle seeds</button>}
-        {missing.length > 0 && <><select id="lateEntry" class="field sm2" aria-label="Player to add">{missing.map((e) => <option value={e.id}>{e.ign}</option>)}</select><button type="button" class="btn sm2" data-host="addLate" data-confirm="Add this player to the bracket? They play a play-in match against the current last seed; every other pairing stays the same.">Add to bracket</button></>}
+        {missing.length > 0 && <><select id="lateEntry" class="field sm2" aria-label="Player to add">{missing.map((e) => <option value={e.id}>{e.ign}</option>)}</select><button type="button" class="btn sm2" data-host="addLate" data-confirm={multi ? 'Add this pair to the bracket? They play a play-in match against the current last seed; every other pairing stays the same.' : 'Add this player to the bracket? They play a play-in match against the current last seed; every other pairing stays the same.'}>Add to bracket</button></>}
         <a class="btn sm2" href={`${base}/manage`}>Manage</a>
       </span>
     </div>

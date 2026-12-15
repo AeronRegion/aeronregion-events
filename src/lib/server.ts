@@ -7,6 +7,7 @@ import s1Tiers from '../data/league/s1-tiers.json';
 import type { Bracket } from './bracket.ts';
 import type { DrawState } from './draw.ts';
 import type { PokeSet } from './team.ts';
+import type { Pair } from './pairs.ts';
 
 export type Env = {
   DB: D1Database; SITE_URL: string; ADMIN_DISCORD_IDS: string; ADMIN_EMAILS: string; DEX_ADMIN_USERS?: string;
@@ -43,6 +44,26 @@ export const ensureDraftTable = () => (draftTable ??= (async () => {
     await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0008_draft_room.sql')").run().catch(() => {});
   } catch { draftTable = null; }
 })());
+
+// Migration 0010 (Multi Battle pairs) applies itself the first time a multi page needs it, same idea as above; recorded so `npm run deploy` skips it.
+let pairsTable: Promise<void> | null = null;
+export const ensurePairsTable = () => (pairsTable ??= (async () => {
+  try {
+    await E.DB.prepare("CREATE TABLE IF NOT EXISTS pairs (id TEXT PRIMARY KEY, event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE, a TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, b TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
+    await E.DB.prepare('CREATE INDEX IF NOT EXISTS pairs_event ON pairs(event_id)').run();
+    await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0010_pairs.sql')").run().catch(() => {});
+  } catch { pairsTable = null; }
+})());
+/** Every pair and open invite of an event, oldest first. */
+export async function getPairs(eventId: string): Promise<Pair[]> {
+  await ensurePairsTable();
+  return (await db().prepare('SELECT id, a, b, status FROM pairs WHERE event_id = ? ORDER BY created_at, rowid').bind(eventId).all<Pair>()).results;
+}
+/** A player left the event or was removed: their invites and pair go too. */
+export async function dropPairsOf(eventId: string, entryId: string) {
+  await ensurePairsTable();
+  await db().prepare('DELETE FROM pairs WHERE event_id = ? AND (a = ? OR b = ?)').bind(eventId, entryId, entryId).run();
+}
 
 export type User = { id: string; name: string; avatar: string | null; discord_id: string | null; google_id: string | null; email: string | null; ign: string | null; nickname?: string | null; role: 'player' | 'host' | 'moderator' | 'admin' };
 export type EventRow = {

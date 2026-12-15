@@ -2,7 +2,9 @@
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import When from '../../../components/When.astro';
-import { getEvent, getEntry, getEntries, db, regOpen, runsEvent, type User } from '../../../lib/server';
+import { getEvent, getEntry, getEntries, db, regOpen, runsEvent, getPairs, type User } from '../../../lib/server';
+import { isMulti } from '../../../lib/rules';
+import { partnerOf, invitesFor, invitesFrom } from '../../../lib/pairs';
 import { fullyRevealed } from '../../../lib/draw';
 import Avatar from '../../../components/Avatar.astro';
 import Who from '../../../components/Who.astro';
@@ -23,7 +25,7 @@ const hostIds = [ev.created_by, ...ev.hosts].filter(Boolean) as string[];
 const hosts = hostIds.length ? (await db().prepare(`SELECT name, ign FROM users WHERE id IN (${hostIds.map(() => '?').join(',')})`).bind(...hostIds).all<User>()).results : [];
 const base = `/e/${ev.slug}`;
 // Event page shows only what the About text and format line don't: restrictions and bans (Grant, 30 NOV 2026)
-const SHOW = ['Format', 'Regulation', 'Megas', 'Restricted slots', 'OHKO moves', 'Letter overrides', 'Banned moves', 'Banned abilities', 'Banned items', 'Team sheets'];
+const SHOW = ['Format', 'Pairs', 'Regulation', 'Megas', 'Restricted slots', 'OHKO moves', 'Letter overrides', 'Banned moves', 'Banned abilities', 'Banned items', 'Team sheets'];
 const banned = (ev?.rules.team.bans ?? []).map((b) => {
   const exact = b.startsWith('='); const m = findMon(exact ? b.slice(1) : b);
   const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
@@ -84,6 +86,13 @@ const drawDone = !!entry?.draw && entry.draw.stage === 'done' && fullyRevealed(e
 const problems = entry?.submitted_at && entry.errors?.length ? generalProblems(entry.errors, ev!.rules.team) : [];
 const teamOk = !!entry?.submitted_at && !problems.length;
 const players = ev && !ev.isLeague ? await getEntries(ev.id) : [];
+// Multi Battles: partner status in the next-step panel (invites wait on the Players page)
+const multi = !!ev && isMulti(ev.rules) && !ev.isLeague;
+const pairs = multi && entry ? await getPairs(ev.id) : [];
+const ignOf = Object.fromEntries(players.map((p) => [p.id, p.ign]));
+const partner = entry ? partnerOf(pairs, entry.id) : null;
+const invites = entry ? invitesFor(pairs, entry.id) : [];
+const sentTo = entry ? invitesFrom(pairs, entry.id) : [];
 const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\s*(place)?\s*[:.)\-–]?\s*/i, '');
 ---
 <Base title={ev.name} description={ev.description.slice(0, 160) || `${ev.name}: Aeron Region event`}>
@@ -137,6 +146,9 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
           <ul class="stepchecks">
             {entry.submitted_at && !problems.length && <li class="ok"><i aria-hidden="true">✓</i>Team submitted, no problems found</li>}
             {problems.map((p) => <li class="bad"><i aria-hidden="true">!</i>{p}</li>)}
+            {multi && (partner ? <li class="ok"><i aria-hidden="true">✓</i>Partner: {ignOf[partner]}</li>
+              : invites.length ? invites.map((p) => <li class="todo"><i aria-hidden="true">!</i><span>{ignOf[p.a]} invited you to be their partner. <a href={`${base}/players`}>Accept or decline</a></span></li>)
+              : <li class="todo"><i aria-hidden="true">!</i><span>{sentTo.length ? `Waiting for ${sentTo.map((p) => ignOf[p.b]).join(', ')} to accept your invite.` : 'No partner yet: only pairs enter the bracket.'} <a href={`${base}/players`}>{sentTo.length ? 'Players' : 'Find a partner'}</a></span></li>)}
             {!entry.submitted_at && <li class="todo"><i aria-hidden="true">!</i>{hasDraw && !drawDone ? 'No draw yet' : 'No team yet'}{regOpen(ev) && ev.reg_closes_at ? <>: sign-ups close <When iso={ev.reg_closes_at} /></> : ''}</li>}
           </ul>
           <a class:list={['btn', { primary: !teamOk }]} href={`${base}/entry`}>{!regOpen(ev) ? 'See your entry' : hasDraw && !drawDone ? 'Go to the draw' : teamOk ? 'Edit your team' : entry.submitted_at ? 'Fix your team' : 'Submit your team'}</a>

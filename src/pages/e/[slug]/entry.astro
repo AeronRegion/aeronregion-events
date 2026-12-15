@@ -4,7 +4,7 @@ import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
-import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw } from '../../../lib/server';
+import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw, dropPairsOf } from '../../../lib/server';
 import { checkTeam, isBanned, restrictedBy, usable, bannedByEvent, hostBans } from '../../../lib/team';
 import { fullyRevealed, publicDraw } from '../../../lib/draw';
 import { OHKO_MOVES } from '../../../lib/rules';
@@ -54,6 +54,7 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect(r.errors.length ? msg(Astro.url, 'Saved, but the team has problems (listed below). Fix them before registration closes.', 'bad') : msg(Astro.url, 'Team submitted. You can change it until registration closes.'));
   }
   if (action === 'leave' && entry) {
+    await dropPairsOf(ev.id, entry.id); // Multi: their invites and pair go too
     await db().prepare('DELETE FROM entries WHERE id = ?').bind(entry.id).run();
     await log(ev.id, user.id, 'leave', entry.draw?.kept.join(' ') ?? '');
     return Astro.redirect(msg(new URL(base, Astro.url), 'You left the event.'));

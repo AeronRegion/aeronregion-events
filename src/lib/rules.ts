@@ -55,11 +55,14 @@ export type Rules = {
   bracket: BracketRules;
   sheets: 'closed' | 'open' | 'hidden'; // closed: opponents see names only (bring 6, pick 4); open: full sets
   format: string;         // shown label, made from style + bring (formatLabel)
-  style: 'singles' | 'doubles' | 'triples' | 'vgc';
+  style: 'singles' | 'doubles' | 'triples' | 'vgc' | 'multi'; // multi: 2v2, each player controls one Pokémon on their side; pairs play the bracket (lib/pairs.ts)
   bring: '6v6' | '3v3' | '6p4';
 };
 
-export const STYLES: [Rules['style'], string][] = [['singles', 'Singles'], ['doubles', 'Doubles'], ['triples', 'Triples'], ['vgc', 'VGC']];
+export const STYLES: [Rules['style'], string][] = [['singles', 'Singles'], ['doubles', 'Doubles'], ['triples', 'Triples'], ['vgc', 'VGC'], ['multi', 'Multi (pairs)']];
+/** Multi Battles (Grant, 14 DEC 2026): players pair up (2 per side) and the bracket is played by pairs. */
+export const isMulti = (r: Pick<Rules, 'style'>) => r.style === 'multi';
+export const MULTI_HINT = 'Multi Battle: 2v2, each player controls one Pokémon on their side. Players sign up alone, then pair up on the Players page (invite, the other accepts). Each player submits their own team (Team format applies to each player); the bracket is played by pairs.';
 export const BRINGS: [Rules['bring'], string][] = [['6v6', '6v6'], ['3v3', '3v3'], ['6p4', 'Bring 6 pick 4']];
 export const formatLabel = (r: Pick<Rules, 'style' | 'bring'>) =>
   `${STYLES.find((s) => s[0] === r.style)?.[1] ?? 'VGC'}, ${(BRINGS.find((b) => b[0] === r.bring)?.[1] ?? 'Bring 6 pick 4').replace('Bring', 'bring')}`;
@@ -132,6 +135,7 @@ export const normalizeRules = (r: any): Rules => {
 /** Plain-language summary for the event page. */
 export function describe(r: Rules): [string, string][] {
   const out: [string, string][] = [['Format', r.format]];
+  if (isMulti(r)) out.push(['Pairs', 'Teams of 2: invite a partner on the Players page; only accepted pairs enter the bracket. Each player brings their own team.']);
   const b = r.bracket;
   const br = { single: 'Single elimination', double: 'Double elimination', swiss: 'Swiss', roundrobin: 'Round robin' }[b.type];
   out.push(['Bracket', `${br}${b.type === 'swiss' ? `${b.swissRounds ? `, ${b.swissRounds} rounds` : ''}${b.topCut ? `, top ${b.topCut} cut` : ''}` : ''}${b.type === 'single' && b.thirdPlace ? ', 3rd-place match' : ''}, best of ${b.bestOf}`]);

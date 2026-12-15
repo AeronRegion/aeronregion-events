@@ -6,9 +6,11 @@ import Avatar from '../../../components/Avatar.astro';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
+import { getPairs, dropPairsOf } from '../../../lib/server';
+import { competitors, unpaired, pairOf, partnerOf, hostPairProblem, staleAfterAccept } from '../../../lib/pairs';
 import { getEvent, getEntries, db, runsEvent, isAdmin, canApprove, isApproved, saveBracket, log, regOpen, forgetDraw, rememberDraw, uid, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
-import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS } from '../../../lib/rules';
+import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS, isMulti, MULTI_HINT } from '../../../lib/rules';
 import { checkTeam, generalProblems } from '../../../lib/team';
 import { REGS, REG_GROUPS, regById, applyReg, ardexUrl, regOption, groupLabel } from '../../../lib/regs';
 import { CLAUSES } from '../../../lib/clauses';
@@ -71,7 +73,7 @@ if (Astro.request.method === 'POST') {
       }
       case 'rules': {
         const r = normalizeRules(ev.rules);
-        r.style = (['singles', 'doubles', 'triples', 'vgc'].includes(str(f, 'style')) ? str(f, 'style') : r.style) as any;
+        r.style = (['singles', 'doubles', 'triples', 'vgc', 'multi'].includes(str(f, 'style')) ? str(f, 'style') : r.style) as any;
         r.bring = (['6v6', '3v3', '6p4'].includes(str(f, 'bring')) ? str(f, 'bring') : r.bring) as any;
         r.format = formatLabel(r);
         r.sheets = (['closed', 'open', 'hidden'].includes(str(f, 'sheets')) ? str(f, 'sheets') : 'closed') as any;
@@ -139,15 +141,20 @@ if (Astro.request.method === 'POST') {
         if (!isApproved(ev, user)) return back('An admin or moderator has to approve this event first.', 'bad');
         const all = await getEntries(ev.id);
         const onlyLegal = bool(f, 'onlyLegal');
-        const players = all.filter((e) => !onlyLegal || (e.sets?.length && !e.errors?.length));
-        if (players.length < 2) return back(`Only ${players.length} player(s) qualify; need at least 2.`, 'bad');
+        const legalOk = (e: (typeof all)[number] | undefined) => !!e && (!onlyLegal || (!!e.sets?.length && !e.errors?.length));
+        // Multi Battles: the bracket is seeded with accepted pairs (id = the inviter's entry); both players need a legal team
+        const multiEv = isMulti(ev.rules);
+        const players = multiEv
+          ? competitors(await getPairs(ev.id), all).filter((c) => c.members.every((id) => legalOk(all.find((e) => e.id === id)))).map((c) => ({ id: c.id }))
+          : all.filter((e) => legalOk(e));
+        if (players.length < 2) return back(multiEv ? `Only ${players.length} pair(s) qualify; need at least 2. Pair players on Manage > Players.` : `Only ${players.length} player(s) qualify; need at least 2.`, 'bad');
         const order = ev.rules.bracket.seeding === 'random' ? shuffle(players.map((e) => e.id)) : players.map((e) => e.id);
         const b = ev.rules.bracket;
         const br = createBracket(b.type, order, { thirdPlace: b.thirdPlace, reset: b.grandFinalReset, swissRounds: b.swissRounds, topCut: b.topCut });
         await saveBracket(ev, br, { status: 'live' });
         await db().prepare('DELETE FROM reports WHERE event_id = ?').bind(ev.id).run();
-        await log(ev.id, user!.id, 'start', `${b.type}, ${players.length} players${onlyLegal && players.length < all.length ? `, left out ${all.length - players.length}` : ''}`);
-        return Astro.redirect(msg(new URL(`${base}/bracket`, Astro.url), `Bracket started with ${players.length} players.`));
+        await log(ev.id, user!.id, 'start', `${b.type}, ${players.length} ${multiEv ? 'pairs' : 'players'}${!multiEv && onlyLegal && players.length < all.length ? `, left out ${all.length - players.length}` : ''}`);
+        return Astro.redirect(msg(new URL(`${base}/bracket`, Astro.url), `Bracket started with ${players.length} ${multiEv ? 'pairs' : 'players'}.`));
       }
       case 'shuffle': {
         // New random seeds for the same players; only before any real match has a result
@@ -166,6 +173,7 @@ if (Astro.request.method === 'POST') {
         if (!br) return back('There is no bracket yet.', 'bad');
         const en = await db().prepare('SELECT id FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).first<any>();
         if (!en) return back('Pick a signed-up player.', 'bad');
+        if (isMulti(ev.rules) && pairOf(await getPairs(ev.id), en.id)?.a !== en.id) return back('Pick a pair.', 'bad');
         const b = ev.rules.bracket;
         try { await saveBracket(ev, addLate(br, en.id, { thirdPlace: b.thirdPlace, reset: b.grandFinalReset })); }
         catch (e: any) { return back(e.message ?? 'Could not add the player.', 'bad'); }
@@ -232,10 +240,34 @@ if (Astro.request.method === 'POST') {
       case 'remove': {
         if (ev.status === 'live') return back("Can't remove players while the bracket runs; drop them instead (Swiss) or report a forfeit.", 'bad');
         const gone = await db().prepare('SELECT user_id, ign FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).first<{ user_id: string; ign: string }>();
+        await dropPairsOf(ev.id, str(f, 'entry')); // Multi: their pair and invites go too
         await db().prepare('DELETE FROM entries WHERE id = ? AND event_id = ?').bind(str(f, 'entry'), ev.id).run();
         if (gone) await forgetDraw(ev.id, gone.user_id, gone.ign); // a host removing someone gives them a clean start
         await log(ev.id, user!.id, 'remove', str(f, 'entry'));
         return back('Player removed.');
+      }
+      case 'pair': {
+        // Host override (Multi Battles): pair two signed-up players without an invite
+        if (ev.bracket) return back('The bracket has started, so pairs are locked. Delete the bracket first.', 'bad');
+        const pairs = await getPairs(ev.id);
+        const all = await getEntries(ev.id);
+        const x = str(f, 'a'), y = str(f, 'b');
+        const why = hostPairProblem(pairs, x, y, all.map((e) => e.id));
+        if (why) return back(why, 'bad');
+        const id = uid();
+        await db().prepare("INSERT INTO pairs (id, event_id, a, b, status) VALUES (?, ?, ?, ?, 'accepted')").bind(id, ev.id, x, y).run();
+        const stale = staleAfterAccept(pairs, { id, a: x, b: y, status: 'accepted' });
+        if (stale.length) await db().prepare(`DELETE FROM pairs WHERE id IN (${stale.map(() => '?').join(',')})`).bind(...stale).run();
+        const ig = (i: string) => all.find((e) => e.id === i)?.ign ?? '?';
+        await log(ev.id, user!.id, 'host-pair', `${ig(x)} & ${ig(y)}`);
+        return back(`${ig(x)} and ${ig(y)} are now a pair.`);
+      }
+      case 'unpair': {
+        if (ev.bracket) return back('The bracket has started, so pairs are locked. Delete the bracket first.', 'bad');
+        await getPairs(ev.id); // makes sure the table exists
+        await db().prepare('DELETE FROM pairs WHERE id = ? AND event_id = ?').bind(str(f, 'pair'), ev.id).run();
+        await log(ev.id, user!.id, 'host-unpair', str(f, 'pair'));
+        return back('Pair split: both players are looking for a partner again.');
       }
       case 'addHost': {
         const q = str(f, 'who'), byId = str(f, 'uid');
@@ -267,6 +299,13 @@ if (Astro.request.method === 'POST') {
 const entries = await getEntries(ev.id);
 const legal = entries.filter((e) => e.sets?.length && !e.errors?.length).length;
 const r = ev.rules;
+// Multi Battles: pairs, players without one, and how many pairs would enter
+const multi = isMulti(r);
+const pairs = multi ? await getPairs(ev.id) : [];
+const teams = competitors(pairs, entries);
+const lonely = multi ? unpaired(pairs, entries) : [];
+const ignOf = Object.fromEntries(entries.map((e) => [e.id, e.ign]));
+const legalTeams = teams.filter((t) => t.members.every((id) => { const e = entries.find((x) => x.id === id); return !!e?.sets?.length && !e.errors?.length; })).length;
 // Letter overrides shown in the editor; the old "Iron Paradoxes use their second word" switch becomes explicit rows
 const ironRows = Object.fromEntries([...new Set(mons.filter((m) => /^Iron /.test(m.b)).map((m) => m.b))].map((b) => [b, b.slice(5, 6).toUpperCase()]));
 const ovr = { ...(r.draw.ironSurname ? ironRows : {}), ...(r.draw.letterOverrides ?? {}) };
@@ -333,10 +372,11 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
         {(ev.status === 'open' || ev.status === 'closed') && !br && (
           <form method="post" class="row" onsubmit="return confirm('Start the bracket now? Sign-ups close and seeding is fixed.')">
             <input type="hidden" name="action" value="start" />
-            <button class="btn primary">Start bracket</button>
-            {legal < entries.length && <label class="check"><input type="checkbox" name="onlyLegal" checked /> Leave out players without an approved team ({entries.length - legal})</label>}
+            <button class="btn primary">Start bracket{multi ? ` (${teams.length} pairs)` : ''}</button>
+            {legal < entries.length && <label class="check"><input type="checkbox" name="onlyLegal" checked /> Leave out {multi ? `pairs where a player has no approved team (${teams.length - legalTeams})` : `players without an approved team (${entries.length - legal})`}</label>}
           </form>
         )}
+        {multi && !br && lonely.length > 0 && <p class="soft" style="flex-basis:100%;margin:.2rem 0 0">{lonely.length} player{lonely.length === 1 ? ' has' : 's have'} no partner and won't be in the bracket: {lonely.map((e) => e.ign).join(', ')}. <a href="#m-players">Pair them</a>.</p>}
         {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && (
           <form method="post"><input type="hidden" name="action" value="next" /><button class="btn primary" disabled={!roundDone(br, currentRound(br))}>{currentRound(br) < (br.swissRounds ?? 0) ? `Pair round ${currentRound(br) + 1}` : br.topCut ? `Start top ${br.topCut}` : 'Finish Swiss'}</button></form>
         )}
@@ -401,7 +441,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
         <h2>Format <span class="savestate" aria-live="polite"></span></h2>
         {ev.status === 'live' && <p class="notice bad">The bracket is running: bracket changes only apply if you restart it.</p>}
         <div class="three">
-          <label>Battle style <select class="field" name="style">{STYLES.map(([v, l]) => <option value={v} selected={r.style === v}>{l}</option>)}</select></label>
+          <label>Battle style <select class="field" name="style" id="bstyle">{STYLES.map(([v, l]) => <option value={v} selected={r.style === v}>{l}</option>)}</select></label>
           <label>Team format <select class="field" name="bring">{BRINGS.map(([v, l]) => <option value={v} selected={r.bring === v}>{l}</option>)}</select></label>
           <label>Team sheets <select class="field" name="sheets">
             <option value="closed" selected={r.sheets === 'closed'}>Closed (Pokémon only)</option>
@@ -409,7 +449,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
             <option value="hidden" selected={r.sheets === 'hidden'}>Hidden</option>
           </select></label>
         </div>
-
+        <p class="hint" id="multihint" hidden={!multi}>{MULTI_HINT} Hosts can also pair players under Players.</p>
       </section>
       <section class="panel form" id="m-teams">
         <h2>Teams <span class="savestate" aria-live="polite"></span></h2>
@@ -560,10 +600,11 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
       <h2>Players ({entries.length})</h2>
       {!entries.length ? <p class="empty">Nobody yet.</p> : (
         <div style="overflow-x:auto"><table class="data">
-          <thead><tr><th>Player</th>{r.draw.kind !== 'none' && <th>Draw</th>}<th>Team</th><th style="width:15rem"></th></tr></thead>
+          <thead><tr><th>Player</th>{multi && <th>Partner</th>}{r.draw.kind !== 'none' && <th>Draw</th>}<th>Team</th><th style="width:15rem"></th></tr></thead>
           <tbody>{entries.map((e) => (
             <tr>
               <td><span class="who"><Avatar ign={e.ign} fallback={e.avatar} /><Who nick={e.nick} ign={e.ign} /></span></td>
+              {multi && <td>{(() => { const p = pairOf(pairs, e.id); return p ? <span class="row" style="gap:.4rem;flex-wrap:nowrap">{ignOf[partnerOf(pairs, e.id)!]}{!br && <form method="post" onsubmit="return confirm('Split this pair? Both players go back to looking for a partner.')"><input type="hidden" name="action" value="unpair" /><input type="hidden" name="pair" value={p.id} /><button class="btn sm2">Unpair</button></form>}</span> : <span class="lfp">Looking for a partner</span>; })()}</td>}
               {r.draw.kind !== 'none' && <td>
                 {e.draw ? (
                   <div class="drawedit">
@@ -586,7 +627,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
                 {e.submitted_at && <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Team</a>}
                 <a class="btn sm2" href={`${base}/entry?as=${e.id}`} title="Draw and submit a team for this player">Stand in</a>
                 {e.draw && r.draw.kind !== 'none' && <form method="post" onsubmit="return confirm('Let this player draw again?')"><input type="hidden" name="action" value="resetDraw" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Reset draw</button></form>}
-                {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && !br.dropped.includes(e.id) && br.players.includes(e.id) && <form method="post" onsubmit="return confirm('Drop this player from the next rounds?')"><input type="hidden" name="action" value="drop" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Drop</button></form>}
+                {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && !br.dropped.includes(e.id) && br.players.includes(e.id) && <form method="post" onsubmit="return confirm('Drop this player from the next rounds?')"><input type="hidden" name="action" value="drop" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">{multi ? 'Drop pair' : 'Drop'}</button></form>}
                 {ev.status !== 'live' && <form method="post" onsubmit="return confirm('Remove this player? Their team and draw are deleted; if they sign up again they draw fresh.')"><input type="hidden" name="action" value="remove" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2 danger">Remove</button></form>}
               </div></td>
             </tr>
@@ -599,6 +640,15 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
         <button class="btn sm2">Add player</button>
         <span class="soft" style="font-size:.85rem">Adds that player's account, or a test bot if there is none.</span>
       </form>
+      {multi && !br && lonely.length >= 2 && <form method="post" class="row hostpair">
+        <input type="hidden" name="action" value="pair" />
+        <b>Pair players</b>
+        <select class="field sm2" name="a" aria-label="First player">{lonely.map((e, i) => <option value={e.id} selected={i === 0}>{e.ign}</option>)}</select>
+        <span>&amp;</span>
+        <select class="field sm2" name="b" aria-label="Second player">{lonely.map((e, i) => <option value={e.id} selected={i === 1}>{e.ign}</option>)}</select>
+        <button class="btn sm2">Pair</button>
+        <span class="soft" style="font-size:.85rem">Host override: no invite needed.</span>
+      </form>}
     </section>
 
     <section class="panel" id="m-hosts">
@@ -744,6 +794,8 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
 
   // Bracket type: show only the settings and explanation for the chosen type
   const bt = document.getElementById('btype') as HTMLSelectElement | null;
+  const bs = document.getElementById('bstyle') as HTMLSelectElement | null;
+  bs?.addEventListener('change', () => { const h = document.getElementById('multihint'); if (h) h.hidden = bs.value !== 'multi'; });
   const syncBt = () => document.querySelectorAll<HTMLElement>('[data-bt]').forEach((el) => (el.hidden = bt!.value !== el.dataset.bt));
   bt?.addEventListener('change', syncBt); if (bt) syncBt();
 
