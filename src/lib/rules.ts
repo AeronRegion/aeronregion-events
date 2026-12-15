@@ -3,6 +3,8 @@
 /** UU-only event rules (team.ts): Grant, 07 DEC 2026, "only use UU and lower". */
 export const UU_REGS = new Set(['sm-uu', 'sm-doublesuu']);
 
+const COLOR_POOL = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'Brown', 'Purple', 'Gray', 'White', 'Pink'];
+
 export type DrawRules = {
   kind: 'none' | 'letters' | 'types' | 'colors';
   count: number;          // how many are drawn (2)
@@ -13,7 +15,11 @@ export type DrawRules = {
   neverPair?: string[][]; // never drawn together: once one comes out, the others cannot (e.g. [["Q","U"]])
   ironSurname: boolean;   // Iron Paradoxes count under their second word
   letterOverrides?: Record<string, string>; // species -> letter it counts under (host's choice)
+  shiny?: boolean;        // color draws: use each Pokémon's shiny color (estimated, ARdex /colors/) instead of its Pokédex color
 };
+
+/** The color a Pokémon counts as in a color draw (Pokédex color, or shiny color when the host picked shiny). */
+export const colorOf = (m: { c: string; cs?: string }, d: { shiny?: boolean }) => (d.shiny ? m.cs ?? m.c : m.c);
 
 export type TeamRules = {
   size: number;           // Pokémon per team (6)
@@ -106,6 +112,22 @@ export const PRESETS: Record<string, { label: string; rules: () => Rules }> = {
       return r;
     },
   },
+  colors: {
+    label: 'Color draw: draw 1 Pokédex color',
+    rules: () => {
+      const r = defaultRules();
+      r.draw = { kind: 'colors', count: 1, keep: 1, pool: [...COLOR_POOL], unique: false, redraw: [], ironSurname: true };
+      return r;
+    },
+  },
+  shinycolors: {
+    label: 'Shiny color draw: draw 1 shiny color',
+    rules: () => {
+      const r = defaultRules();
+      r.draw = { kind: 'colors', count: 1, keep: 1, pool: [...COLOR_POOL], unique: false, redraw: [], ironSurname: true, shiny: true };
+      return r;
+    },
+  },
   vgc: { label: 'Standard: no draw', rules: defaultRules },
 };
 
@@ -150,7 +172,7 @@ export function describe(r: Rules): [string, string][] {
     if (d.redraw.length) out.push(['Redraw', d.redraw.map((s) => `drawing ${s.join(' and ')} together lets you redraw one`).join('; ')]);
     if (d.kind === 'letters' && d.ironSurname) out.push(['Iron Paradoxes', 'count under their second word (Iron Hands is H)']);
     if (d.kind === 'letters' && Object.keys(d.letterOverrides ?? {}).length) out.push(['Letter overrides', Object.entries(d.letterOverrides!).map(([k, v]) => `${k} = ${v}`).join(', ')]);
-    if (d.kind === 'colors') out.push(['Colors', 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia)']);
+    if (d.kind === 'colors') out.push(['Colors', d.shiny ? "each Pokémon's shiny color (as listed on ARdex's Pokémon by color page, Shiny)" : 'the Pokédex color of each Pokémon (as listed on ARdex/Bulbapedia; forms can differ)']);
   }
   const t = r.team;
   if (t.reg) out.push(['Regulation', regNames[t.reg] ?? t.reg]);

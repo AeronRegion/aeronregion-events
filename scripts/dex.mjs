@@ -9,6 +9,9 @@ if (existsSync(ardex)) for (const s of JSON.parse(readFileSync(ardex, 'utf8'))) 
 
 // Pokédex color per species number, from PokeAPI's pokemon_species.csv (forms share their species' color)
 const COLORS = JSON.parse(readFileSync('scripts/data/colors.json', 'utf8'));
+// Per-form Pokédex colors (Bulbapedia's list) and estimated shiny colors, from ARdex's src/data/colors.json (14 DEC 2026)
+const ardexColors = '../aeronregion-dex/src/data/colors.json';
+const FORM_COLORS = existsSync(ardexColors) ? JSON.parse(readFileSync(ardexColors, 'utf8')) : {};
 // PokeAPI's own ids for forms (pokemon.csv identifier -> id), so form icons/art are the right picture
 // (ARdex reuses the base id for some forms, e.g. Ogerpon's masks; those get corrected here).
 const PIDS = JSON.parse(readFileSync('scripts/data/pokeapi-ids.json', 'utf8'));
@@ -29,7 +32,7 @@ for (const s of Dex.species.all()) {
   if (/Gmax|Totem/.test(s.forme)) continue;
   if (art.size && !art.has(s.name)) continue; // same Pokémon and forms as ARdex // battle-only forms (Crowned, Primal, Mega…) stay so form toggles match ARdex
   const tags = [...new Set([...s.tags.map((t) => TAGS[t]), EXTRA_TAGS[s.baseSpecies]].filter(Boolean))].join('');
-  mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: formArt(s, art.get(s.name) ?? String(s.num)), ab: Object.values(s.abilities), c: COLORS[s.num] ?? 'Gray', ...(s.forme && { fo: s.forme }), ...(s.baseForme && { bf: s.baseForme }), ...(s.nfe && { nfe: 1 }) });
+  mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: formArt(s, art.get(s.name) ?? String(s.num)), ab: Object.values(s.abilities), c: FORM_COLORS[s.id]?.c ?? COLORS[s.num] ?? 'Gray', cs: FORM_COLORS[s.id]?.s ?? FORM_COLORS[s.id]?.c ?? COLORS[s.num] ?? 'Gray', ...(s.forme && { fo: s.forme }), ...(s.baseForme && { bf: s.baseForme }), ...(s.nfe && { nfe: 1 }) });
 }
 const items = Dex.items.all().filter((i) => i.isNonstandard !== 'CAP').map((i) => i.name);
 const moves = Dex.moves.all().filter((m) => !m.isZ && !m.isMax && m.isNonstandard !== 'CAP').map((m) => [m.name, m.type]);

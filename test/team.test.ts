@@ -180,3 +180,13 @@ test('host "Also allowed" list lets a Pokémon outside the regulation in', async
   assert.equal(usable(staryu, { ...t, allow: ['Staryu'] }), true);
   assert.equal(usable(staryu, { ...t, allow: ['Staryu'], bans: ['Staryu'] }), false);
 });
+
+test('color draws: Pokédex color by form, shiny color when the host picks shiny', () => {
+  const col = (e: string) => /in the Pokédex|when shiny/.test(e);
+  const r = PRESETS.colors.rules();
+  assert.ok(!checkTeam('Charizard', { ...r, team: { ...r.team, size: 1 } }, ['Red']).errors.some(col));
+  assert.ok(checkTeam('Charizard', { ...r, team: { ...r.team, size: 1 } }, ['Black']).errors.some(col));
+  const s = PRESETS.shinycolors.rules();
+  assert.ok(!checkTeam('Charizard', { ...s, team: { ...s.team, size: 1 } }, ['Black']).errors.some(col));
+  assert.ok(checkTeam('Charizard', { ...s, team: { ...s.team, size: 1 } }, ['Red']).errors.some((e) => /when shiny/.test(e)));
+});
