@@ -1,7 +1,7 @@
 // Import tournaments from tourneymon.eu (Grant, 17 DEC 2026: "add this regulation somehow ... import active events from this site").
 // Their public API: GET https://<host>/api/tournaments (list) and /api/tournaments/<slug> (one, under `tournament`).
-// An import makes a normal draft event here: the base format becomes our regulation (regs.json), then their own
-// bans, clauses, format and bracket settings go on top; rules we can't enforce go into the About text.
+// Grant, 17 DEC 2026: "it's not supposed to take the event, I just want the reg to build in ardex": running tourneymon
+// tournaments are added to /api/dex/events as Teambuilder formats (their base format = our regulation, plus their bans).
 import { defaultRules, formatLabel, type Rules } from './rules';
 import { REGS, applyReg } from './regs';
 
@@ -18,7 +18,7 @@ export function tmParse(input: string): { host: string; slug: string } | null {
 }
 
 const get = async (url: string) => {
-  const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'AR Events (events.aeronregion.net)' } });
+  const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'AR Events (events.aeronregion.net)' }, cf: { cacheTtl: 600, cacheEverything: true } } as RequestInit);
   if (!r.ok) throw new Error(`tourneymon answered ${r.status}`);
   return r.json() as Promise<any>;
 };
@@ -47,7 +47,7 @@ const TYPES = ['Normal', 'Fire', 'Water', 'Grass', 'Electric', 'Ice', 'Fighting'
 const ban = (b: any) => (typeof b === 'string' ? b : b?.includeForms === false ? `=${b.species}` : String(b?.species ?? '')).slice(0, 60);
 const uniq = (a: string[]) => [...new Set(a.filter(Boolean))];
 
-export type TmEvent = { name: string; description: string; rewards: string; startsAt: string | null; rulesUrl: string; rules: Rules; regName: string | null; notes: string[] };
+export type TmEvent = { reg: string | null; name: string; description: string; rewards: string; startsAt: string | null; rulesUrl: string; rules: Rules; regName: string | null; notes: string[] };
 
 /** Fetch one tourneymon tournament and turn it into our event fields. */
 export async function tmImport(host: string, slug: string): Promise<TmEvent> {
@@ -106,5 +106,14 @@ export async function tmImport(host: string, slug: string): Promise<TmEvent> {
   const rewards = [...(t.prizes ?? []).map((p: any) => `${p.place}: ${p.text}`), t.prizeNote ?? ''].filter(Boolean).join('\n');
 
   return { name: String(t.name).slice(0, 80), description: lines.join('\n').slice(0, 4000), rewards: rewards.slice(0, 1000), startsAt: t.startsAt ?? null,
-    rulesUrl: `https://${host}/t/${slug}`, rules: r, regName: reg?.name ?? null, notes };
+    rulesUrl: `https://${host}/t/${slug}`, rules: r, regName: reg?.name ?? null, reg: reg?.id ?? null, notes };
+}
+
+/** Running tourneymon tournaments as Teambuilder formats (rules only; nothing is stored). Never throws. */
+export async function tmFormats(host = TM_DEFAULT): Promise<{ slug: string; name: string; rules: Rules; reg: string | null; url: string }[]> {
+  try {
+    const list = await tmActive(host);
+    const out = await Promise.all(list.slice(0, 10).map((t) => tmImport(host, t.slug).then((e) => ({ slug: `tm-${t.slug}`, name: `${e.name} (tourneymon)`, rules: e.rules, reg: e.reg, url: t.url })).catch(() => null)));
+    return out.filter((x): x is NonNullable<typeof x> => !!x);
+  } catch { return []; }
 }

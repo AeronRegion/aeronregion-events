@@ -7,6 +7,7 @@ import { normalizeRules, colorFits, mustBeShiny } from '../../../lib/rules';
 import { mons, findMon, letterOf } from '../../../lib/dex';
 import { fullyRevealed } from '../../../lib/draw';
 import { usable, hostBans, bannedByEvent } from '../../../lib/team';
+import { tmFormats } from '../../../lib/tourneymon';
 
 // Which ARdex Teambuilder format's tier list an event sorts by (Grant, 07 DEC 2026: a Doubles UU event must not show Singles tiers like Uber); null = no tier list
 const TIER_FORMAT: Record<string, string> = {
@@ -52,5 +53,11 @@ export const GET: APIRoute = async ({ request, locals }) => {
     }
     return { mine, slug: r.slug, name: r.status === 'draft' ? `${r.name} (private draft)` : r.name, done: r.status === 'done', private: r.status === 'draft', tier: TIER_FORMAT[t.reg ?? ''] ?? null, notIn: NOT_IN[t.reg ?? ''] ?? null, legal, banned };
   });
+  // Running tourneymon tournaments as formats (Grant, 17 DEC 2026: "I just want the reg to build in ardex")
+  for (const f of await tmFormats()) {
+    const t = f.rules.team, hb = hostBans(t), legal: string[] = [], banned: string[] = [];
+    for (const m of mons) { if (usable(m, t)) legal.push(m.n); else if (bannedByEvent(m, t, hb)) banned.push(m.n); }
+    events.push({ mine: undefined, slug: f.slug, name: f.name, done: false, private: false, tier: TIER_FORMAT[f.reg ?? ''] ?? null, notIn: NOT_IN[f.reg ?? ''] ?? null, legal, banned });
+  }
   return new Response(JSON.stringify({ events }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': u ? 'private, no-store' : 'public, max-age=300', 'Access-Control-Allow-Origin': origin(request.headers.get('Origin')), 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin, Cookie' } });
 };

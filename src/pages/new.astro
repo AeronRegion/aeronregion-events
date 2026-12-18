@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
 import Picker from '../components/Picker.astro';
-import When from '../components/When.astro';
 import { presetItems, regItems, templateItems } from '../lib/pick';
 import { db, canHost, canApprove, uid, log } from '../lib/server';
 import { PRESETS, defaultRules } from '../lib/rules';
@@ -10,35 +9,13 @@ import { REGS, REG_GROUPS, regById, applyReg, regOption, groupLabel } from '../l
 import { str, msg, localToIso, num, safeUrl } from '../lib/page';
 import { findMon, boxIcon, formLabel } from '../lib/dex';
 import { ardexUrl, GAME_NAME } from '../lib/regs';
-import { tmParse, tmImport, tmActive, TM_DEFAULT, type TmItem } from '../lib/tourneymon';
 const user = Astro.locals.user;
 if (!canHost(user)) return Astro.redirect('/login?next=/new');
 let error = '';
 // Draft Leagues need migration 0007; until it has run, the picker is hidden so nothing can fail
 const leaguesReady = await db().prepare('SELECT kind FROM events LIMIT 1').first().then(() => true, () => false);
 const f0 = Astro.request.method === 'POST' ? await Astro.request.formData() : null;
-// Import from tourneymon (Grant, 17 DEC 2026): makes a draft with their format, bans and rules text
-if (f0 && str(f0, 'action') === 'tm-import') {
-  const at = tmParse(str(f0, 'tm_url'));
-  if (!at) error = 'Paste a tourneymon tournament link, like https://aeron.tourneymon.eu/t/national-dex-ru-tournament';
-  else {
-    try {
-      const t = await tmImport(at.host, at.slug);
-      const slug0 = t.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || at.slug.slice(0, 48);
-      let n = 1; let free = slug0;
-      while (await db().prepare('SELECT 1 FROM events WHERE slug = ?').bind(free).first()) free = `${slug0.slice(0, 44)}-${++n}`;
-      const id = uid();
-      await db().prepare('INSERT INTO events (id, slug, name, description, rewards, rules_json, rules_url, starts_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(id, free, t.name, t.description, t.rewards, JSON.stringify(t.rules), t.rulesUrl, t.startsAt, user!.id).run();
-      await log(id, user!.id, 'create', `${t.name} (imported from ${t.rulesUrl})`);
-      const extra = [t.regName ? `Regulation: ${t.regName} plus their bans.` : '', ...t.notes].filter(Boolean).join(' ');
-      return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), `Imported as a draft. ${extra} Set when sign-ups close under Event info.`));
-    } catch (e) { error = `Couldn't import it: ${(e as Error).message}`; }
-  }
-}
-let tmList: TmItem[] = [], tmErr = '';
-try { tmList = await tmActive(TM_DEFAULT); } catch { tmErr = 'tourneymon didn\'t answer.'; }
-if (f0 && str(f0, 'action') !== 'tm-import') {
+if (f0) {
   const name = str(f0, 'name').slice(0, 80);
   const slug = (str(f0, 'slug') || name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
   const pick = str(f0, 'preset');
@@ -93,26 +70,6 @@ if (f0 && str(f0, 'action') !== 'tm-import') {
     <p class="hint" style="margin:0">Only hosts see the event until you open sign-ups. Set the sign-up and start times on the next page.</p>
     <div><button class="btn primary">Create draft</button></div>
   </form>
-  <section class="panel form newev tmimp">
-    <h2 style="margin:0">Import from tourneymon</h2>
-    <p class="soft" style="margin:0">Copies the name, start time, format, bans, clauses, bracket and prizes into a new draft. Rules our team check can't enforce (move limits, Tera rules) go into the About text.</p>
-    {tmList.length > 0 && <table class="tmlist">
-      <thead><tr><th>Tournament</th><th>Format</th><th>Starts</th><th class="num">Players</th><th></th></tr></thead>
-      <tbody>{tmList.map((t) => <tr>
-        <td><a href={t.url} target="_blank" rel="noopener">{t.name}</a> <small class="soft">{t.status === 'registration_open' ? 'sign-ups open' : t.status.replace(/_/g, ' ')}</small></td>
-        <td>{t.format}</td>
-        <td><When iso={t.startsAt} /></td>
-        <td class="num">{t.entries}</td>
-        <td><form method="post"><input type="hidden" name="action" value="tm-import" /><input type="hidden" name="tm_url" value={t.url} /><button class="btn">Import</button></form></td>
-      </tr>)}</tbody>
-    </table>}
-    {tmList.length === 0 && <p class="soft" style="margin:0">{tmErr || `No running tournaments on ${TM_DEFAULT} right now.`}</p>}
-    <form method="post" class="tmurl">
-      <input type="hidden" name="action" value="tm-import" />
-      <label>Or paste a tourneymon link <input class="field" name="tm_url" type="url" required placeholder="https://aeron.tourneymon.eu/t/…" /></label>
-      <button class="btn">Import</button>
-    </form>
-  </section>
 </Base>
 <script>
   const kinds = document.querySelectorAll<HTMLInputElement>('input[name=kind]');
@@ -127,12 +84,4 @@ if (f0 && str(f0, 'action') !== 'tm-import') {
   .newev { max-width: 64rem; }
   .newev > label, .newev > .two, .newev > details, .newev > fieldset { max-width: 36rem; }
   .newev .pk-main { background: var(--row); }
-  .tmimp { margin-top: 1.2rem; display: grid; gap: .7rem; }
-  .tmlist { width: 100%; border-collapse: collapse; font-size: .92rem; }
-  .tmlist th, .tmlist td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line, #ddd); vertical-align: middle; }
-  .tmlist .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .tmlist form { margin: 0; }
-  .tmurl { display: flex; gap: .6rem; align-items: end; flex-wrap: wrap; max-width: 36rem; }
-  .tmurl label { flex: 1 1 18rem; }
-  @media (max-width: 600px) { .tmlist thead { display: none; } .tmlist tr { display: grid; grid-template-columns: 1fr auto; gap: .2rem .6rem; padding: .4rem 0; border-bottom: 1px solid var(--line, #ddd); } .tmlist td { border: 0; padding: 0; } .tmlist td:nth-child(2), .tmlist td:nth-child(3) { grid-column: 1; font-size: .85rem; } .tmlist td:nth-child(4) { display: none; } .tmlist td:last-child { grid-column: 2; grid-row: 1 / span 3; align-self: center; } }
 </style>
