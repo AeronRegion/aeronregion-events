@@ -153,3 +153,4 @@
 - 15 DEC 2026: /sheets/ takes ?team=<base64 Showdown text>&name= (ARdex Teambuilder's "Team sheet ↗" button) and shows the VGC-style sheet right away.
 - 15 DEC 2026: Draw shelf: "✨ Shiny look / Normal look" toggle on shiny draws swaps the artwork (✨ badge stays; choice remembered per browser).
 - 15 DEC 2026: /api/dex/events gives a signed-in player their own draw per event (mine: kept letters/types/colors, the Pokémon it allows, the ones that must be shiny) so the ARdex Teambuilder can show what they can use.
+- 17 DEC 2026: New event > Import from tourneymon: lists running tournaments on aeron.tourneymon.eu with Import buttons, or paste any tourneymon.eu link. Makes a draft with their name, start, format, regulation (Showdown base format -> regs.json), bans, clauses, bracket, prizes; rules we can't enforce (move limits, Tera/Mega rules) go into About (lib/tourneymon.ts).
