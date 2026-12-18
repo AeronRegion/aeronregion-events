@@ -4,6 +4,8 @@
 // tournaments are added to /api/dex/events as Teambuilder formats (their base format = our regulation, plus their bans).
 import { defaultRules, formatLabel, type Rules } from './rules';
 import { REGS, applyReg } from './regs';
+import data from '../data/dex.json';
+const MEGA_STONES = (data as any).megaStones as string[];
 
 export const TM_DEFAULT = 'aeron.tourneymon.eu';
 
@@ -54,7 +56,7 @@ export async function tmImport(host: string, slug: string): Promise<TmEvent> {
   const d = await get(`https://${host}/api/tournaments/${encodeURIComponent(slug)}`);
   const t = d.tournament ?? d;
   if (!t?.name) throw new Error('No tournament found at that link.');
-  const f = t.format ?? {}, ru = t.rules ?? {}, notes: string[] = [];
+  const f = t.format ?? {}, ru = t.rules ?? {}, notes: string[] = [], mech = ru.mechanics ?? {};
   const reg = regFor(ru.baseFormat);
   let r: Rules = reg ? applyReg(defaultRules(), reg) : defaultRules();
   if (!reg && ru.baseFormat) notes.push(`Their base format "${ru.baseFormat}" isn't one of our regulations: check the ban list.`);
@@ -76,6 +78,18 @@ export async function tmImport(host: string, slug: string): Promise<TmEvent> {
   r.team.banItems = uniq([...r.team.banItems, ...(ru.bannedItems ?? []).map(String)]);
   r.team.banMoves = uniq([...r.team.banMoves, ...(ru.bannedMoves ?? []).map(String)]);
   r.team.banAbilities = uniq([...r.team.banAbilities, ...(ru.bannedAbilities ?? []).map(String)]);
+  // Their own clauses ban these on top of Showdown's list (their rules page lists them)
+  if (c.evasion) { r.team.banMoves.push('Double Team', 'Minimize'); r.team.banItems.push('Bright Powder', 'Lax Incense'); r.team.banAbilities.push('Sand Veil', 'Snow Cloak', 'Moody'); }
+  if (c.batonPass) r.team.banMoves.push('Baton Pass');
+  // Megas: tourneymon bans every Mega Stone in National Dex tiers below OU (Grant, 17 DEC 2026: "megas are banned", their rules
+  // page lists all the stones), and everywhere when the tournament turns Megas off
+  if (mech.mega === false || /^gen9nationaldex(uu|ru|nu|pu)$/.test(String(ru.baseFormat ?? ''))) r.team.banItems.push(...MEGA_STONES);
+  // "Allowed anyway by the host": unbanned even though the format bans them
+  const fa = ru.formatAllowed ?? {}, keep = (list: string[], allow: string[] | undefined) => {
+    const a = new Set((allow ?? []).map((x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, '')));
+    return a.size ? list.filter((x) => !a.has(x.replace(/^=/, '').toLowerCase().replace(/[^a-z0-9]/g, ''))) : list;
+  };
+  r.team.bans = keep(r.team.bans, fa.species); r.team.banItems = uniq(keep(r.team.banItems, fa.items)); r.team.banMoves = uniq(keep(r.team.banMoves, fa.moves)); r.team.banAbilities = uniq(keep(r.team.banAbilities, fa.abilities));
   if (Array.isArray(ru.restricted) && ru.restricted.length) r.team.restrictedExtra = uniq([...r.team.restrictedExtra, ...ru.restricted.map(ban)]);
   // Bracket
   r.bracket.type = /double/.test(f.bracketType) ? 'double' : /swiss/.test(f.bracketType) ? 'swiss' : /round/.test(f.bracketType) ? 'roundrobin' : 'single';
@@ -93,7 +107,6 @@ export async function tmImport(host: string, slug: string): Promise<TmEvent> {
   }
 
   // Everything we don't enforce goes into the About text, so players still read it
-  const mech = ru.mechanics ?? {};
   const lines: string[] = [];
   if (t.description) lines.push(String(t.description));
   const mechs = [mech.mega === false && 'no Megas', mech.tera === false && 'no Tera', mech.zMoves && 'Z-Moves allowed', mech.dynamax && 'Dynamax allowed'].filter(Boolean);

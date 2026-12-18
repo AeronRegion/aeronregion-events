@@ -3,7 +3,7 @@
 import type { APIRoute } from 'astro';
 import { db, E } from '../../../lib/server';
 import { DEX_ORIGIN } from '../../../lib/teamsync';
-import { normalizeRules, colorFits, mustBeShiny } from '../../../lib/rules';
+import { normalizeRules, colorFits, mustBeShiny, OHKO_MOVES } from '../../../lib/rules';
 import { mons, findMon, letterOf } from '../../../lib/dex';
 import { fullyRevealed } from '../../../lib/draw';
 import { usable, hostBans, bannedByEvent } from '../../../lib/team';
@@ -23,6 +23,18 @@ const NOT_IN: Record<string, string> = {
   'nd-ou': 'ND OU', 'nd-uu': 'ND UU', 'nd-ru': 'ND RU', 'nd-doubles': 'ND Doubles',
 };
 
+// Banned items, moves and abilities for the ARdex Teambuilder's pick lists (Grant, 17 DEC 2026: "update the teambuilder to reflect all of these")
+import dexData from '../../../data/dex.json';
+const STONE_IDS = ((dexData as any).megaStones as string[]).map((n) => n.toLowerCase().replace(/[^a-z0-9]/g, ''));
+/** Every Mega Stone banned (e.g. tourneymon National Dex RU): Mega forms are listed as banned too, so ARdex doesn't offer them. */
+const megasOff = (t: { banItems: string[] }) => { const b = new Set(t.banItems.map((n) => n.toLowerCase().replace(/[^a-z0-9]/g, ''))); return STONE_IDS.every((x) => b.has(x)); };
+const dropMegas = (t: { banItems: string[] }, legal: string[], banned: string[]) => {
+  if (!megasOff(t)) return;
+  for (let i = legal.length - 1; i >= 0; i--) if (/-Mega/.test(legal[i]) && !/^Rayquaza/.test(legal[i])) banned.push(...legal.splice(i, 1));
+};
+const itemMoveBans = (t: { banItems: string[]; banMoves: string[]; banAbilities: string[]; banOHKO?: boolean }) =>
+  ({ banItems: [...new Set(t.banItems)], banMoves: [...new Set([...t.banMoves, ...(t.banOHKO ? OHKO_MOVES : [])])], banAbilities: [...new Set(t.banAbilities)] });
+
 const origin = (o: string | null) => (o === DEX_ORIGIN || (E.DEV_LOGIN === '1' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o ?? '')) ? o! : DEX_ORIGIN);
 
 // Private formats (Grant, 14 DEC 2026: "possibly a private format so I can build something through ardex"): a draft event shows up
@@ -41,6 +53,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
     // banned: refused by the event itself (host bans, Mega Latios, Palafin...): ARdex labels them "Banned"; every other refused Pokémon is outside the regulation ("Not in <notIn>") (Grant, 08 DEC 2026)
     const hb = hostBans(t), legal: string[] = [], banned: string[] = [];
     for (const m of mons) { if (usable(m, t)) legal.push(m.n); else if (bannedByEvent(m, t, hb)) banned.push(m.n); }
+    dropMegas(t, legal, banned);
     let mine: { kind: string; kept: string[]; legal: string[]; shiny: string[] } | undefined;
     const st = myDraws.get(r.slug), d = rules.draw;
     if (st && d.kind !== 'none') {
@@ -51,13 +64,14 @@ export const GET: APIRoute = async ({ request, locals }) => {
       const ml = legal.filter((n) => { const m = findMon(n); return !!m && fits(m); });
       mine = { kind: d.kind, kept, legal: ml, shiny: d.kind === 'colors' ? ml.filter((n) => mustBeShiny(baseOf(findMon(n)!), d, kept)) : [] };
     }
-    return { mine, slug: r.slug, name: r.status === 'draft' ? `${r.name} (private draft)` : r.name, done: r.status === 'done', private: r.status === 'draft', tier: TIER_FORMAT[t.reg ?? ''] ?? null, notIn: NOT_IN[t.reg ?? ''] ?? null, legal, banned };
+    return { mine, ...itemMoveBans(t), slug: r.slug, name: r.status === 'draft' ? `${r.name} (private draft)` : r.name, done: r.status === 'done', private: r.status === 'draft', tier: TIER_FORMAT[t.reg ?? ''] ?? null, notIn: NOT_IN[t.reg ?? ''] ?? null, legal, banned };
   });
   // Running tourneymon tournaments as formats (Grant, 17 DEC 2026: "I just want the reg to build in ardex")
   for (const f of await tmFormats()) {
     const t = f.rules.team, hb = hostBans(t), legal: string[] = [], banned: string[] = [];
     for (const m of mons) { if (usable(m, t)) legal.push(m.n); else if (bannedByEvent(m, t, hb)) banned.push(m.n); }
-    events.push({ mine: undefined, slug: f.slug, name: f.name, done: false, private: false, tier: TIER_FORMAT[f.reg ?? ''] ?? null, notIn: NOT_IN[f.reg ?? ''] ?? null, legal, banned });
+    dropMegas(t, legal, banned);
+    events.push({ mine: undefined, ...itemMoveBans(t), slug: f.slug, name: f.name, done: false, private: false, tier: TIER_FORMAT[f.reg ?? ''] ?? null, notIn: NOT_IN[f.reg ?? ''] ?? null, legal, banned });
   }
   return new Response(JSON.stringify({ events }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': u ? 'private, no-store' : 'public, max-age=300', 'Access-Control-Allow-Origin': origin(request.headers.get('Origin')), 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin, Cookie' } });
 };
