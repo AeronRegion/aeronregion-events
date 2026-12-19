@@ -25,7 +25,7 @@ if (Astro.request.method === 'POST') {
   if (str(f, 'action') !== 'save') return Astro.redirect(msg(Astro.url, 'Nothing to do.', 'bad'));
   if (locked && Astro.request.headers.get('x-autosave') !== '1') return Astro.redirect(msg(Astro.url, 'The draft has started, so the pool is locked. Reset the draft in the draft room to change it.', 'bad'));
   let body: { tiers?: { name: string; points: number | null; max: number | null; mons: string[] }[]; caps?: { tiers: string[]; max: number }[] } = {};
-  try { body = JSON.parse(str(f, 'pool').slice(0, 200000)); } catch { return Astro.redirect(msg(Astro.url, 'Could not read the pool. Try again.', 'bad')); }
+  try { body = JSON.parse(str(f, 'pool').slice(0, 200000)); } catch { if (Astro.request.headers.get('x-autosave') === '1') return new Response('Could not read the pool.', { status: 400 }); return Astro.redirect(msg(Astro.url, 'Could not read the pool. Try again.', 'bad')); }
   const tiers = (Array.isArray(body.tiers) ? body.tiers : []).filter((t) => t && typeof t === 'object').slice(0, 40).map((t) => ({ ...t, mons: Array.isArray(t.mons) ? t.mons : [] }));
   const next = normalizeLeague({ ...c, tiers: tiers.map((t) => ({ name: t.name, points: t.points, max: t.max })), caps: Array.isArray(body.caps) ? body.caps : [] });
   const seen = new Set<string>();
@@ -168,11 +168,18 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
   const snapshot = () => JSON.stringify({ tiers, caps });
   // every change saves itself (Grant, 19 DEC 2026: no confirm boxes, no Save button to forget)
   let timer = 0;
+  // one save at a time; changes made meanwhile go out in the next one
+  let busy = false, again = false;
   const save = async () => {
+    if (busy) { again = true; return; }
+    busy = true; again = false;
     const st = $('savestate'); st.textContent = 'Saving…';
     const fd = new FormData(); fd.append('action', 'save'); fd.append('pool', JSON.stringify({ tiers, caps }));
-    try { const r = await fetch(location.pathname, { method: 'POST', body: fd, headers: { 'x-autosave': '1' } }); st.textContent = r.ok ? 'Saved ✓' : `Not saved: ${await r.text()}`; }
-    catch { st.textContent = 'Not saved: no connection. Make another change to retry.'; }
+    try {
+      const r = await fetch(location.pathname, { method: 'POST', body: fd, headers: { 'x-autosave': '1' }, redirect: 'manual' });
+      st.textContent = r.type === 'opaqueredirect' ? 'Not saved: sign in again (reload the page).' : r.ok ? 'Saved ✓' : `Not saved: ${await r.text()}`;
+    } catch { st.textContent = 'Not saved: no connection. Make another change to retry.'; }
+    busy = false; if (again) save();
   };
   const change = () => { hist.push(last); if (hist.length > 50) hist.shift(); last = snapshot(); ($('undo') as HTMLButtonElement).disabled = false; clearTimeout(timer); timer = window.setTimeout(save, 600); $('savestate').textContent = 'Saving…'; };
   let last = snapshot();

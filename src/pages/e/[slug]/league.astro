@@ -18,7 +18,8 @@ if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/leagu
 const base = `/e/${ev.slug}`;
 const c = ev.league;
 const blankNum = (f: FormData, k: string) => (str(f, k) === '' ? null : num(f, k));
-const GRACE: [number, string][] = [[0, 'None'], [24, '24 hours'], [48, '48 hours'], [72, '3 days'], [168, '1 week']];
+const GRACE_STD: [number, string][] = [[0, 'None'], [24, '24 hours'], [48, '48 hours'], [72, '3 days'], [168, '1 week']];
+const GRACE: [number, string][] = GRACE_STD.some(([h]) => h === ev.league!.draft.graceHours) ? GRACE_STD : [...GRACE_STD, [ev.league!.draft.graceHours, `${ev.league!.draft.graceHours} hours`]].sort((x, y) => x[0] - y[0]) as [number, string][];
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
@@ -222,7 +223,7 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
         </div>
         <p class="soft lg-tiny" style="margin:.4rem 0 0">∞ on both = no limit all season.</p>
         <div class="lg-rows" style="margin-top:1rem">
-          <span class="lg-k">No limit right after the draft</span><div class="lg-v"><Seg name="grace" value={GRACE.some(([h]) => h === c.draft.graceHours) ? c.draft.graceHours : 24} label="Free pickups right after the draft" opts={GRACE} /></div>
+          <span class="lg-k">No limit right after the draft</span><div class="lg-v"><Seg name="grace" value={c.draft.graceHours} label="Free pickups right after the draft" opts={GRACE} /></div>
         </div>
       </div>
     </section>
