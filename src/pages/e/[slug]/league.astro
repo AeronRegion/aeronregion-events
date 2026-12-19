@@ -147,7 +147,7 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
             <input class="field" name="tplname" maxlength="40" placeholder="Template name" required aria-label="Template name" />
             <button class="btn primary sm2">Save</button>
           </form>
-          <p class="soft lg-tiny">Saves these settings and the Pokémon pool for any new league. Save first if you changed something.</p>
+          <p class="soft lg-tiny">Saves these settings and the Pokémon pool for any new league.</p>
           {saved.filter((t) => t.created_by === user!.id || user!.role === 'admin').map((t) => <form method="post" class="lg-del" data-confirm="Delete this template? Leagues already using it keep their settings." data-ok="Delete" data-danger><input type="hidden" name="action" value="deltpl" /><input type="hidden" name="id" value={t.id} /><span>{t.name}</span><button class="btn sm2 danger" aria-label={`Delete ${t.name}`}>Delete</button></form>)}
         </div>
       </details>

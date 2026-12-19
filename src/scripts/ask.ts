@@ -12,7 +12,10 @@ function build(): HTMLDialogElement {
   box.className = 'askd';
   box.innerHTML = '<form method="dialog"><p class="askm"></p><input class="field aski" maxlength="300" hidden><div class="askb"><button type="button" class="btn askn">Cancel</button><button value="ok" class="btn primary asky">OK</button></div></form>';
   document.body.append(box);
-  box.addEventListener('click', (e) => { if (e.target === box) box!.close(''); }); // click outside = cancel
+  box.addEventListener('click', (e) => { // click outside the box = cancel (padding inside it doesn't count)
+    const r = box!.getBoundingClientRect();
+    if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) box!.close('');
+  });
   box.querySelector('.askn')!.addEventListener('click', () => box!.close(''));
   return box;
 }
