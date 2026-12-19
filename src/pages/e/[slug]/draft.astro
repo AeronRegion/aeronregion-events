@@ -75,7 +75,7 @@ const FBJS = "if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.data
     </div>
     <div class="dr-actions">
       {n > 0 && <form method="post"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="undo" /><button class="btn">Undo last pick</button></form>}
-      {state.status !== 'setup' && <form method="post" onsubmit="return confirm('Remove every pick and go back to setup? Teams and board are kept.')"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="reset" /><button class="btn">Reset draft</button></form>}
+      {state.status !== 'setup' && <form method="post" data-confirm="Remove every pick and go back to setup? Teams and board are kept." data-ok="Reset draft" data-danger><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="reset" /><button class="btn">Reset draft</button></form>}
     </div>
   </section>
 
@@ -142,7 +142,7 @@ const FBJS = "if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.data
       </div>
       <form method="post" id="pickform"><input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="pick" />
         <div class="db-avail">{state.board.flatMap((t) => t.mons.filter((m) => !takenBy(state, m)).map((m) => { const mm = leagueMon(m); return (
-          <button class="db-a" name="mon" value={m} data-t={t.tier} data-n={m.toLowerCase()} onclick={`return confirm('Draft ${m.replace(/'/g, '')} to ${(slot ? team(slot.team)?.name ?? '' : '').replace(/'/g, '')}?')`}>
+          <button class="db-a" name="mon" value={m} data-t={t.tier} data-n={m.toLowerCase()} data-confirm={`Draft ${m} to ${slot ? team(slot.team)?.name ?? '' : ''}?`} data-ok="Draft">
             {mm ? <img src={boxIcon(mm)} data-fb={`${SPR}/pokemon/${mm.a}.png`} alt="" width="40" height="30" loading="lazy" onerror={FBJS} /> : <span class="db-noimg"></span>}
             <span>{m}</span><small>{t.tier}{tierPts(t.tier) !== null ? ` · ${tierPts(t.tier)} pts` : ''}</small>
           </button>); }))}</div>

@@ -374,12 +374,12 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
         {ev.status === 'draft' && isApproved(ev, user) && ev.approval === 'pending' && canApprove(user) && <>
           <form method="post"><input type="hidden" name="action" value="approve" /><input type="hidden" name="open" value="1" /><button class="btn primary">Approve and open sign-ups</button></form>
           <form method="post"><input type="hidden" name="action" value="approve" /><button class="btn">Approve only</button></form>
-          <form method="post" class="row" onsubmit="this.why.value = prompt('What should the hosts fix? (optional)') ?? ''; return true"><input type="hidden" name="action" value="sendBack" /><input type="hidden" name="why" /><button class="btn">Send back</button></form>
+          <form method="post" class="row" data-confirm="Send this event back to the hosts?" data-ok="Send back" data-ask-input="why" data-ask-placeholder="What should they fix? (optional)"><input type="hidden" name="action" value="sendBack" /><input type="hidden" name="why" /><button class="btn">Send back</button></form>
         </>}
         {ev.status === 'draft' && isApproved(ev, user) && !(ev.approval === 'pending' && canApprove(user)) && <form method="post"><input type="hidden" name="action" value="status" /><input type="hidden" name="to" value="open" /><button class="btn primary">Open sign-ups</button></form>}
         {ev.status === 'draft' && !isApproved(ev, user) && ev.approval !== 'pending' && <form method="post"><input type="hidden" name="action" value="askApproval" /><button class="btn primary">Send for approval</button></form>}
         {(ev.status === 'open' || ev.status === 'closed') && !br && (
-          <form method="post" class="row" onsubmit="return confirm('Start the bracket now? Sign-ups close and seeding is fixed.')">
+          <form method="post" class="row" data-confirm="Start the bracket now? Sign-ups close and seeding is fixed." data-ok="Start bracket">
             <input type="hidden" name="action" value="start" />
             <button class="btn primary">Start bracket{multi ? ` (${teams.length} pairs)` : ''}</button>
             {legal < entries.length && <label class="check"><input type="checkbox" name="onlyLegal" checked /> Leave out {multi ? `pairs where a player has no approved team (${teams.length - legalTeams})` : `players without an approved team (${entries.length - legal})`}</label>}
@@ -437,7 +437,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
       {curReg
         ? <p>Using <b>{regOption(curReg)}</b> <span class="soft">({curReg.group})</span>: only Pokémon and items from its game and Pokédex are allowed, on top of the ban list below. <a href={ardexUrl(curReg)} target="_blank" rel="noopener">Its rules on ARdex ↗</a></p>
         : <p class="soft">None: any Pokémon not on the ban list is allowed.</p>}
-      <form method="post" onsubmit="return confirm('Use this regulation? It replaces the team settings, ban list and restricted list (the draw and bracket stay), and re-checks every submitted team.')">
+      <form method="post" data-confirm="Use this regulation? It replaces the team settings, ban list and restricted list (the draw and bracket stay), and re-checks every submitted team." data-ok="Use regulation">
         <input type="hidden" name="action" value="reg" />
         <Picker name="reg" value={curReg?.id ?? ''} items={[{ key: '', group: 'None', label: 'None (custom ban list only)', note: 'Any Pokémon not on the ban list is allowed. Keeps your current ban list.' }, ...regItems()]} button="Use this regulation" id="regpick" search="Search regulations…" />
       </form>
@@ -626,12 +626,12 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
           <tbody>{entries.map((e) => (
             <tr>
               <td><span class="who"><Avatar ign={e.ign} fallback={e.avatar} /><Who nick={e.nick} ign={e.ign} /></span></td>
-              {multi && <td>{(() => { const p = pairOf(pairs, e.id); return p ? <span class="row" style="gap:.4rem;flex-wrap:nowrap">{ignOf[partnerOf(pairs, e.id)!]}{!br && <form method="post" onsubmit="return confirm('Split this pair? Both players go back to looking for a partner.')"><input type="hidden" name="action" value="unpair" /><input type="hidden" name="pair" value={p.id} /><button class="btn sm2">Unpair</button></form>}</span> : <span class="lfp">Looking for a partner</span>; })()}</td>}
+              {multi && <td>{(() => { const p = pairOf(pairs, e.id); return p ? <span class="row" style="gap:.4rem;flex-wrap:nowrap">{ignOf[partnerOf(pairs, e.id)!]}{!br && <form method="post" data-confirm="Split this pair? Both players go back to looking for a partner." data-ok="Unpair"><input type="hidden" name="action" value="unpair" /><input type="hidden" name="pair" value={p.id} /><button class="btn sm2">Unpair</button></form>}</span> : <span class="lfp">Looking for a partner</span>; })()}</td>}
               {r.draw.kind !== 'none' && <td>
                 {e.draw ? (
                   <div class="drawedit">
                     {e.draw.kept.map((x) => (
-                      <form method="post" class="chip2 nev" onsubmit={`return confirm('Take ${x} away from ${e.ign}? Their team is re-checked.')`}>
+                      <form method="post" class="chip2 nev" data-confirm={`Take ${x} away from ${e.ign}? Their team is re-checked.`} data-ok="Take away">
                         <input type="hidden" name="action" value="setDraw" /><input type="hidden" name="entry" value={e.id} /><input type="hidden" name="drop" value={x} />
                         {x}<button type="submit" class="x" title={`Take ${x} away from this player`} aria-label={`Remove ${x}`}>×</button>
                       </form>
@@ -648,9 +648,9 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
               <td><div class="row">
                 {e.submitted_at && <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Team</a>}
                 <a class="btn sm2" href={`${base}/entry?as=${e.id}`} title="Draw and submit a team for this player">Stand in</a>
-                {e.draw && r.draw.kind !== 'none' && <form method="post" onsubmit="return confirm('Let this player draw again?')"><input type="hidden" name="action" value="resetDraw" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Reset draw</button></form>}
-                {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && !br.dropped.includes(e.id) && br.players.includes(e.id) && <form method="post" onsubmit="return confirm('Drop this player from the next rounds?')"><input type="hidden" name="action" value="drop" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">{multi ? 'Drop pair' : 'Drop'}</button></form>}
-                {ev.status !== 'live' && <form method="post" onsubmit="return confirm('Remove this player? Their team and draw are deleted; if they sign up again they draw fresh.')"><input type="hidden" name="action" value="remove" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2 danger">Remove</button></form>}
+                {e.draw && r.draw.kind !== 'none' && <form method="post" data-confirm="Let this player draw again?" data-ok="Reset draw"><input type="hidden" name="action" value="resetDraw" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">Reset draw</button></form>}
+                {ev.status === 'live' && br?.type === 'swiss' && br.stage === 'main' && !br.dropped.includes(e.id) && br.players.includes(e.id) && <form method="post" data-confirm="Drop this player from the next rounds?" data-ok="Drop" data-danger><input type="hidden" name="action" value="drop" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2">{multi ? 'Drop pair' : 'Drop'}</button></form>}
+                {ev.status !== 'live' && <form method="post" data-confirm="Remove this player? Their team and draw are deleted; if they sign up again they draw fresh." data-ok="Remove" data-danger><input type="hidden" name="action" value="remove" /><input type="hidden" name="entry" value={e.id} /><button class="btn sm2 danger">Remove</button></form>}
               </div></td>
             </tr>
           ))}</tbody>
@@ -1034,7 +1034,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
     inp.addEventListener('change', (e) => e.stopPropagation());
     inp.addEventListener('input', (e) => e.stopPropagation());
     pk.querySelectorAll<HTMLButtonElement>('[data-group]').forEach((btn) => btn.addEventListener('click', () => { list.filter((m) => m[3] === btn.dataset.group && m[0] === m[1]).forEach((m) => add(m[0])); draw(); }));
-    pk.querySelector('[data-clear]')?.addEventListener('click', () => { if (confirm('Remove every banned Pokémon?')) { vals = []; draw(); } });
+    pk.querySelector('[data-clear]')?.addEventListener('click', async () => { if (await window.ask('Remove every banned Pokémon?', { ok: 'Remove all', danger: true })) { vals = []; draw(); } });
     chips.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (t.dataset.x) { vals.splice(+t.dataset.x, 1); draw(); }

@@ -82,7 +82,8 @@ if (Astro.request.method === 'POST') {
   }
   if (a === 'settings') {
     const name = str(f, 'name').slice(0, 80);
-    if (!name) return Astro.redirect(msg(Astro.url, 'Give the league a name.', 'bad'));
+    const auto = Astro.request.headers.get('x-autosave') === '1';
+    if (!name) return auto ? new Response('Give the league a name.', { status: 400 }) : Astro.redirect(msg(Astro.url, 'Give the league a name.', 'bad'));
     let wb: Record<string, number> = {};
     try { wb = JSON.parse(str(f, 'weekBattles') || '{}'); } catch { /* keep none */ }
     const po = bool(f, 'po');
@@ -98,7 +99,7 @@ if (Astro.request.method === 'POST') {
     });
     await set('name = ?, rules_url = ?, starts_at = ?, league_json = ?', name, ev.rules_url === `${base}/rules` && !str(f, 'rules_url') ? ev.rules_url : safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), num(f, 'tz')), JSON.stringify(next));
     await log(ev.id, user!.id, 'league settings', '');
-    return Astro.redirect(msg(Astro.url, 'Saved.'));
+    return auto ? new Response('Saved') : Astro.redirect(msg(Astro.url, 'Saved.'));
   }
   return Astro.redirect(msg(Astro.url, 'Nothing to do.', 'bad'));
 }
@@ -130,7 +131,7 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
       <span class="lg-lbl">Template</span> <b>{tplName}</b>
       <details class="lg-menu">
         <summary class="btn sm2">Load ▾</summary>
-        <form method="post" class="lg-pop" onsubmit="return confirm('Replace the settings with this template? The Pokémon pool keeps any tiers with the same names.')">
+        <form method="post" class="lg-pop" data-confirm="Replace the settings with this template? The Pokémon pool keeps any tiers with the same names." data-ok="Load template">
           <input type="hidden" name="action" value="template" />
           <p class="lg-ph">Built in</p>
           {TEMPLATES.map((t) => <button class="lg-tp" name="template" value={t.id}><b>{t.label}</b><small>{t.blurb}</small></button>)}
@@ -147,7 +148,7 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
             <button class="btn primary sm2">Save</button>
           </form>
           <p class="soft lg-tiny">Saves these settings and the Pokémon pool for any new league. Save first if you changed something.</p>
-          {saved.filter((t) => t.created_by === user!.id || user!.role === 'admin').map((t) => <form method="post" class="lg-del" onsubmit="return confirm('Delete this template? Leagues already using it keep their settings.')"><input type="hidden" name="action" value="deltpl" /><input type="hidden" name="id" value={t.id} /><span>{t.name}</span><button class="btn sm2 danger" aria-label={`Delete ${t.name}`}>Delete</button></form>)}
+          {saved.filter((t) => t.created_by === user!.id || user!.role === 'admin').map((t) => <form method="post" class="lg-del" data-confirm="Delete this template? Leagues already using it keep their settings." data-ok="Delete" data-danger><input type="hidden" name="action" value="deltpl" /><input type="hidden" name="id" value={t.id} /><span>{t.name}</span><button class="btn sm2 danger" aria-label={`Delete ${t.name}`}>Delete</button></form>)}
         </div>
       </details>
     </div>
@@ -279,7 +280,7 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
       </label>
       <div class="lg-filebtns">
         {hasFile && <a class="btn sm2" href={`${base}/rules`} target="_blank" rel="noopener">View file ↗</a>}
-        {hasFile && <button class="btn sm2" form="rmfile" onclick="return confirm('Remove the rules file?')">Remove file</button>}
+        {hasFile && <button class="btn sm2" form="rmfile">Remove file</button>}
       </div>
       <div class="lg-rows" style="margin-top:.8rem">
         <span class="lg-k">Or a link</span><div class="lg-v"><input class="field lg-wide" name="rules_url" type="url" value={hasFile ? '' : ev.rules_url} placeholder={hasFile ? 'Using the attached file' : 'Google Doc, Discord post…'} /></div>
@@ -287,9 +288,9 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
       </div>
     </section>
 
-    <div class="lg-save"><button class="btn primary">Save changes</button> <a class="btn" href={base}>League page</a>{canUseDraftRoom(user, ev) && <a class="btn" href={`${base}/draft`}>Draft room</a>}<span class="soft lg-tiny" id="dirty" hidden>Unsaved changes</span></div>
+    <div class="lg-save"><span class="lg-saved" id="savestate" aria-live="polite">Changes save automatically</span><noscript><button class="btn primary">Save changes</button></noscript> <a class="btn" href={base}>League page</a>{canUseDraftRoom(user, ev) && <a class="btn" href={`${base}/draft`}>Draft room</a>}</div>
   </form>
-  <form method="post" id="rmfile"><input type="hidden" name="action" value="rulesremove" /></form>
+  <form method="post" id="rmfile" data-confirm="Remove the rules file?" data-ok="Remove" data-danger><input type="hidden" name="action" value="rulesremove" /></form>
 </Base>
 <style>
   .lg-top { display: flex; flex-wrap: wrap; gap: .8rem 2rem; align-items: center; margin-bottom: 1.2rem; padding: .8rem 1rem; }
@@ -332,6 +333,7 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
   .lg-tc { display: grid; padding: .35rem .65rem; border: 2px solid var(--ink); border-left: 8px solid hsl(var(--h) 45% 52%); background: var(--row); }
   .lg-tc small { color: var(--ink-soft); font-size: .78rem; }
   .lg-filebtns { display: flex; gap: .4rem; margin-top: .5rem; } .lg-filebtns:empty { display: none; }
+  .lg-saved { font-weight: 600; margin-right: auto; }
   .lg-save { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .7rem 1rem; background: var(--card); border: 2px solid var(--ink); }
   @media (max-width: 560px) {
     .lg-opts { grid-template-columns: repeat(3, 1fr); gap: .35rem; } .lg-oc small { display: none; }
@@ -411,22 +413,33 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
   };
 
   // Unsaved changes marker
-  const flag = document.getElementById('dirty')!;
-  const dirty = () => (flag.hidden = false);
+  // Every change saves itself (Grant, 19 DEC 2026: no browser pop-ups, so no "unsaved changes" warning either)
+  const st = document.getElementById('savestate')!;
+  let timer = 0, busy = false, again = false;
+  const save = async () => {
+    if (busy) { again = true; return; }
+    busy = true; again = false; st.textContent = 'Saving…';
+    try {
+      const r = await fetch(location.pathname, { method: 'POST', body: new FormData(form), headers: { 'x-autosave': '1' }, redirect: 'manual' });
+      st.textContent = r.type === 'opaqueredirect' ? 'Not saved: sign in again (reload the page).' : r.ok ? 'Saved ✓' : `Not saved: ${await r.text()}`;
+    } catch { st.textContent = 'Not saved: no connection. Change something to retry.'; }
+    busy = false; if (again) save();
+  };
+  const dirty = () => { st.textContent = 'Saving…'; clearTimeout(timer); timer = window.setTimeout(save, 700); };
   form.addEventListener('input', (e) => { dirty(); const n = (e.target as HTMLInputElement).name; if (n === 'style') syncStyle(); if (['bpw', 'weeks', 'starts'].includes(n)) drawStrip(); if (['poTeams', 'poElim'].includes(n)) drawBk(); });
   form.addEventListener('change', (e) => { dirty(); const n = (e.target as HTMLInputElement).name; if (n === 'style') syncStyle(); if (n === 'starts') drawStrip(); if (['poTeams', 'poElim'].includes(n)) drawBk(); });
-  form.addEventListener('submit', () => { flag.hidden = true; window.onbeforeunload = null; });
-  window.onbeforeunload = () => (flag.hidden ? undefined : true);
-  drawStrip(); drawBk(); flag.hidden = true;
+  form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(timer); save(); });
+  addEventListener('pagehide', () => { if (st.textContent === 'Saving…') { const fd = new FormData(form); navigator.sendBeacon(location.pathname, fd); } });
+  drawStrip(); drawBk();
 
   // Rules file: drop on the box (or click) to upload
   const drop = document.getElementById('drop')!, fileIn = document.getElementById('rulesfile') as HTMLInputElement, dt = document.getElementById('droptext')!;
   const send = async (file: File) => {
-    if (!flag.hidden && !confirm('Upload now? Unsaved changes on this page will be lost.')) return;
+    if (st.textContent === 'Saving…') { clearTimeout(timer); await save(); }
     dt.textContent = `Uploading ${file.name}…`;
     const fd = new FormData(); fd.append('action', 'rulesfile'); fd.append('file', file);
     const r = await fetch(location.pathname, { method: 'POST', body: fd });
-    window.onbeforeunload = null; location.href = r.url;
+    location.href = r.url;
   };
   ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));

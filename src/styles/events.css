@@ -1130,3 +1130,11 @@ html[data-theme='dark'] .colall .colcell.chg { background: rgb(255 255 255 / .06
 .lg-bk .m { border: 2px solid var(--ink); background: var(--row); font-size: .82rem; }
 .lg-bk .m span { display: block; padding: .12rem .45rem; white-space: nowrap; } .lg-bk .m span + span { border-top: 1px solid var(--line); }
 .lg-bk .m .bye { color: var(--ink-soft); font-style: italic; }
+
+/* In-site confirm box (src/scripts/ask.ts; Grant, 19 DEC 2026: no browser pop-ups) */
+.askd { border: 2px solid var(--ink); background: var(--card); color: var(--ink); padding: 1.1rem 1.2rem 1rem; width: min(26rem, calc(100vw - 2rem)); box-shadow: 6px 6px 0 rgb(0 0 0 / .3); }
+.askd::backdrop { background: rgb(20 8 12 / .45); }
+.askd form { margin: 0; display: grid; gap: .8rem; }
+.askm { margin: 0; white-space: pre-line; line-height: 1.4; }
+.aski { width: 100%; box-sizing: border-box; }
+.askb { display: flex; justify-content: flex-end; gap: .5rem; }

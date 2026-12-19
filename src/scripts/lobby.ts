@@ -1,3 +1,4 @@
+import { ask } from './ask';
 // Sheet room lobby (teamsheets.app flow): polls /api/room/<slug> (every 4 s, faster during a challenge) and draws players, challenges,
 // the 5 s countdown, the reveal (both sheets, timer, Ready), battle (End battle), chat and admin tools.
 type Card = { label: string; href: string; art: string; box: string; types: string[]; tera?: string; ability?: string; item?: string; itemIcon?: string; moves: { name: string; type: string | null }[] };
@@ -126,9 +127,9 @@ if (root) {
       viewing = r.team ? { name: b.dataset.view, team: r.team } : null; render(false); return;
     }
     const a = b.dataset.act!;
-    if ((a === 'ban' || a === 'kick') && !confirm(`${a === 'ban' ? 'Ban' : 'Kick'} ${b.dataset.name}?`)) return;
-    if (a === 'endfor' && !confirm(`End ${b.dataset.name}'s battle for both players?`)) return;
-    if (a === 'leave' && !confirm('Leave the lobby? Your team is cleared.')) return;
+    if ((a === 'ban' || a === 'kick') && !(await ask(`${a === 'ban' ? 'Ban' : 'Kick'} ${b.dataset.name}?`, { ok: a === 'ban' ? 'Ban' : 'Kick', danger: true }))) return;
+    if (a === 'endfor' && !(await ask(`End ${b.dataset.name}'s battle for both players?`, { ok: 'End battle' }))) return;
+    if (a === 'leave' && !(await ask('Leave the lobby? Your team is cleared.', { ok: 'Leave' }))) return;
     (b as HTMLButtonElement).disabled = true;
     await post({ action: a, name: b.dataset.name });
   });

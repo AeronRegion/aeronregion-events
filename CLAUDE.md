@@ -18,6 +18,7 @@ Replaces teamsheets.app (/sheets/ rooms work like it: see aeron-server-notes/des
   (`node scripts/shots.mjs`, desktop + phone, light + dark). Phone pages must not scroll sideways (the script fails if they do).
 - Add a line to docs/changelog.md; design decisions go in docs/decisions.md.
 - Every clickable box shows hover, press and keyboard focus (.btn = the main site's bevelled block button).
+- NO browser pop-ups, ever (Grant, 19 DEC 2026: "remove literally all of these browser prompted ones, they suck"; his browser makes him wait ~5 s): never call confirm(), alert(), prompt() or use beforeunload. Confirmations use the in-site box (src/scripts/ask.ts, loaded by Base): data-confirm="…" data-ok="Remove" data-danger on a form or submit button, data-ask-input="field" for a typed answer; in scripts `await ask(msg, { ok, danger })` / `await tell(msg)`. Settings pages autosave (x-autosave) instead of warning about unsaved changes.
 - Dates: "07 NOV 2026"; times show in the viewer's own time zone (<When>). Percentages two decimals.
 - Never trust the browser: draws happen in /api/draw on the server and are saved before the case strip scrolls.
 - DEV_LOGIN must never be set in production.

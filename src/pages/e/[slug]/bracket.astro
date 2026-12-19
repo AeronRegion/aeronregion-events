@@ -55,12 +55,13 @@ const myNext = me ? br.matches.find((m) => !m.win && (m.a === me || m.b === me) 
   <EventReplays slug={ev.slug} show={ev.status === 'done' || host} />
 </Base>
 <script>
+  import { ask, tell } from '../../../scripts/ask';
   // Host bracket buttons post to Manage and reload here (bracket managed on its own tab, apart from Battle)
   document.querySelectorAll<HTMLButtonElement>('[data-host]').forEach((b) => b.addEventListener('click', async () => {
-    if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+    if (b.dataset.confirm && !(await ask(b.dataset.confirm, { ok: b.dataset.ok ?? 'OK' }))) return;
     b.disabled = true;
     const fd = new FormData(); fd.append('action', b.dataset.host!); if (b.dataset.to) fd.append('to', b.dataset.to); if (b.dataset.host === 'addLate') fd.append('entry', (document.getElementById('lateEntry') as HTMLSelectElement).value);
     const r = await fetch(location.pathname.replace(/\/bracket\/?$/, '/manage'), { method: 'POST', body: fd, headers: { 'x-autosave': '1' } }).then((x) => x.json()).catch(() => ({ kind: 'bad', text: 'Could not save' }));
-    if (r.kind === 'ok') location.reload(); else { b.disabled = false; alert(r.text); }
+    if (r.kind === 'ok') location.reload(); else { b.disabled = false; await tell(r.text); }
   }));
 </script>

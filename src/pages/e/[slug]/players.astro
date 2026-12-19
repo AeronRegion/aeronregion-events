@@ -88,7 +88,7 @@ const kind = ev.rules.draw.kind;
     <h2>Pairs <span class="soft">({teams.length})</span></h2>
     <p class="soft" style="margin-top:0">Multi Battle: teams of 2. {locked ? 'The bracket has started, so pairs are locked.' : 'Invite a partner from the list below; once they accept, you enter the bracket together. Either of you can leave the pair until the bracket starts.'}</p>
     {mine && !locked && <div class="mypair">
-      {myPair ? <form method="post" class="row"><input type="hidden" name="action" value="drop" /><input type="hidden" name="pair" value={myPair.id} /><span>Your partner: <b>{ignOf[partnerOf(pairs, mine.id)!]}</b></span><button class="btn sm2" onclick="return confirm('Leave this pair? You both go back to looking for a partner.')">Leave pair</button></form>
+      {myPair ? <form method="post" class="row"><input type="hidden" name="action" value="drop" /><input type="hidden" name="pair" value={myPair.id} /><span>Your partner: <b>{ignOf[partnerOf(pairs, mine.id)!]}</b></span><button class="btn sm2" data-confirm="Leave this pair? You both go back to looking for a partner." data-ok="Leave pair">Leave pair</button></form>
         : <>
           {incoming.map((p) => <div class="row invite"><span><b>{ignOf[p.a]}</b> invited you to be their partner.</span>
             <form method="post"><input type="hidden" name="action" value="accept" /><input type="hidden" name="pair" value={p.id} /><button class="btn primary sm2">Accept</button></form>
