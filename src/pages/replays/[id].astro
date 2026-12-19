@@ -5,12 +5,15 @@ import Base from '../../layouts/Base.astro';
 import Avatar from '../../components/Avatar.astro';
 import When from '../../components/When.astro';
 import { ID_RE, isProtocol, readableLog, setPaste, monName, teamPaste, protocolText, spectatorLog } from '../../lib/replay';
-import { loadReplay, dexNamer } from '../../lib/replaystore';
+import { loadReplay, dexNamer, canSeeReplay } from '../../lib/replaystore';
 import { findMon, boxIcon } from '../../lib/dex';
 import { db } from '../../lib/server';
 
 const id = Astro.params.id ?? '';
-const r = ID_RE.test(id) ? await loadReplay(id) : null;
+// event battles stay hidden until the event is finished, except from its hosts (same idea as team sheets, 14 DEC 2026)
+const access = ID_RE.test(id) ? await canSeeReplay(id, Astro.locals.user) : null;
+const r = access ? await loadReplay(id) : null;
+const notYet = access === false;
 if (!r) { Astro.response.status = 404; }
 else Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const ev = r?.event ? await db().prepare("SELECT slug, name FROM events WHERE slug = ? AND status != 'draft'").bind(r.event).first<{ slug: string; name: string }>() : null;
@@ -18,13 +21,13 @@ const proto = r ? isProtocol(r.log) : false;
 const text = !r ? '' : proto ? protocolText(spectatorLog(r.log, r.players)) : readableLog(r, dexNamer).split('== Battle log ==\n')[1] ?? '';
 const isWinner = (name: string) => !!r?.winner && r.winner.toLowerCase() === name.toLowerCase();
 const plist = (name: string) => `/replays?player=${encodeURIComponent(name)}`;
-const title = r ? r.players.map((p) => p.name).join(' vs. ') : 'Replay not found';
+const title = r ? r.players.map((p) => p.name).join(' vs. ') : notYet ? 'Replay not available yet' : 'Replay not found';
 ---
 <Base title={r ? `${title} replay` : title} noindex={true} description="Battle replay from the Aeron Region server.">
   {!r ? (
     <section>
-      <h1>We can't find that replay</h1>
-      <p style="max-width:56ch">The link may be cut short, or the battle hasn't been uploaded yet.</p>
+      <h1>{notYet ? 'This replay is not available yet' : "We can't find that replay"}</h1>
+      <p style="max-width:56ch">{notYet ? 'Event battles show once the event is finished.' : "The link may be cut short, or the battle hasn't been uploaded yet."}</p>
       <p class="row"><a class="btn primary" href="/replays">Find a player's battles</a></p>
     </section>
   ) : (<>

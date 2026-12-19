@@ -10,7 +10,7 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const player = (Astro.url.searchParams.get('player') ?? '').trim().slice(0, 40);
 const page = Math.max(0, Math.min(10_000, Math.trunc(Number(Astro.url.searchParams.get('page')) || 1) - 1));
 const mine = Astro.locals.user?.ign ?? null;
-const { rows, more } = player ? await replaysOf(player, page) : { rows: [], more: false };
+const { rows, more } = player ? await replaysOf(player, page, Astro.locals.user) : { rows: [], more: false };
 const named = (json: string) => { try { return (JSON.parse(json) as { name: string }[]).map((p) => p.name); } catch { return []; } };
 const pageUrl = (n: number) => `/replays?player=${encodeURIComponent(player)}${n > 1 ? `&page=${n}` : ''}`;
 const outcome = (winner: string | null) => (!winner ? 'none' : winner.toLowerCase() === player.toLowerCase() ? 'win' : 'loss');

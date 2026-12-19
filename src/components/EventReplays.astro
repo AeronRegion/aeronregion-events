@@ -2,8 +2,9 @@
 // Recorded battles of one event (the server mod uploads event matches; Grant, 19 DEC 2026). Hidden when there are none.
 import { replaysOfEvent } from '../lib/replaystore';
 import { fmtDate } from '../lib/fmt';
-const { slug } = Astro.props as { slug: string };
-const rows = await replaysOfEvent(slug).catch(() => []);
+// Hidden until the event is finished, except from the people running it (verifier, 19 DEC 2026; sheet rule of 14 DEC).
+const { slug, show } = Astro.props as { slug: string; show: boolean };
+const rows = show ? await replaysOfEvent(slug).catch(() => []) : [];
 const names = (json: string) => { try { return (JSON.parse(json) as { name: string }[]).map((p) => p.name); } catch { return []; } };
 ---
 {rows.length > 0 && (

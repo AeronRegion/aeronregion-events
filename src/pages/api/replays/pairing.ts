@@ -3,14 +3,15 @@
 // else {public:false}. No sign-in; it reveals nothing else. UUIDs are turned into names through Mojang (cached a day),
 // because event entries store in-game names. Plain names are accepted too.
 import type { APIRoute } from 'astro';
-import { db, type EventRow } from '../../../lib/server';
-import { uuidHex, openMatchBetween } from '../../../lib/replay';
+import { db, E, type EventRow } from '../../../lib/server';
+import { uuidHex, openMatchBetween, RateLimit } from '../../../lib/replay';
 import { normalizeRules, isMulti } from '../../../lib/rules';
 import { competitorOf } from '../../../lib/pairs';
 import { getPairs } from '../../../lib/server';
 
-const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const NO = { public: false };
+const limit = new RateLimit(60, 60_000); // per IP, per Worker instance: plenty for the mod, stops hammering Mojang through us
 
 async function nameOf(v: string): Promise<string | null> {
   const hex = uuidHex(v);
@@ -20,13 +21,18 @@ async function nameOf(v: string): Promise<string | null> {
   let res = cache ? await cache.match(url) : undefined;
   if (!res) {
     try { res = await fetch(url, { headers: { Accept: 'application/json' } }); } catch { return null; }
-    if (!res.ok) return null;
-    if (cache) { const c = new Response(await res.clone().text(), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' } }); await cache.put(url, c).catch(() => {}); }
+    // found names are kept a day; unknown UUIDs and Mojang errors 5 minutes, so a bad UUID can't make us ask Mojang every time
+    const ok = res.ok && res.status === 200;
+    const body = ok ? await res.text() : '{}';
+    if (cache) await cache.put(url, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ok ? 86400 : 300}` } })).catch(() => {});
+    res = new Response(body);
   }
   try { const n = (await res.json() as { name?: string }).name; return n ? n.toLowerCase() : null; } catch { return null; }
 }
 
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ url, request }) => {
+  if (!E.REPLAY_UPLOAD_TOKEN) return json({ error: 'Replay uploads are not set up yet' }, 503);
+  if (!limit.take(request.headers.get('CF-Connecting-IP') ?? 'local')) return json({ error: 'Too many requests' }, 429);
   const [a, b] = await Promise.all([nameOf(url.searchParams.get('a') ?? ''), nameOf(url.searchParams.get('b') ?? '')]);
   if (!a || !b || a === b) return json(NO);
   const events = (await db().prepare("SELECT e.* FROM events e WHERE e.status = 'live' AND e.bracket_json IS NOT NULL AND EXISTS (SELECT 1 FROM entries x WHERE x.event_id = e.id AND lower(x.ign) = ?) AND EXISTS (SELECT 1 FROM entries y WHERE y.event_id = e.id AND lower(y.ign) = ?)").bind(a, b).all<EventRow>()).results;

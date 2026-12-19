@@ -52,3 +52,29 @@ test('pairing helpers', () => {
   assert.equal(openMatchBetween(ms, 'x', 'z'), null);
   assert.equal(openMatchBetween(ms, 'x', 'x'), null);
 });
+
+import { replayVisible, scriptString, RateLimit, DROP_LINE } from '../src/lib/replay.ts';
+test('event replays wait for the event to finish (hosts see them early)', () => {
+  assert.equal(replayVisible(null, false), true); // gym league / staff-published
+  assert.equal(replayVisible('live', false), false);
+  assert.equal(replayVisible('closed', false), false);
+  assert.equal(replayVisible('live', true), true);
+  assert.equal(replayVisible('done', false), true);
+});
+test('private and HTML lines are never stored', () => {
+  const v = validateReplay({ ...body, log: ['|player|p1|A|', '|raw|<img src=x onerror=alert(1)>', '|html|<b>x</b>', '|uhtml|n|<i>', '|request|{}', '|turn|1'] });
+  assert.ok(v.ok); if (!v.ok) return;
+  assert.deepEqual(v.replay.log, ['|player|p1|A|', '|turn|1']);
+  assert.ok(DROP_LINE.test('|uhtmlchange|a|b'));
+});
+test('log string is safe inside <script>', () => {
+  const t = '|c|a|</script><script>alert(1)</script><!-- \u2028';
+  const s = scriptString(t);
+  assert.ok(!s.includes('<') && !s.includes('\u2028'));
+  assert.equal(JSON.parse(s), t);
+});
+test('rate limit', () => {
+  const r = new RateLimit(2, 1000);
+  assert.equal(r.take('ip', 0), true); assert.equal(r.take('ip', 1), true); assert.equal(r.take('ip', 2), false);
+  assert.equal(r.take('other', 2), true); assert.equal(r.take('ip', 1001), true);
+});

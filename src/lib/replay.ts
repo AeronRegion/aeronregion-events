@@ -15,6 +15,8 @@ export type Replay = {
 };
 
 export const MAX_BYTES = 2_000_000;
+/** Lines never stored or shown: private choices and raw HTML the Showdown player would render. */
+export const DROP_LINE = /^\|(request|sideupdate|error|raw|html|uhtml|uhtmlchange)\|/;
 export const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const;
 const STAT_LABEL: Record<string, string> = { hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe' };
 
@@ -68,6 +70,7 @@ export function validateReplay(body: unknown): { ok: true; replay: Replay } | { 
   else if (b.log == null) log = [];
   else return { ok: false, error: 'log must be text or a list of lines' };
   if (log.length > 60_000) return { ok: false, error: 'log has too many lines' };
+  log = log.filter((l) => !DROP_LINE.test(l));
   return { ok: true, replay: {
     id, format: s(b.format, 80) || 'Cobblemon battle', startedAt: iso(b.startedAt), endedAt: iso(b.endedAt) ?? iso(b.startedAt),
     players, winner: s(b.winner, 40) || null, result: s(b.result, 200), log: log.map((l) => l.slice(0, 4000)),
@@ -87,7 +90,7 @@ export function spectatorLog(log: string[], players: ReplayPlayer[]): string[] {
   for (let i = 0; i < log.length; i++) {
     const l = log[i];
     if (l.startsWith('|split|')) { out.push(log[i + 2] ?? log[i + 1] ?? ''); i += 2; continue; }
-    if (!l.startsWith('|') || /^\|(request|sideupdate|error)\|/.test(l)) continue;
+    if (!l.startsWith('|') || DROP_LINE.test(l)) continue;
     out.push(l);
   }
   const sides = new Set(out.filter((l) => l.startsWith('|player|')).map((l) => l.split('|')[2]));
@@ -185,3 +188,24 @@ type PMatch = { id: string; a: string | null; b: string | null; win?: string };
 /** The unplayed bracket match where competitor ca meets cb (either order), or null. Byes and finished matches don't count. */
 export const openMatchBetween = (matches: PMatch[], ca: string, cb: string) =>
   ca && cb && ca !== cb ? matches.find((m) => !m.win && m.a && m.b && ((m.a === ca && m.b === cb) || (m.a === cb && m.b === ca))) ?? null : null;
+
+/**
+ * Who sees a replay (verifier, 19 DEC 2026, following the 14 DEC sheet rule): battles linked to an event stay hidden
+ * until that event is finished, except from the people running it. Replays without an event show at once.
+ */
+export const replayVisible = (eventStatus: string | null | undefined, runsIt: boolean) => !eventStatus || eventStatus === 'done' || runsIt;
+
+/** The log as a JS string literal that is safe inside <script> (no "</script", "<!--" or line separators). */
+export const scriptString = (text: string) => JSON.stringify(text).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+
+/** A simple fixed-window counter per key (per Worker instance). */
+export class RateLimit {
+  private hits = new Map<string, { n: number; t: number }>();
+  private max: number; private windowMs: number;
+  constructor(max: number, windowMs: number) { this.max = max; this.windowMs = windowMs; }
+  take(key: string, now = Date.now()) {
+    const h = this.hits.get(key);
+    if (!h || now - h.t >= this.windowMs) { if (this.hits.size > 5000) this.hits.clear(); this.hits.set(key, { n: 1, t: now }); return true; }
+    return ++h.n <= this.max;
+  }
+}

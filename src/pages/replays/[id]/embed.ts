@@ -1,17 +1,20 @@
 // The Showdown replay player for one battle, shown in an iframe on /replays/<id>. Uses Pokemon Showdown's own
 // replay-embed.js (MIT, made for third-party embeds); the iframe is sandboxed so Showdown's scripts can't reach this site.
 import type { APIRoute } from 'astro';
-import { ID_RE, isProtocol, spectatorLog } from '../../../lib/replay';
-import { loadReplay } from '../../../lib/replaystore';
+import { userFromToken, SESSION_COOKIE } from '../../../lib/server';
+import { ID_RE, isProtocol, spectatorLog, scriptString } from '../../../lib/replay';
+import { canSeeReplay, loadReplay } from '../../../lib/replaystore';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export const GET: APIRoute = async ({ params }) => {
+export const GET: APIRoute = async ({ params, cookies, locals }) => {
   const id = params.id ?? '';
-  const r = ID_RE.test(id) ? await loadReplay(id) : null;
+  // event battles stay hidden until the event is finished (paths with a file extension skip the middleware's sign-in lookup)
+  const user = locals.user ?? await userFromToken(cookies.get(SESSION_COOKIE)?.value);
+  const r = ID_RE.test(id) && (await canSeeReplay(id, user)) ? await loadReplay(id) : null;
   if (!r || !isProtocol(r.log)) return new Response('No replay', { status: 404 });
-  // replay-embed reads the text and turns "\/" back into "/", so "</script" can't end the block early
-  const log = spectatorLog(r.log, r.players).join('\n').replace(/\//g, '\\/');
+  // the log goes in as a JS string with every "<" escaped, then into the block replay-embed reads, so nothing in it can end or reopen a tag
+  const log = scriptString(spectatorLog(r.log, r.players).join('\n'));
   const html = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
@@ -27,8 +30,9 @@ html,body{overflow:hidden}
 <div class="wrapper replay-wrapper" style="max-width:1180px;margin:0 auto">
 <input type="hidden" name="replayid" value="${esc(id)}">
 <div class="battle"></div><div class="battle-log"></div><div class="replay-controls"></div><div class="replay-controls-2"></div>
-<script type="text/plain" class="battle-log-data">${log}</script>
+<script type="text/plain" class="battle-log-data"></script>
 </div>
+<script>document.querySelector('.battle-log-data').textContent=${log};</script>
 <script src="https://play.pokemonshowdown.com/js/replay-embed.js"></script>
 <script>
 // the page scales this frame down on phones; it only needs our height
@@ -36,5 +40,5 @@ html,body{overflow:hidden}
 setInterval(function(){var h=0;['.battle','.replay-controls','.replay-controls-2'].forEach(function(q){var e=document.querySelector(q);if(e)h=Math.max(h,e.getBoundingClientRect().bottom);});parent.postMessage({replayHeight:h+8},'*');},500);
 </script>
 `;
-  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400', 'X-Robots-Tag': 'noindex' } });
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': 'sandbox allow-scripts', 'X-Frame-Options': 'SAMEORIGIN' } });
 };

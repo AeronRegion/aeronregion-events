@@ -1,7 +1,7 @@
 // Saving and reading battle replays (runs only on the Worker). Index rows in D1; the battle itself (teams + log)
 // as gzipped JSON in R2 when the REPLAYS bucket is bound, otherwise base64 in D1 (replays.data).
-import { db, E } from './server';
-import { nameKey, type Replay } from './replay';
+import { db, E, getEvent, runsEvent, type User } from './server';
+import { nameKey, replayVisible, type Replay } from './replay';
 import { findMon, findItem, findMove, abilities, toId } from './dex';
 import type { Namer } from './replay';
 
@@ -34,16 +34,19 @@ export async function saveReplay(r: Replay): Promise<boolean> {
   await ensureReplayTables();
   if (await db().prepare('SELECT 1 FROM replays WHERE id = ?').bind(r.id).first()) return false;
   const gz = await gzip(JSON.stringify(r));
-  let store = 'd1', data: string | null = null;
-  if (E.REPLAYS) { await E.REPLAYS.put(r2Key(r.id), gz, { httpMetadata: { contentType: 'application/json', contentEncoding: 'gzip' } }); store = 'r2'; }
-  else { data = toB64(gz); if (data.length > 1_900_000) throw new RangeError('Replay too big to store'); }
+  const store = E.REPLAYS ? 'r2' : 'd1';
+  const data = store === 'd1' ? toB64(gz) : null;
+  if (data && data.length > 1_900_000) throw new RangeError('Replay too big to store');
   const players = JSON.stringify(r.players.map((p) => ({ name: p.name, uuid: p.uuid ?? null, side: p.side })));
-  const res = await db().batch([
-    db().prepare('INSERT OR IGNORE INTO replays (id, format, started_at, ended_at, players, winner, result, store, data, bytes, event_slug, match_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(r.id, r.format, r.startedAt, r.endedAt, players, r.winner, r.result, store, data, gz.length, r.event ?? null, r.match ?? null),
-    ...[...new Set(r.players.map((p) => nameKey(p.name)))].map((k) => db().prepare('INSERT OR IGNORE INTO replay_players (replay_id, name_key, ended_at) VALUES (?, ?, ?)').bind(r.id, k, r.endedAt)),
-  ]);
-  return (res[0].meta?.changes ?? 1) > 0;
+  // the D1 row goes in first: a racing duplicate upload finds it and stops before writing to R2
+  const res = await db().prepare('INSERT OR IGNORE INTO replays (id, format, started_at, ended_at, players, winner, result, store, data, bytes, event_slug, match_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(r.id, r.format, r.startedAt, r.endedAt, players, r.winner, r.result, store, data, gz.length, r.event ?? null, r.match ?? null).run();
+  if ((res.meta?.changes ?? 0) === 0) return false;
+  try {
+    if (store === 'r2') await E.REPLAYS!.put(r2Key(r.id), gz, { httpMetadata: { contentType: 'application/json', contentEncoding: 'gzip' } });
+    await db().batch([...new Set(r.players.map((p) => nameKey(p.name)))].map((k) => db().prepare('INSERT OR IGNORE INTO replay_players (replay_id, name_key, ended_at) VALUES (?, ?, ?)').bind(r.id, k, r.endedAt)));
+  } catch (e) { await db().prepare('DELETE FROM replays WHERE id = ?').bind(r.id).run().catch(() => {}); throw e; }
+  return true;
 }
 
 /** The whole battle, or null if there is no such replay. */
@@ -58,12 +61,25 @@ export async function loadReplay(id: string): Promise<Replay | null> {
   return row.data ? JSON.parse(await gunzip(fromB64(row.data))) : null;
 }
 
+/** Can this person see the replay yet? Event battles wait until the event is finished, except for the people running it. */
+export async function canSeeReplay(id: string, user: User | null): Promise<boolean | null> {
+  await ensureReplayTables();
+  const row = await db().prepare('SELECT r.event_slug, e.status FROM replays r LEFT JOIN events e ON e.slug = r.event_slug WHERE r.id = ?').bind(id).first<{ event_slug: string | null; status: string | null }>();
+  if (!row) return null;
+  if (replayVisible(row.status, false)) return true;
+  const ev = await getEvent(row.event_slug!);
+  return replayVisible(row.status, !!ev && runsEvent(user, ev));
+}
+// SQL filter for lists: no event, a finished event, or one the viewer runs (?2 = user id, ?3 = role)
+const VISIBLE = `(r.event_slug IS NULL OR NOT EXISTS (SELECT 1 FROM events e WHERE e.slug = r.event_slug AND e.status != 'done'
+  AND ?3 NOT IN ('admin', 'moderator') AND COALESCE(e.created_by, '') != ?2 AND NOT EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = ?2)))`;
+
 export const PAGE = 25;
 /** A player's battles, newest first. */
-export async function replaysOf(name: string, page: number): Promise<{ rows: ReplayRow[]; more: boolean }> {
+export async function replaysOf(name: string, page: number, user: User | null): Promise<{ rows: ReplayRow[]; more: boolean }> {
   await ensureReplayTables();
   const rows = (await db().prepare(`SELECT r.id, r.format, r.started_at, r.ended_at, r.players, r.winner, r.result, r.store, r.event_slug, r.match_id FROM replay_players p JOIN replays r ON r.id = p.replay_id
-    WHERE p.name_key = ? ORDER BY p.ended_at DESC, r.created_at DESC LIMIT ? OFFSET ?`).bind(nameKey(name), PAGE + 1, page * PAGE).all<ReplayRow>()).results;
+    WHERE p.name_key = ?1 AND ${VISIBLE} ORDER BY p.ended_at DESC, r.created_at DESC LIMIT ?4 OFFSET ?5`).bind(nameKey(name), user?.id ?? '', user?.role ?? '', PAGE + 1, page * PAGE).all<ReplayRow>()).results;
   return { rows: rows.slice(0, PAGE), more: rows.length > PAGE };
 }
 
