@@ -1,0 +1,215 @@
+---
+// Draft League home (Grant, 19 DEC 2026: "a screen to see everyone and their current mons they have and a 'bracket' for week battles").
+// Week banner, this week's battles, every team with its Pokémon, the week-by-week schedule, standings, then the rules.
+// Hosts click a battle to enter the score (in-site box, posts to /e/<slug>/week).
+import Avatar from './Avatar.astro';
+import When from './When.astro';
+import type { Ev } from '../lib/server';
+import { getDraft, leagueResults, runsEvent } from '../lib/server';
+import { describeLeague, buildSchedule, standings, gameKey, weekAt, type Game } from '../lib/league';
+import { teamColor, teamPicks, pointsUsed } from '../lib/draft';
+import { leagueMon, boxIcon } from '../lib/dex';
+import { dexPoke, fmtDate } from '../lib/fmt';
+import { safeUrl } from '../lib/page';
+
+const { ev, hostNames } = Astro.props as { ev: Ev; hostNames: string[] };
+const c = ev.league!;
+const user = Astro.locals.user;
+const host = runsEvent(user, ev);
+const { state } = await getDraft(ev);
+const teams = state.teams;
+const ids = teams.map((t) => t.id);
+const games = buildSchedule(ids, c.season, ev.id);
+const results = await leagueResults(ev.id);
+const res = new Map(results.map((r) => [gameKey(r), r]));
+const table = standings(ids, games, results);
+const rec = new Map(table.map((r) => [r.id, r]));
+const weeks = [...new Set(games.map((g) => g.week))].sort((a, b) => a - b);
+const lastWeek = weeks.at(-1) ?? 0;
+const now = weekAt(ev.starts_at);
+const cur = now >= 1 && now <= lastWeek ? now : 0;
+const team = (id: string) => teams.find((t) => t.id === id);
+const weekStart = (w: number) => (ev.starts_at ? new Date(Date.parse(ev.starts_at) + (w - 1) * 7 * 864e5).toISOString() : null);
+const showWeek = cur || (now === 0 ? weeks[0] ?? 0 : 0);
+const thisWeek = games.filter((g) => g.week === showWeek);
+const maxWins = c.season.bestOf === 3 ? 2 : 1;
+const draftNote = state.status === 'setup' ? 'Draft not started' : state.status === 'live' ? `Draft live · pick ${state.picks.length + 1}` : 'Draft done';
+const banner = cur ? `Week ${cur} of ${lastWeek}` : now > lastWeek && lastWeek ? (c.season.playoffTeams ? 'Playoffs' : 'Season over') : 'Before the season';
+const label = (g: Game) => `${team(g.a)?.name ?? '?'} vs ${team(g.b)?.name ?? '?'}`;
+---
+<section class="lh-top">
+  <div class="lh-banner">
+    <b>{banner}</b>
+    <span>{cur && weekStart(cur) ? <>Week of {fmtDate(weekStart(cur))}</> : ev.starts_at ? <>Season starts <When iso={ev.starts_at} /></> : 'Start date not set'}</span>
+  </div>
+  <div class="lh-facts">
+    <span><small>Coaches</small><b>{teams.length}</b></span>
+    <span><small>Draft</small><b>{draftNote}</b></span>
+    <span><small>Battles</small><b>{{ singles: 'Singles', doubles: 'Doubles', vgc: 'VGC' }[c.season.battle]}, Bo{c.season.bestOf}</b></span>
+    {hostNames.length > 0 && <span><small>Hosts</small><b>{hostNames.join(', ')}</b></span>}
+  </div>
+</section>
+
+{thisWeek.length > 0 && (
+  <section class="lh-sec">
+    <h2>{cur ? 'This week' : `Week ${showWeek}`}</h2>
+    <div class="lh-now">
+      {thisWeek.map((g) => { const r = res.get(gameKey(g)); return (
+        <button type="button" class="lh-big" disabled={!host} data-g={JSON.stringify({ week: g.week, a: g.a, b: g.b, wa: r?.wa ?? null, wb: r?.wb ?? null, label: label(g) })} aria-label={`${label(g)}${host ? ': enter the score' : ''}`}>
+          {[g.a, g.b].map((id, i) => <span class:list={['lh-side', { win: r && (i ? r.wb > r.wa : r.wa > r.wb) }]} style={`--c:${teamColor(state, id)}`}><Avatar ign={team(id)?.coach} cls="lh-av" /><span class="lh-tn"><b>{team(id)?.name}</b><small>{team(id)?.coach}</small></span><span class="lh-sc">{r ? (i ? r.wb : r.wa) : '–'}</span></span>)}
+        </button>); })}
+    </div>
+  </section>
+)}
+
+<section class="lh-sec">
+  <h2>Teams</h2>
+  {teams.length === 0 ? <p class="soft">No teams yet.{host && <> Add them in the <a href={`/e/${ev.slug}/draft`}>draft room</a>.</>}</p> : (
+    <div class="lh-teams">
+      {teams.map((t) => { const ps = teamPicks(state, t.id); const r = rec.get(t.id)!; return (
+        <article class="lh-team" style={`--c:${teamColor(state, t.id)}`}>
+          <header><Avatar ign={t.coach} cls="lh-av" /><span class="lh-tn"><b>{t.name}</b><small>{t.coach}</small></span><span class="lh-rec" title="Wins–losses">{r.w}–{r.l}</span></header>
+          {ps.length ? <ul class="lh-mons">{ps.map((p) => { const m = leagueMon(p.mon); return <li><a href={dexPoke(m?.n ?? p.mon)} target="_blank" rel="noopener" title={`${p.mon} · ${p.tier}${c.draft.style === 'points' ? ` · ${p.points} pts` : ''}`}>{m ? <img src={boxIcon(m)} alt="" width="40" height="30" loading="lazy" /> : <span class="lh-noimg" />}<span>{p.mon}</span></a></li>; })}</ul>
+            : <p class="soft lh-empty">No Pokémon yet</p>}
+          {c.draft.style === 'points' && c.draft.budget !== null && <p class="lh-pts">{pointsUsed(state, t.id)} / {c.draft.budget} points</p>}
+        </article>); })}
+    </div>
+  )}
+</section>
+
+{weeks.length > 0 && (
+  <section class="lh-sec">
+    <h2>Schedule</h2>
+    <div class="lh-sched">
+      {weeks.map((w) => (
+        <div class:list={['lh-wk', { cur: w === cur }]}>
+          <p class="lh-wh"><b>Week {w}</b>{weekStart(w) && <small>{fmtDate(weekStart(w))}</small>}</p>
+          {games.filter((g) => g.week === w).map((g) => { const r = res.get(gameKey(g)); return (
+            <button type="button" class="lh-m" disabled={!host} data-g={JSON.stringify({ week: g.week, a: g.a, b: g.b, wa: r?.wa ?? null, wb: r?.wb ?? null, label: label(g) })} aria-label={label(g)}>
+              {[g.a, g.b].map((id, i) => <span class:list={{ win: r && (i ? r.wb > r.wa : r.wa > r.wb) }} style={`--c:${teamColor(state, id)}`}><i></i>{team(id)?.name}<b>{r ? (i ? r.wb : r.wa) : ''}</b></span>)}
+            </button>); })}
+        </div>
+      ))}
+      {c.season.playoffTeams > 0 && <div class="lh-wk lh-po"><p class="lh-wh"><b>Playoffs</b><small>Top {c.season.playoffTeams}</small></p><p class="soft lh-tiny">{c.season.playoffElim === 'double' ? 'Double' : 'Single'} elimination, best of {c.season.playoffBestOf}</p></div>}
+    </div>
+    {host && <p class="soft lh-tiny">Click a battle to enter its score.</p>}
+  </section>
+)}
+
+{teams.length > 1 && (
+  <section class="lh-sec">
+    <h2>Standings</h2>
+    <table class="lh-st">
+      <thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th><th title="Games won minus games lost">+/−</th></tr></thead>
+      <tbody>{table.map((r, i) => <tr class:list={{ po: c.season.playoffTeams && i < c.season.playoffTeams }} style={`--c:${teamColor(state, r.id)}`}><td>{i + 1}</td><td><span class="lh-n"><i></i>{team(r.id)?.name} <small>{team(r.id)?.coach}</small></span></td><td>{r.w}</td><td>{r.l}</td><td>{r.diff > 0 ? `+${r.diff}` : r.diff}</td></tr>)}</tbody>
+    </table>
+    {c.season.playoffTeams > 0 && <p class="soft lh-tiny">Shaded = in playoff position (top {c.season.playoffTeams}).</p>}
+  </section>
+)}
+
+<section class="lh-sec">
+  <h2>Rules</h2>
+  <dl class="kv2">{describeLeague(c).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+  {c.notes && <p class="desc" style="margin-top:1rem">{c.notes}</p>}
+  {safeUrl(ev.rules_url) && <p style="margin-top:1rem"><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">{ev.rules_url === `/e/${ev.slug}/rules` ? 'Extra rules ↗' : 'Full rules document ↗'}</a></p>}
+</section>
+
+{host && (
+  <dialog class="askd lh-dlg" id="lhdlg">
+    <form method="dialog">
+      <p class="askm" id="lhlabel"></p>
+      <div class="lh-score">
+        <label><span id="lhA"></span><input type="number" min="0" max={maxWins} id="lhwa" class="field" /></label>
+        <label><span id="lhB"></span><input type="number" min="0" max={maxWins} id="lhwb" class="field" /></label>
+      </div>
+      <p class="soft lh-tiny" id="lhmsg">Games won (best of {c.season.bestOf}).</p>
+      <div class="askb"><button type="button" class="btn" id="lhclear">Clear</button><button type="button" class="btn" id="lhcancel">Cancel</button><button class="btn primary" value="ok" id="lhsave">Save</button></div>
+    </form>
+  </dialog>
+)}
+<script define:vars={{ slug: ev.slug }}>
+  const d = document.getElementById('lhdlg');
+  if (d) {
+    let g = null;
+    const $ = (id) => document.getElementById(id);
+    document.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => {
+      g = JSON.parse(b.dataset.g); const [A, B] = g.label.split(' vs ');
+      $('lhlabel').textContent = `Week ${g.week}: ${g.label}`; $('lhA').textContent = A; $('lhB').textContent = B;
+      $('lhwa').value = g.wa ?? ''; $('lhwb').value = g.wb ?? ''; $('lhmsg').classList.remove('bad');
+      $('lhclear').hidden = g.wa === null; d.showModal(); $('lhwa').focus();
+    }));
+    const send = async (extra) => {
+      const fd = new FormData(); fd.append('week', g.week); fd.append('a', g.a); fd.append('b', g.b);
+      for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+      const r = await fetch(`/e/${slug}/week`, { method: 'POST', body: fd }).then((x) => x.json()).catch(() => ({ kind: 'bad', text: 'Could not save. Check your connection.' }));
+      if (r.kind === 'ok') location.reload(); else { $('lhmsg').textContent = r.text; $('lhmsg').classList.add('bad'); }
+    };
+    d.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); send({ wa: $('lhwa').value, wb: $('lhwb').value }); });
+    $('lhclear').addEventListener('click', () => send({ clear: '1' }));
+    $('lhcancel').addEventListener('click', () => d.close());
+  }
+</script>
+<style>
+  .lh-top { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; justify-content: space-between; padding: 1rem 1.2rem; background: var(--brick-deep); color: var(--on-brick); border: 2px solid var(--ink); margin-bottom: 1.4rem; }
+  .lh-banner { display: grid; gap: .1rem; }
+  .lh-banner b { font-family: Rubik, var(--font); font-size: 1.7rem; line-height: 1.1; }
+  .lh-banner span { opacity: .85; font-size: .92rem; }
+  .lh-facts { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; }
+  .lh-facts span { display: grid; } .lh-facts small { opacity: .75; font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+  .lh-sec { margin-bottom: 1.8rem; }
+  .lh-sec > h2 { margin: 0 0 .7rem; }
+  .lh-tiny { font-size: .85rem; margin: .5rem 0 0; }
+  :global(.lh-av) { width: 28px; height: 28px; image-rendering: pixelated; flex: none; background: var(--row); }
+  .lh-tn { display: grid; min-width: 0; line-height: 1.15; }
+  .lh-tn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lh-tn small { color: var(--ink-soft); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lh-now { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .6rem; }
+  .lh-big { display: grid; padding: 0; border: 2px solid var(--ink); background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+  .lh-big:disabled { cursor: default; opacity: 1; }
+  .lh-big:not(:disabled):hover { background: var(--row); } .lh-big:not(:disabled):active { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .2); }
+  .lh-big:focus-visible, .lh-m:focus-visible { outline: 3px solid #59c4fb; outline-offset: 2px; }
+  .lh-side { display: flex; align-items: center; gap: .55rem; padding: .45rem .6rem; border-left: 8px solid var(--c); }
+  .lh-side + .lh-side { border-top: 1px solid var(--line); }
+  .lh-side .lh-tn { flex: 1; }
+  .lh-sc { font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; min-width: 1.4rem; text-align: right; color: var(--ink-soft); }
+  .lh-side.win .lh-sc { color: var(--brick); } :global([data-theme='dark']) .lh-side.win .lh-sc { color: var(--blossom); }
+  .lh-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .8rem; }
+  .lh-team { border: 2px solid var(--ink); background: var(--card); border-top: 8px solid var(--c); display: grid; align-content: start; }
+  .lh-team header { display: flex; align-items: center; gap: .55rem; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+  .lh-team header .lh-tn { flex: 1; }
+  .lh-rec { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lh-mons { list-style: none; margin: 0; padding: .4rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: 2px; }
+  .lh-mons a { display: grid; justify-items: center; padding: .15rem .1rem; color: var(--ink); text-decoration: none; font-size: .7rem; line-height: 1.1; text-align: center; border: 1px solid transparent; }
+  .lh-mons a:hover { border-color: var(--ink); background: var(--row); }
+  .lh-mons img { image-rendering: pixelated; }
+  .lh-mons span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lh-noimg { width: 40px; height: 30px; }
+  .lh-empty { margin: 0; padding: .8rem .6rem; font-size: .88rem; }
+  .lh-pts { margin: 0; padding: .35rem .6rem; border-top: 1px solid var(--line); font-size: .82rem; color: var(--ink-soft); text-align: right; font-variant-numeric: tabular-nums; }
+  .lh-sched { display: flex; gap: .8rem; overflow-x: auto; padding-bottom: .4rem; align-items: flex-start; }
+  .lh-wk { flex: 0 0 12.5rem; display: grid; gap: .35rem; }
+  .lh-wh { margin: 0; display: flex; justify-content: space-between; align-items: baseline; padding: .3rem .5rem; background: var(--brick-deep); color: var(--on-brick); }
+  .lh-wh small { opacity: .8; font-size: .76rem; }
+  .lh-wk.cur .lh-wh { background: var(--brick); outline: 3px solid var(--blossom); }
+  .lh-m { display: grid; padding: 0; border: 2px solid var(--ink); background: var(--card); color: var(--ink); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; }
+  .lh-m:disabled { cursor: default; opacity: 1; }
+  .lh-m:not(:disabled):hover { background: var(--row); } .lh-m:not(:disabled):active { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .2); }
+  .lh-m span { display: flex; align-items: center; gap: .4rem; padding: .2rem .45rem; white-space: nowrap; overflow: hidden; }
+  .lh-m span + span { border-top: 1px solid var(--line); }
+  .lh-m i, .lh-st i { width: 8px; height: 8px; background: var(--c); flex: none; display: inline-block; }
+  .lh-m b { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .lh-m .win { font-weight: 700; }
+  .lh-po { align-content: start; }
+  .lh-po p.soft { margin: .2rem .1rem 0; }
+  .lh-st { border-collapse: collapse; width: min(100%, 34rem); background: var(--card); border: 2px solid var(--ink); }
+  .lh-st th, .lh-st td { padding: .35rem .6rem; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+  .lh-st th:nth-child(2), .lh-st td:nth-child(2) { text-align: left; }
+  .lh-n { display: inline-flex; gap: .45rem; align-items: center; }
+  .lh-st small { color: var(--ink-soft); }
+  .lh-st tr.po td { background: color-mix(in srgb, var(--card), var(--blossom) 28%); }
+  .lh-score { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .lh-score label { display: grid; gap: .25rem; font-weight: 600; font-size: .9rem; }
+  .lh-score input { width: 100%; box-sizing: border-box; text-align: center; font-size: 1.2rem; }
+  :global(#lhmsg.bad) { color: #c9605a; font-weight: 600; }
+  @media (max-width: 560px) { .lh-banner b { font-size: 1.35rem; } .lh-st td:nth-child(2) small { display: none; } }
+</style>

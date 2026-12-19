@@ -18,6 +18,9 @@ export type DraftState = {
 };
 
 export const MAX_TEAMS = 16;
+/** One color per team, by its place in the team list (draft room board, league home). */
+export const TEAM_COLORS = ['#e06b8b', '#5b8def', '#e0a23b', '#4fb38a', '#9b6be0', '#e0703b', '#3bb5c9', '#8a8f2e', '#c95b5b', '#5bc98f', '#c9a95b', '#7a7ae0', '#e05bb8', '#5b9ec9', '#a0c95b', '#c97a5b'];
+export const teamColor = (s: { teams: { id: string }[] }, id: string) => TEAM_COLORS[Math.max(0, s.teams.findIndex((t) => t.id === id)) % TEAM_COLORS.length];
 export const monKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const cleanMon = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 40);
 const cleanName = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);

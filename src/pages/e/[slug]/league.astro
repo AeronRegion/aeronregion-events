@@ -1,5 +1,5 @@
 ---
-// Draft League settings (commissioners / hosts / admins). Rebuilt as a visual builder (Grant, 19 DEC 2026: "too much text",
+// Draft League settings (hosts / admins). Rebuilt as a visual builder (Grant, 19 DEC 2026: "too much text",
 // templates hard to read, caps/slots unclear): template bar, then Draft, Pokémon pool (own page), Trades, Free agency (optional),
 // Season (week strip), Playoffs, Rules file. One Save button for the whole page.
 import Base from '../../../layouts/Base.astro';
@@ -7,6 +7,10 @@ import EvHead from '../../../components/EvHead.astro';
 import Seg from '../../../components/league/Seg.astro';
 import Step from '../../../components/league/Step.astro';
 import Tog from '../../../components/league/Tog.astro';
+import Avatar from '../../../components/Avatar.astro';
+import Who from '../../../components/Who.astro';
+import { mcHead } from '../../../lib/fmt';
+import type { User } from '../../../lib/server';
 import { getEvent, db, runsEvent, canUseDraftRoom, log, getDraft, saveDraft, uid, savedTemplates, ensureLeagueExtras } from '../../../lib/server';
 import { TEMPLATES, normalizeLeague, templateById, seasonWeeks, bpwIn } from '../../../lib/league';
 import { str, num, bool, msg, localToIso, safeUrl } from '../../../lib/page';
@@ -29,7 +33,7 @@ if (Astro.request.method === 'POST') {
     const to = str(f, 'to');
     if (!['draft', 'open', 'closed', 'live', 'done'].includes(to)) return Astro.redirect(msg(Astro.url, 'Unknown status.', 'bad'));
     await set('status = ?', to); await log(ev.id, user!.id, 'status', to);
-    return Astro.redirect(msg(Astro.url, to === 'draft' ? 'Hidden: only commissioners can see this league.' : 'Status updated.'));
+    return Astro.redirect(msg(Astro.url, to === 'draft' ? 'Hidden: only hosts can see this league.' : 'Status updated.'));
   }
   if (a === 'template') {
     // built-in id, or c:<id> for a saved one; tiers and the pool stay unless the template has its own tiers
@@ -60,6 +64,20 @@ if (Astro.request.method === 'POST') {
     await ensureLeagueExtras();
     const r = await db().prepare('DELETE FROM league_templates WHERE id = ? AND (created_by = ? OR ? = 1)').bind(str(f, 'id'), user!.id, user!.role === 'admin' ? 1 : 0).run();
     return Astro.redirect(msg(Astro.url, r.meta.changes ? 'Template deleted.' : 'Only its maker or an admin can delete that template.', r.meta.changes ? 'ok' : 'bad'));
+  }
+  if (a === 'addHost') {
+    const q = str(f, 'who'), byId = str(f, 'uid');
+    const u = byId ? await db().prepare('SELECT * FROM users WHERE id = ?').bind(byId).first<User>()
+      : await db().prepare('SELECT * FROM users WHERE lower(ign) = lower(?) OR lower(name) = lower(?) OR lower(nickname) = lower(?) LIMIT 1').bind(q, q, q).first<User>();
+    if (!u) return Astro.redirect(msg(Astro.url, `No account named "${q}". They need to sign in once first.`, 'bad'));
+    await db().prepare('INSERT OR IGNORE INTO event_hosts (event_id, user_id) VALUES (?, ?)').bind(ev.id, u.id).run();
+    await log(ev.id, user!.id, 'add-host', u.name);
+    return Astro.redirect(msg(Astro.url, `${u.ign || u.name} is now a host.`) + '#hosts');
+  }
+  if (a === 'removeHost') {
+    await db().prepare('DELETE FROM event_hosts WHERE event_id = ? AND user_id = ?').bind(ev.id, str(f, 'uid')).run();
+    await log(ev.id, user!.id, 'remove-host', str(f, 'uid'));
+    return Astro.redirect(msg(Astro.url, 'Host removed.') + '#hosts');
   }
   if (a === 'rulesfile') {
     // same files table and /rules page as tournaments
@@ -104,6 +122,10 @@ if (Astro.request.method === 'POST') {
   return Astro.redirect(msg(Astro.url, 'Nothing to do.', 'bad'));
 }
 
+const coHosts = ev.hosts.length ? (await db().prepare(`SELECT * FROM users WHERE id IN (${ev.hosts.map(() => '?').join(',')})`).bind(...ev.hosts).all<User>()).results : [];
+const creator = await db().prepare('SELECT * FROM users WHERE id = ?').bind(ev.created_by).first<User>();
+const memberData = JSON.stringify((await db().prepare('SELECT id, name, nickname, ign, avatar FROM users ORDER BY COALESCE(nickname, ign, name)').all<any>()).results
+  .filter((u) => u.id !== ev.created_by && !ev.hosts.includes(u.id)).map((u) => [u.id, u.nickname || u.ign || u.name, mcHead(u.ign) || u.avatar || ''])).replace(/</g, '\\u003c');
 const { state } = await getDraft(ev);
 const teamsN = state.teams.length;
 const saved = await savedTemplates();
@@ -204,11 +226,11 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
       <div class="lg-group">
         <Step name="trSeason" value={c.transactions.tradesSeason} min={0} max={99} blank="∞" label="Trades per team per season" cap="Per team, per season" />
         <Step name="trUntil" value={c.transactions.tradesUntilWeek} min={1} max={52} blank="All" label="Last week trades are allowed" cap="Allowed until week" />
-        <Step name="trRange" value={c.transactions.tradeTierRange} min={0} max={40} blank="Any" label="Most tiers apart" cap="Most tiers apart" />
+        <div data-hide="free"><Step name="trRange" value={c.transactions.tradeTierRange} min={0} max={40} blank="Any" label="Most tiers apart" cap="Most tiers apart" /></div>
       </div>
       <p class="soft lg-tiny" style="margin:.4rem 0 0">∞ / All / Any = no limit (press − at the lowest number).</p>
       <div class="lg-rows" style="margin-top:1rem">
-        <span class="lg-k">Approvals</span><div class="lg-v"><Seg name="approval" value={c.transactions.approval} label="Trade approvals" opts={[['none', 'None'], ['commissioner', 'By commissioner']]} /></div>
+        <span class="lg-k">Approvals</span><div class="lg-v"><Seg name="approval" value={c.transactions.approval} label="Trade approvals" opts={[['none', 'None'], ['host', 'By a host']]} /></div>
         <span class="lg-k">Battle weeks</span><div class="lg-v"><Tog name="midweek" on={c.transactions.midweekLock} label="No trades between a coach's battles in the same week" /></div>
       </div>
     </section>
@@ -272,6 +294,16 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
       </div>
     </section>
 
+    <section class="panel" id="hosts">
+      <h2>Hosts</h2>
+      <p class="soft lg-tiny" style="margin:0 0 .7rem">Hosts run this league: settings, pool, draft room and scores. Admins can run every league.</p>
+      <ul class="lg-hosts">
+        {creator && <li><Avatar ign={creator.ign} fallback={creator.avatar} /><Who nick={creator.nickname || (creator.ign ? null : creator.name)} ign={creator.ign || creator.name} /><small class="soft">made this league</small></li>}
+        {coHosts.map((h) => <li><Avatar ign={h.ign} fallback={h.avatar} /><Who nick={h.nickname || (h.ign ? null : h.name)} ign={h.ign || h.name} /><button class="btn sm2" form={`rmh-${h.id}`} data-confirm={`Remove ${h.ign || h.name} as a host?`} data-ok="Remove" data-danger>Remove</button></li>)}
+      </ul>
+      <div class="row" style="margin-top:.7rem"><input class="field" form="hostform" name="who" id="hostin" placeholder="Search members…" style="width:17rem" autocomplete="off" aria-label="Add a host" /><button class="btn" form="hostform">Add host</button></div>
+    </section>
+
     <section class="panel" id="rules">
       <h2>Extra rules</h2>
       <label class="drop" id="drop" tabindex="0">
@@ -290,6 +322,9 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
 
     <div class="lg-save"><span class="lg-saved" id="savestate" aria-live="polite">Changes save automatically</span><noscript><button class="btn primary">Save changes</button></noscript> <a class="btn" href={base}>League page</a>{canUseDraftRoom(user, ev) && <a class="btn" href={`${base}/draft`}>Draft room</a>}</div>
   </form>
+  <form method="post" id="hostform"><input type="hidden" name="action" value="addHost" /><input type="hidden" name="uid" id="hostuid" /></form>
+  {coHosts.map((h) => <form method="post" id={`rmh-${h.id}`}><input type="hidden" name="action" value="removeHost" /><input type="hidden" name="uid" value={h.id} /></form>)}
+  <script type="application/json" id="memberdata" set:html={memberData} />
   <form method="post" id="rmfile" data-confirm="Remove the rules file?" data-ok="Remove" data-danger><input type="hidden" name="action" value="rulesremove" /></form>
 </Base>
 <style>
@@ -312,6 +347,9 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
   .lg-saveform { display: flex; gap: .4rem; } .lg-saveform .field { flex: 1; padding: .3rem .5rem; }
   .lg-del { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding-top: .35rem; border-top: 1px solid var(--line); }
   .lg-tiny { font-size: .85rem; }
+  .lg-hosts { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+  .lg-hosts li { display: flex; align-items: center; gap: .55rem; }
+  .lg-hosts li .btn { margin-left: .4rem; }
   .lg-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
   .lg-form .panel { min-width: 0; }
   .lg-form .panel > h2 { margin-bottom: .9rem; }
@@ -342,6 +380,15 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
 </style>
 <script>
   import { playoffPlan } from '../../../lib/league';
+  import { autocomplete } from '../../../scripts/ac';
+  // Add host: pick from the member list (same as a tournament's Manage page)
+  const hin = document.getElementById('hostin') as HTMLInputElement | null;
+  if (hin) {
+    const M: [string, string, string][] = JSON.parse(document.getElementById('memberdata')?.textContent || '[]');
+    const uidIn = document.getElementById('hostuid') as HTMLInputElement;
+    autocomplete(hin, () => M.map(([id, label, av]) => ({ label, value: id, icon: av })), (it) => { hin.value = it.label; uidIn.value = it.value!; (document.getElementById('hostform') as HTMLFormElement).requestSubmit(); }, 15);
+    hin.addEventListener('input', () => (uidIn.value = ''));
+  }
   const form = document.getElementById('lgform') as HTMLFormElement;
   // Date box from UTC into the viewer's own time zone, and send the offset
   document.querySelectorAll<HTMLInputElement>('input[type=hidden][name=tz]').forEach((i) => (i.value = String(new Date().getTimezoneOffset())));
@@ -374,7 +421,7 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
 
   // Points box only for points drafts
   const style = () => val('style');
-  const syncStyle = () => document.querySelectorAll<HTMLElement>('[data-show]').forEach((el) => (el.hidden = el.dataset.show !== style()));
+  const syncStyle = () => { document.querySelectorAll<HTMLElement>('[data-show]').forEach((el) => (el.hidden = el.dataset.show !== style())); document.querySelectorAll<HTMLElement>('[data-hide]').forEach((el) => (el.hidden = el.dataset.hide === style())); };
   syncStyle();
 
   // Week strip: one box per week; click to change that week only (cycles 0–3; 0 = week off)
@@ -382,7 +429,7 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
   let wb: Record<string, number> = { ...JSON.parse(strip.dataset.legacy || '{}'), ...JSON.parse(wbIn.value || '{}') };
   const teams = +strip.dataset.teams!;
   const bpwOf = (w: number) => wb[w] ?? +val('bpw');
-  const weeksNow = () => { const set = val('weeks'); if (set) return +set; if (teams < 2) return 0; let left = teams - 1, w = 0; while (left > 0 && w < 104) { w++; left -= bpwOf(w); } return w; };
+  const weeksNow = () => { const set = val('weeks'); if (set) return +set; if (teams < 2) return 0; const g = Math.ceil(teams / Math.max(1, Math.min(+val('divs') || 1, Math.floor(teams / 2) || 1))); let left = g % 2 ? g : g - 1, w = 0; while (left > 0 && w < 104) { w++; left -= bpwOf(w); } return w; };
   const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const drawStrip = () => {
     const n = weeksNow(), d = +val('bpw');
@@ -426,8 +473,8 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
     busy = false; if (again) save();
   };
   const dirty = () => { st.textContent = 'Saving…'; clearTimeout(timer); timer = window.setTimeout(save, 700); };
-  form.addEventListener('input', (e) => { dirty(); const n = (e.target as HTMLInputElement).name; if (n === 'style') syncStyle(); if (['bpw', 'weeks', 'starts'].includes(n)) drawStrip(); if (['poTeams', 'poElim'].includes(n)) drawBk(); });
-  form.addEventListener('change', (e) => { dirty(); const n = (e.target as HTMLInputElement).name; if (n === 'style') syncStyle(); if (n === 'starts') drawStrip(); if (['poTeams', 'poElim'].includes(n)) drawBk(); });
+  form.addEventListener('input', (e) => { if ((e.target as HTMLInputElement).form !== form) return; dirty(); const n = (e.target as HTMLInputElement).name; if (n === 'style') syncStyle(); if (['bpw', 'weeks', 'starts', 'divs'].includes(n)) drawStrip(); if (['poTeams', 'poElim'].includes(n)) drawBk(); });
+  form.addEventListener('change', (e) => { if ((e.target as HTMLInputElement).form !== form) return; dirty(); const n = (e.target as HTMLInputElement).name; if (n === 'style') syncStyle(); if (n === 'starts') drawStrip(); if (['poTeams', 'poElim'].includes(n)) drawBk(); });
   form.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(timer); save(); });
   addEventListener('pagehide', () => { if (st.textContent === 'Saving…') { const fd = new FormData(form); navigator.sendBeacon(location.pathname, fd); } });
   drawStrip(); drawBk();

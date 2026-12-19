@@ -144,9 +144,16 @@ let leagueExtras: Promise<void> | null = null;
 export const ensureLeagueExtras = () => (leagueExtras ??= (async () => {
   try {
     await E.DB.prepare("CREATE TABLE IF NOT EXISTS league_templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, config_json TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
+    await E.DB.prepare("CREATE TABLE IF NOT EXISTS league_matches (event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE, week INTEGER NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL, wa INTEGER NOT NULL, wb INTEGER NOT NULL, by_user TEXT, at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (event_id, week, a, b))").run();
     await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0011_league_extras.sql')").run().catch(() => {});
+    await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0012_league_matches.sql')").run().catch(() => {});
   } catch { leagueExtras = null; }
 })());
+/** Reported week battles of a league (hosts enter them on the league home). */
+export async function leagueResults(eventId: string) {
+  await ensureLeagueExtras();
+  return (await db().prepare('SELECT week, a, b, wa, wb FROM league_matches WHERE event_id = ?').bind(eventId).all<{ week: number; a: string; b: string; wa: number; wb: number }>()).results;
+}
 export type SavedTemplate = { id: string; name: string; config: LeagueConfig; pool: { tier: string; mons: string[] }[]; created_by: string; by: string };
 /** Templates people saved from a league's settings (newest first), usable when creating any league. */
 export async function savedTemplates(): Promise<SavedTemplate[]> {

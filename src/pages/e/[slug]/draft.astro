@@ -1,12 +1,13 @@
 ---
-// Draft room (phase 2): admins and co-hosts only. An admin builds the draft, enters every pick, undoes picks and suggests changes.
+// Draft room (phase 2): admins and co-hosts only. An admin builds the draft, enters every pick, and undoes picks.
 // Coaches cannot see this page yet; the timed remote draft for coaches is phase 3.
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import { getEvent, getDraft, saveDraft, freshBoard, canUseDraftRoom, uid, log } from '../../../lib/server';
 import { str, bool, num, msg } from '../../../lib/page';
 import { leagueMon, boxIcon, SPR } from '../../../lib/dex';
-import { addTeam, removeTeam, renameTeam, setBoard, parseBoard, boardText, startDraft, makePick, undoPick, suggestChange, resolveSuggestion, resetDraft, slotAt, totalPicks, teamPicks, pointsUsed, takenBy, type Result, type DraftState } from '../../../lib/draft';
+import { teamColor } from '../../../lib/draft';
+import { addTeam, removeTeam, renameTeam, setBoard, parseBoard, boardText, startDraft, makePick, undoPick, resetDraft, slotAt, totalPicks, teamPicks, pointsUsed, takenBy, type Result, type DraftState } from '../../../lib/draft';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
@@ -33,8 +34,6 @@ if (Astro.request.method === 'POST') {
   else if (a === 'start') { r = startDraft(state, cfg); note = 'Draft started.'; }
   else if (a === 'pick') { r = makePick(state, cfg, str(f, 'mon'), user.id, { override: bool(f, 'override') }); note = `${str(f, 'mon')} picked.`; }
   else if (a === 'undo') { r = undoPick(state, cfg); note = 'Last pick undone.'; }
-  else if (a === 'suggest') { r = suggestChange(state, cfg, num(f, 'pick'), str(f, 'mon'), str(f, 'note'), user.id, uid().slice(0, 8)); note = 'Suggestion added.'; }
-  else if (a === 'apply' || a === 'dismiss') { r = resolveSuggestion(state, cfg, str(f, 'id'), a === 'apply'); note = a === 'apply' ? 'Change applied.' : 'Suggestion dismissed.'; }
   else if (a === 'reset') { r = { ok: true, state: resetDraft(state) }; note = 'Draft reset to setup. Teams and board kept.'; }
   if (!r) return Astro.redirect(msg(here, 'Nothing to do.', 'bad'));
   if (!r.ok) return Astro.redirect(msg(here, r.errors.join(' '), 'bad'));
@@ -49,15 +48,13 @@ const n = state.picks.length, total = totalPicks(state, cfg);
 const slot = state.status === 'live' ? slotAt(state, n) : null;
 const left = (tier: string) => (state.board.find((b) => b.tier === tier)?.mons ?? []).filter((m) => !takenBy(state, m)).length;
 const budget = cfg.draft.style === 'points' ? cfg.draft.budget : null;
-const open = state.suggestions.filter((s) => s.status === 'open');
 const tierPts = (t: string) => cfg.tiers.find((x) => x.name === t)?.points ?? null;
 const monOptions = state.board.flatMap((t) => t.mons);
 // Board grid (Grant, 13 DEC 2026, design B): one column per team in round-1 order, one row per round
 const cols = state.roundOrders[0]?.length ? state.roundOrders[0] : state.teams.map((t) => t.id);
 const pickNo = new Map<string, number>();
 for (let k = 0; k < total; k++) { const sl = slotAt(state, k); if (sl) pickNo.set(`${sl.round}:${sl.team}`, k + 1); }
-const COLORS = ['#e06b8b', '#5b8def', '#e0a23b', '#4fb38a', '#9b6be0', '#e0703b', '#3bb5c9', '#8a8f2e', '#c95b5b', '#5bc98f', '#c9a95b', '#7a7ae0', '#e05bb8', '#5b9ec9', '#a0c95b', '#c97a5b'];
-const color = (id: string) => COLORS[Math.max(0, state.teams.findIndex((t) => t.id === id)) % COLORS.length];
+const color = (id: string) => teamColor(state, id);
 const FBJS = "if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.classList.add('fb')}";
 ---
 <Base title={`${ev.name}: draft room`}>
@@ -150,40 +147,14 @@ const FBJS = "if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.data
       </form>
     </section>
   )}
-  {state.status === 'done' && <p class="soft">The draft is finished. Use Undo last pick to reopen it, or suggest changes below.</p>}
+  {state.status === 'done' && <p class="soft">The draft is finished. Use Undo last pick to reopen it.</p>}
 
   {state.picks.length > 0 && (
     <section class="panel">
-      <h2>Picks and suggestions</h2>
-      {open.length > 0 && (
-        <div class="dr-sugg">
-          <h3>Open suggestions</h3>
-          {open.map((s) => { const p = state.picks.find((x) => x.n === s.pick); return (
-            <form method="post" class="dr-row">
-              <input type="hidden" name="v" value={version} /><input type="hidden" name="id" value={s.id} />
-              <span>Pick {s.pick} ({team(p?.team ?? '')?.name}): <b>{p?.mon}</b> → <b>{s.mon}</b>{s.note && <span class="soft"> · {s.note}</span>}</span>
-              <button class="btn primary" name="action" value="apply">Apply</button><button class="btn" name="action" value="dismiss">Dismiss</button>
-            </form>
-          ); })}
-        </div>
-      )}
+      <h2>Picks</h2>
       <ol class="dr-log" reversed>
-        {[...state.picks].reverse().map((p) => (
-          <li value={p.n}>
-            <span><b>{p.mon}</b> <span class="soft">to {team(p.team)?.name} · {p.tier}{p.override ? ' · override' : ''}</span></span>
-            <details>
-              <summary>Suggest change</summary>
-              <form method="post" class="dr-row">
-                <input type="hidden" name="v" value={version} /><input type="hidden" name="action" value="suggest" /><input type="hidden" name="pick" value={p.n} />
-                <input class="field" name="mon" list="monlist" placeholder="Swap for…" required aria-label="Swap for" />
-                <input class="field" name="note" placeholder="Why (optional)" maxlength="200" aria-label="Reason" />
-                <button class="btn">Suggest</button>
-              </form>
-            </details>
-          </li>
-        ))}
+        {[...state.picks].reverse().map((p) => <li value={p.n}><span><b>{p.mon}</b> <span class="soft">to {team(p.team)?.name} · {p.tier}{p.override ? ' · override' : ''}</span></span></li>)}
       </ol>
-      <datalist id="monlist">{monOptions.filter((m) => !takenBy(state, m)).map((m) => <option value={m} />)}</datalist>
     </section>
   )}
 

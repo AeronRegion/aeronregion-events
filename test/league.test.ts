@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TEMPLATES, defaultLeague, normalizeLeague, describeLeague, checkRoster, playoffPlan, bpwIn, seasonWeeks } from '../src/lib/league.ts';
+import { TEMPLATES, defaultLeague, normalizeLeague, describeLeague, checkRoster, playoffPlan, bpwIn, seasonWeeks, buildSchedule, standings } from '../src/lib/league.ts';
 
 test('every template survives normalizing unchanged in meaning', () => {
   for (const t of TEMPLATES) {
@@ -28,6 +28,7 @@ test('roster checks: points, caps, slots', () => {
 
 test('old leagues: cap/slots styles become tiers, slots become tier max, automatic approval becomes none', () => {
   const n = normalizeLeague({ template: 'blank', draft: { style: 'slots' }, tiers: [{ name: 'OU', points: null }, { name: 'UU', points: null }], slots: [{ tier: 'OU', count: 3 }], transactions: { approval: 'automatic', freeAgentsWeek: 1 } });
+  assert.equal(normalizeLeague({ transactions: { approval: 'commissioner' } }).transactions.approval, 'host');
   assert.equal(n.draft.style, 'tiers'); assert.equal(n.tiers[0].max, 3); assert.equal(n.tiers[1].max, null); assert.equal(n.transactions.approval, 'none');
   assert.equal(n.transactions.freeAgency, true, 'an old league keeps free agency on');
   assert.equal(normalizeLeague({ tiers: [{ name: 'S', points: null }], caps: [{ tiers: ['S'], max: 2 }] }).tiers[0].max, 2, 'one-tier cap becomes max');
@@ -48,7 +49,7 @@ test('playoff preview: seeds and byes', () => {
 test('tier max and combined limits', () => {
   const c = defaultLeague('tier-slot-mix');
   assert.equal(checkRoster(c, [{ tier: 'S', points: 0 }, { tier: 'S', points: 0 }]).length, 1);
-  assert.match(describeLeague(c).find((x) => x[0] === 'Limits')![1], /max 1 S/);
+  assert.match(describeLeague(c).find((x) => x[0] === 'Limits')![1], /at most 1 S/);
 });
 
 test('gimmicks: switches, read from the old Megas setting', () => {
@@ -56,4 +57,38 @@ test('gimmicks: switches, read from the old Megas setting', () => {
   assert.deepEqual(normalizeLeague({ season: { mega: 'banned' } }).season.gimmicks, { mega: false, tera: true, dynamax: false });
   assert.deepEqual(normalizeLeague({ season: { gimmicks: { dynamax: 1 } } }).season.gimmicks, { mega: false, tera: false, dynamax: true });
   assert.equal(defaultLeague('s2').season.gimmicks.tera, false);
+});
+
+test('schedule: round robin packed into weeks, everyone plays everyone once', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const s = normalizeLeague({ season: { battlesPerWeek: 2 } }).season;
+  const g = buildSchedule(ids, s, 'x');
+  assert.equal(g.length, 15);
+  const pairs = new Set(g.map((x) => [x.a, x.b].sort().join()));
+  assert.equal(pairs.size, 15);
+  assert.equal(Math.max(...g.map((x) => x.week)), 3); // 5 rounds, 2 a week
+  for (let w = 1; w <= 2; w++) for (const id of ids) assert.equal(g.filter((x) => x.week === w && (x.a === id || x.b === id)).length, 2);
+  assert.deepEqual(buildSchedule(ids, s, 'x'), g, 'stable');
+});
+test('schedule: odd teams get byes, off weeks are skipped, set weeks repeat, divisions stay apart', () => {
+  const s = normalizeLeague({ season: { battlesPerWeek: 1, weekBattles: { 2: 0 } } }).season;
+  const g = buildSchedule(['a', 'b', 'c', 'd', 'e'], s, 'y');
+  assert.equal(g.length, 10); assert.ok(!g.some((x) => x.week === 2)); assert.equal(Math.max(...g.map((x) => x.week)), 6);
+  const set = normalizeLeague({ season: { battlesPerWeek: 1, weeks: 6 } }).season;
+  assert.equal(buildSchedule(['a', 'b', 'c', 'd'], set, 'z').length, 12);
+  const dv = normalizeLeague({ season: { battlesPerWeek: 1, divisions: 2 } }).season;
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], gd = buildSchedule(ids, dv, 'q');
+  assert.equal(gd.length, 12); // two divisions of 4: 6 games each
+});
+test('standings', () => {
+  const games = [{ week: 1, a: 'a', b: 'b' }, { week: 1, a: 'c', b: 'd' }, { week: 2, a: 'a', b: 'c' }];
+  const st = standings(['a', 'b', 'c', 'd'], games, [{ week: 1, a: 'a', b: 'b', wa: 2, wb: 1 }, { week: 2, a: 'a', b: 'c', wa: 0, wb: 2 }, { week: 1, a: 'c', b: 'd', wa: 2, wb: 0 }]);
+  assert.deepEqual(st.map((x) => x.id), ['c', 'a', 'b', 'd']);
+  assert.deepEqual([st[0].w, st[0].l, st[0].diff], [2, 0, 4]);
+});
+
+test('rules list never mixes tier rules into an any-Pokémon draft', () => {
+  const c = normalizeLeague({ draft: { style: 'free' }, tiers: [{ name: 'A', points: null, max: 2 }], transactions: { tradeTierRange: 1 } });
+  const txt = describeLeague(c).map((x) => x.join(' ')).join(' | ');
+  assert.doesNotMatch(txt, /tier/i);
 });

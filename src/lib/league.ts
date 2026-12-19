@@ -36,7 +36,7 @@ export type Transactions = {
   tradeTierRange: number | null;    // may only swap Pokémon this many tiers apart (null = any)
   holdDays: number;                 // a Pokémon you just got can't play for this long
   noRepeat: boolean;               // can't re-sign a Pokémon you dropped / trade one back
-  approval: 'commissioner' | 'none'; // 'none' = moves that follow the limits just go through
+  approval: 'host' | 'none'; // 'none' = moves that follow the limits just go through (old 'commissioner' reads as 'host')
   midweekLock: boolean;             // no trades between a coach's battles in the same week (Grant, 19 DEC 2026)
 };
 export type Season = {
@@ -79,7 +79,7 @@ export const TEMPLATES: Template[] = [
   { id: 's1', label: 'AR Season 1', source: 'Aeron Region', blurb: '110 points, 10 Pokémon, 17 tiers',
     config: () => make({ template: 's1', tiers: S1_TIERS,
       draft: { style: 'points', order: 'snake', teamSize: 10, budget: 110, pickSeconds: [420, 240], fallback: 'wheel', evolutionLine: true, graceHours: 24, prepDays: 7 },
-      transactions: { freeAgency: true, freeAgentsSeason: 6, freeAgentsWeek: null, tradesUntilWeek: 6, tradeTierRange: 1, noRepeat: true, approval: 'commissioner' },
+      transactions: { freeAgency: true, freeAgentsSeason: 6, freeAgentsWeek: null, tradesUntilWeek: 6, tradeTierRange: 1, noRepeat: true, approval: 'host' },
       season: { battlesPerWeek: 2, battle: 'doubles', bring: 6, pick: 4, playoffTeams: 4 },
       notes: 'Points left after the draft can be spent on free agents, but a team can never go over 120 points. Pokémon from the fill-in wheel get no refund when dropped.' }) },
   { id: 's2', label: 'AR Season 2', source: 'Aeron Region', blurb: 'Tiers S–D, max 4 from S/A/B',
@@ -148,7 +148,7 @@ export function normalizeLeague(raw: unknown): LeagueConfig {
       freeAgency: typeof r.transactions?.freeAgency === 'boolean' ? r.transactions.freeAgency : r.transactions ? true : b.transactions.freeAgency, // leagues saved before the switch had free agency
       freeAgentsSeason: nint(t.freeAgentsSeason, 0, 99, null), freeAgentsWeek: nint(t.freeAgentsWeek, 0, 20, null), stacking: !!t.stacking, tradesSeason: nint(t.tradesSeason, 0, 99, null),
       tradesUntilWeek: nint(t.tradesUntilWeek, 1, 52, null), tradeTierRange: nint(t.tradeTierRange, 0, 40, null), holdDays: int(t.holdDays, 0, 30, 0), noRepeat: !!t.noRepeat,
-      approval: t.approval === 'commissioner' ? 'commissioner' : 'none', midweekLock: !!t.midweekLock,
+      approval: t.approval === 'host' || t.approval === 'commissioner' ? 'host' : 'none', midweekLock: !!t.midweekLock,
     },
     season: {
       weeks: nint(s.weeks, 1, 52, null), battlesPerWeek: int(s.battlesPerWeek, 1, 7, 2),
@@ -168,23 +168,28 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** Plain-language rule lines for the league page: [label, value]. Short on purpose (Grant, 19 DEC 2026: too much reading). */
 export function describeLeague(c: LeagueConfig): [string, string][] {
+  // Only rules that apply: no tier rules in an any-Pokémon draft, no points outside a points draft (Grant, 19 DEC 2026: "conflicting info")
   const d = c.draft, t = c.transactions, s = c.season;
-  const style = { points: `${d.budget ?? '?'} points to spend`, tiers: 'Tiers', auction: `Auction, ${d.budget?.toLocaleString('en-US') ?? '?'} to bid`, free: 'Any Pokémon, no tiers' }[d.style];
+  const tiered = d.style !== 'free' && c.tiers.length > 0;
+  const style = { points: `${d.budget ?? '?'} points to spend`, tiers: 'Tiers', auction: `Auction, ${d.budget?.toLocaleString('en-US') ?? '?'} to bid`, free: 'Any Pokémon' }[d.style];
   const out: [string, string][] = [
-    ['Draft', `${style}, ${d.teamMin ? `${d.teamMin}–${d.teamSize}` : d.teamSize} Pokémon, ${{ snake: 'snake order', linear: 'same order every round', random: 'random order every round' }[d.order]}`],
+    ['Draft', `${style}, ${d.teamMin ? `${d.teamMin}–${d.teamSize}` : d.teamSize} Pokémon each, ${{ snake: 'snake order', linear: 'same order every round', random: 'random order every round' }[d.order]}`],
   ];
-  const lim = c.tiers.filter((x) => x.max !== null).map((x) => `${x.max} ${x.name}`);
-  if (lim.length || c.caps.length) out.push(['Limits', [...lim.map((x) => `max ${x}`), ...c.caps.map((x) => `max ${x.max} from ${x.tiers.join('/')}`)].join(', ')]);
-  if (d.pickSeconds[0] || d.pickSeconds[1]) out.push(['Pick clock', (d.pickSeconds[0] === d.pickSeconds[1] ? mins(d.pickSeconds[0]) : `${mins(d.pickSeconds[0])} round 1, then ${mins(d.pickSeconds[1])}`) + `; then ${{ queue: "the coach's queue", wheel: 'a random Pokémon', skip: 'skipped' }[d.fallback]}`]);
-  if (d.evolutionLine) out.push(['Evolution lines', 'A pick takes the whole line']);
-  out.push(['Trades', t.tradesSeason === 0 ? 'None' : [t.tradesSeason === null ? 'Unlimited' : `${plural(t.tradesSeason, 'trade')} a season`, t.tradesUntilWeek ? `until week ${t.tradesUntilWeek}` : '', t.tradeTierRange !== null ? `within ${plural(t.tradeTierRange, 'tier')}` : '', t.midweekLock ? 'not between your battles in a week' : '', t.approval === 'commissioner' ? 'commissioner approves' : ''].filter(Boolean).join(', ')]);
-  if (t.freeAgency) {
-    const fa = [t.freeAgentsSeason !== null ? `${t.freeAgentsSeason} a season` : '', t.freeAgentsWeek !== null ? `${t.freeAgentsWeek} a week${t.stacking ? ' (stacks)' : ''}` : ''].filter(Boolean);
-    out.push(['Free agents', (fa.join(', ') || 'Unlimited') + (d.graceHours ? `; unlimited ${d.graceHours}h after the draft` : '')]);
+  const lim = tiered ? c.tiers.filter((x) => x.max !== null).map((x) => `${x.max} ${x.name}`) : [];
+  if (tiered && (lim.length || c.caps.length)) out.push(['Limits', [...lim.map((x) => `at most ${x}`), ...c.caps.map((x) => `at most ${x.max} from ${x.tiers.join('/')}`)].join(', ')]);
+  if (d.pickSeconds[0] || d.pickSeconds[1]) {
+    const clock = d.pickSeconds[0] === d.pickSeconds[1] ? `${mins(d.pickSeconds[0])} a pick` : `${mins(d.pickSeconds[0])} a pick in round 1, ${mins(d.pickSeconds[1])} after`;
+    out.push(['Pick clock', `${clock}; out of time = ${{ queue: "the coach's queue picks", wheel: 'a random pick', skip: 'turn skipped' }[d.fallback]}`]);
   }
+  if (d.evolutionLine) out.push(['Evolutions', 'Drafting a Pokémon takes its whole evolution line']);
+  out.push(['Trades', t.tradesSeason === 0 ? 'None' : [t.tradesSeason === null ? 'No limit' : `${plural(t.tradesSeason, 'trade')} per team`, t.tradesUntilWeek ? `until week ${t.tradesUntilWeek}` : '', tiered && t.tradeTierRange !== null ? `at most ${plural(t.tradeTierRange, 'tier')} apart` : '', t.midweekLock ? "none between a coach's battles in the same week" : '', t.approval === 'host' ? 'a host approves each' : ''].filter(Boolean).join(', ')]);
+  if (t.freeAgency) {
+    const fa = [t.freeAgentsSeason !== null ? `${t.freeAgentsSeason} per season` : '', t.freeAgentsWeek !== null ? `${t.freeAgentsWeek} per week${t.stacking ? ' (unused ones carry over)' : ''}` : ''].filter(Boolean);
+    out.push(['Free agency', (fa.join(', ') || 'No limit') + (d.graceHours && fa.length ? `; no limit for the first ${d.graceHours < 72 ? `${d.graceHours} hours` : d.graceHours === 168 ? 'week' : `${d.graceHours / 24} days`} after the draft` : '')]);
+  } else out.push(['Free agency', 'Off']);
   const wk = Object.keys(s.weekBattles).length || s.changes.length ? ' (some weeks differ)' : '';
-  out.push(['Season', `${s.weeks === null ? 'Round robin' : plural(s.weeks, 'week')}, ${plural(s.battlesPerWeek, 'battle')} a week${wk}${s.divisions > 1 ? `, ${s.divisions} divisions` : ''}`]);
-  out.push(['Battles', `${{ singles: 'Singles', doubles: 'Doubles', vgc: 'VGC' }[s.battle]}, bring ${s.bring} pick ${s.pick}, best of ${s.bestOf}`]);
+  out.push(['Season', `${s.weeks === null ? 'Everyone plays everyone once' : plural(s.weeks, 'week')}, ${plural(s.battlesPerWeek, 'battle')} a week${wk}${s.divisions > 1 ? `, ${s.divisions} divisions` : ''}`]);
+  out.push(['Battles', `${{ singles: 'Singles', doubles: 'Doubles', vgc: 'VGC' }[s.battle]}, ${s.bring === s.pick ? `${s.bring} Pokémon` : `bring ${s.bring}, pick ${s.pick}`}, best of ${s.bestOf}`]);
   const g = [s.gimmicks.mega && 'Mega Evolution', s.gimmicks.tera && 'Terastallization', s.gimmicks.dynamax && 'Dynamax'].filter(Boolean);
   out.push(['Gimmicks', g.length ? g.join(', ') : 'None']);
   out.push(['Playoffs', s.playoffTeams ? `Top ${s.playoffTeams}, ${s.playoffElim} elimination, best of ${s.playoffBestOf}` : 'None']);
@@ -231,9 +236,55 @@ export const bpwIn = (s: Season, week: number) => s.weekBattles?.[week] ?? s.cha
 export function seasonWeeks(s: Season, teams: number): number | null {
   if (s.weeks !== null) return s.weeks;
   if (teams < 2) return null;
-  let left = teams - 1, w = 0;
+  const g = Math.ceil(teams / Math.max(1, Math.min(s.divisions, Math.floor(teams / 2) || 1))); // biggest division
+  let left = g % 2 ? g : g - 1, w = 0; // rounds in a round robin (odd = one bye a round)
   while (left > 0 && w < 104) { w++; left -= bpwIn(s, w); }
   return w;
 }
 /** The week a date falls in (1 = the first 7 days from the start), or 0 before the start. */
 export const weekAt = (startIso: string | null, at = new Date()) => { if (!startIso) return 0; const d = (at.getTime() - Date.parse(startIso)) / 864e5; return d < 0 ? 0 : Math.floor(d / 7) + 1; };
+
+// ── Weekly schedule (Grant, 19 DEC 2026: a "bracket" for the week battles) ──
+export type Game = { week: number; a: string; b: string };
+/** Round robin by the circle method, split into divisions (team i goes to division i % divisions), packed into weeks by
+ *  battles a week (bpwIn; 0 = week off). Auto weeks = every team plays every other in its division once; a set number of
+ *  weeks repeats the rounds (home/away swapped) until the weeks are full. Team order is shuffled by `seed`, so it is stable. */
+export function buildSchedule(teamIds: string[], s: Season, seed = ''): Game[] {
+  let h = 2166136261; for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+  const ids = [...teamIds]; for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const d = Math.max(1, Math.min(s.divisions, Math.floor(ids.length / 2) || 1));
+  const groups = [...Array(d)].map((_, g) => ids.filter((_, i) => i % d === g));
+  const roundsOf = (g: string[]): [string, string][][] => {
+    const t: (string | null)[] = g.length % 2 ? [...g, null] : [...g]; const n = t.length, out: [string, string][][] = [];
+    for (let r = 0; r < n - 1; r++) {
+      const games: [string, string][] = [];
+      for (let i = 0; i < n / 2; i++) { const x = t[i], y = t[n - 1 - i]; if (x && y) games.push(r % 2 ? [y, x] : [x, y]); }
+      out.push(games); t.splice(1, 0, t.pop()!);
+    }
+    return out;
+  };
+  const per = groups.map(roundsOf), base = Math.max(0, ...per.map((r) => r.length));
+  if (!base) return [];
+  const round = (k: number): [string, string][] => per.flatMap((r) => { if (!r.length) return []; const g = r[k % r.length]; return Math.floor(k / r.length) % 2 ? g.map(([a, b]) => [b, a] as [string, string]) : g; });
+  const games: Game[] = []; let k = 0;
+  const lastWeek = s.weeks ?? 104;
+  for (let w = 1; w <= lastWeek && (s.weeks !== null || k < base); w++) {
+    for (let i = 0; i < bpwIn(s, w) && (s.weeks !== null || k < base); i++, k++) for (const [a, b] of round(k)) games.push({ week: w, a, b });
+  }
+  return games;
+}
+export type Result = { week: number; a: string; b: string; wa: number; wb: number };
+export const gameKey = (g: { week: number; a: string; b: string }) => `${g.week}:${g.a}:${g.b}`;
+/** Standings from reported results: wins, losses, game difference (games won minus lost), sorted. */
+export function standings(teamIds: string[], games: Game[], results: Result[]): { id: string; w: number; l: number; diff: number; played: number }[] {
+  const res = new Map(results.map((r) => [gameKey(r), r]));
+  const t = new Map(teamIds.map((id) => [id, { id, w: 0, l: 0, diff: 0, played: 0 }]));
+  for (const g of games) {
+    const r = res.get(gameKey(g)); if (!r || r.wa === r.wb) continue;
+    const A = t.get(g.a), B = t.get(g.b); if (!A || !B) continue;
+    A.played++; B.played++; A.diff += r.wa - r.wb; B.diff += r.wb - r.wa;
+    if (r.wa > r.wb) { A.w++; B.l++; } else { B.w++; A.l++; }
+  }
+  return [...t.values()].sort((x, y) => y.w - x.w || x.l - y.l || y.diff - x.diff);
+}

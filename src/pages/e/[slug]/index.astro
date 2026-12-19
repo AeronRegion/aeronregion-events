@@ -1,4 +1,5 @@
 ---
+import LeagueHome from '../../../components/LeagueHome.astro';
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import When from '../../../components/When.astro';
@@ -98,27 +99,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
 <Base title={ev.name} description={ev.description.slice(0, 160) || `${ev.name}: Aeron Region event`}>
   <EvHead ev={ev} tab="overview" />
   {ev.isLeague && ev.league ? (
-  <div class="grid2">
-    <div class="stack">
-      {ev.description && <section><h2>About</h2><p class="desc">{ev.description}</p></section>}
-      <section>
-        <h2>Rules</h2>
-        <dl class="kv2">{describeLeague(ev.league).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
-        {ev.league.notes && <p class="desc" style="margin-top:1rem">{ev.league.notes}</p>}
-        {safeUrl(ev.rules_url) && <p style="margin-top:1rem"><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">{ev.rules_url === `/e/${ev.slug}/rules` ? 'Extra rules ↗' : 'Full rules document ↗'}</a></p>}
-      </section>
-    </div>
-    <aside class="stack">
-      <div class="panel band" style="background:var(--brick-deep)">
-        <dl class="kv2" style="grid-template-columns:1fr">
-          <dt>Sign-ups close</dt><dd><When iso={ev.reg_closes_at} /></dd>
-          <dt>Draft / season starts</dt><dd><When iso={ev.starts_at} /></dd>
-          <dt>Coaches</dt><dd>{count}</dd>
-          {hosts.length > 0 && <><dt>Commissioners</dt><dd>{hosts.map((h) => h.ign || h.name).join(', ')}</dd></>}
-        </dl>
-      </div>
-    </aside>
-  </div>
+  <LeagueHome ev={ev} hostNames={hosts.map((h) => h.ign || h.name)} />
   ) : (<>
   {cd && (
     <section class="countdown" data-to={cd.at} data-next={cd.next ?? ''} data-nextlabel={cd.nextLabel ?? ''} aria-live="off">
