@@ -63,7 +63,7 @@ const n = (i: number, s: Step) => (s.state === 'done' ? '✓' : String(i + 1));
   <span class:list={['pill', shown]}>{STATUS[shown]}</span>
 </div>
 {ev.isLeague ? (
-  <nav class="tabs2" aria-label="Event">{leagueTabs.map(([k, href, label]) => <a href={href} class:list={{ on: tab === k }} aria-current={tab === k ? 'page' : undefined}>{label}</a>)}</nav>
+  <nav class="tabs2" aria-label="Event">{leagueTabs.map(([k, href, label]) => <a href={href} target={k === 'pool' && tab !== 'pool' ? '_blank' : undefined} class:list={{ on: tab === k }} aria-current={tab === k ? 'page' : undefined}>{label}</a>)}</nav>
 ) : (
   <nav class="evside" aria-label="Event">
     <p class="evs-h">Event</p>

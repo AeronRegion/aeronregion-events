@@ -23,17 +23,21 @@ const locked = state.status !== 'setup';
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   if (str(f, 'action') !== 'save') return Astro.redirect(msg(Astro.url, 'Nothing to do.', 'bad'));
-  if (locked) return Astro.redirect(msg(Astro.url, 'The draft has started, so the pool is locked. Reset the draft in the draft room to change it.', 'bad'));
+  if (locked && Astro.request.headers.get('x-autosave') !== '1') return Astro.redirect(msg(Astro.url, 'The draft has started, so the pool is locked. Reset the draft in the draft room to change it.', 'bad'));
   let body: { tiers?: { name: string; points: number | null; max: number | null; mons: string[] }[]; caps?: { tiers: string[]; max: number }[] } = {};
   try { body = JSON.parse(str(f, 'pool').slice(0, 200000)); } catch { return Astro.redirect(msg(Astro.url, 'Could not read the pool. Try again.', 'bad')); }
   const tiers = (Array.isArray(body.tiers) ? body.tiers : []).filter((t) => t && typeof t === 'object').slice(0, 40).map((t) => ({ ...t, mons: Array.isArray(t.mons) ? t.mons : [] }));
   const next = normalizeLeague({ ...c, tiers: tiers.map((t) => ({ name: t.name, points: t.points, max: t.max })), caps: Array.isArray(body.caps) ? body.caps : [] });
   const seen = new Set<string>();
-  const board = next.tiers.map((t) => ({ tier: t.name, mons: (tiers.find((x) => String(x.name).trim().slice(0, 24) === t.name)?.mons ?? []).map((m) => String(m).replace(/\s+/g, ' ').trim().slice(0, 40)).filter((m) => m && !seen.has(m.toLowerCase()) && seen.add(m.toLowerCase())).slice(0, 400) }));
-  try { await saveDraft(ev, { ...state, board }, version); } catch (e) { return Astro.redirect(msg(Astro.url, (e as Error).message, 'bad')); }
+  const board = next.tiers.map((t) => ({ tier: t.name, mons: (tiers.find((x) => String(x.name).trim().slice(0, 24) === t.name)?.mons ?? []).map((m) => String(m).replace(/\s+/g, ' ').trim().slice(0, 40)).filter((m) => m && !seen.has(m.toLowerCase()) && seen.add(m.toLowerCase())).slice(0, 1500) }));
+  const auto = Astro.request.headers.get('x-autosave') === '1';
+  // autosave sends one change at a time, so it saves over the latest version instead of refusing
+  const latest = auto ? await getDraft(ev) : { state, version };
+  if (latest.state.status !== 'setup') return auto ? new Response('The draft has started, so the pool is locked.', { status: 409 }) : Astro.redirect(msg(Astro.url, 'Locked.', 'bad'));
+  try { await saveDraft(ev, { ...latest.state, board }, latest.version); } catch (e) { return auto ? new Response((e as Error).message, { status: 409 }) : Astro.redirect(msg(Astro.url, (e as Error).message, 'bad')); }
   await db().prepare('UPDATE events SET league_json = ? WHERE id = ?').bind(JSON.stringify(next), ev.id).run();
   await log(ev.id, user!.id, 'pool', `${board.reduce((n, b) => n + b.mons.length, 0)} Pokémon in ${board.length} tiers`);
-  return Astro.redirect(msg(Astro.url, 'Pool saved.'));
+  return auto ? new Response('Saved', { status: 200 }) : Astro.redirect(msg(Astro.url, 'Pool saved.'));
 }
 
 // Client data: every Pokémon [name, icon id, types, singles tier, doubles tier, bst, not fully evolved]
@@ -81,9 +85,8 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
   </div>
 
   <div class="pb-save panel" id="savebar">
-    <form method="post" id="saveform"><input type="hidden" name="action" value="save" /><input type="hidden" name="pool" id="poolin" /><button class="btn primary" id="save" disabled={locked}>Save pool</button></form>
     <span id="count" class="soft"></span>
-    <span id="dirty" class="pb-dirty" hidden>Unsaved changes</span>
+    <span id="savestate" class="pb-dirty" aria-live="polite">{locked ? '' : 'Changes save automatically'}</span>
     <a class="btn" href={`${base}/league`}>Settings</a>
   </div>
   <script type="application/json" id="pbdata" set:html={json({ dex, pool, caps: c.caps, s1, style: c.draft.style, locked })}></script>
@@ -109,6 +112,8 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
   .pb-dirty { font-weight: 600; color: var(--brick); }
   :global([data-theme='dark']) .pb-dirty { color: var(--blossom); }
   .pb-mode a { font-size: .88rem; }
+  :global(.pb-addrow) { width: 100%; padding: .7rem; border: 2px dashed var(--ink); background: transparent; color: var(--ink); font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+  :global(.pb-addrow:hover) { background: var(--row); } :global(.pb-addrow:active) { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .2); } :global(.pb-addrow:focus-visible) { outline: 3px solid #59c4fb; outline-offset: 2px; }
   @media (max-width: 860px) { .pb-grid { grid-template-columns: 1fr; } .pb-add { position: static; order: -1; } .pb-res { max-height: 13rem; } }
 </style>
 <style is:global>
@@ -161,7 +166,15 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
   const showPts = D.style === 'points', showMax = D.style !== 'free';
 
   const snapshot = () => JSON.stringify({ tiers, caps });
-  const change = () => { hist.push(last); if (hist.length > 50) hist.shift(); last = snapshot(); ($('undo') as HTMLButtonElement).disabled = false; $('dirty').hidden = false; };
+  // every change saves itself (Grant, 19 DEC 2026: no confirm boxes, no Save button to forget)
+  let timer = 0;
+  const save = async () => {
+    const st = $('savestate'); st.textContent = 'Saving…';
+    const fd = new FormData(); fd.append('action', 'save'); fd.append('pool', JSON.stringify({ tiers, caps }));
+    try { const r = await fetch(location.pathname, { method: 'POST', body: fd, headers: { 'x-autosave': '1' } }); st.textContent = r.ok ? 'Saved ✓' : `Not saved: ${await r.text()}`; }
+    catch { st.textContent = 'Not saved: no connection. Make another change to retry.'; }
+  };
+  const change = () => { hist.push(last); if (hist.length > 50) hist.shift(); last = snapshot(); ($('undo') as HTMLButtonElement).disabled = false; clearTimeout(timer); timer = window.setTimeout(save, 600); $('savestate').textContent = 'Saving…'; };
   let last = snapshot();
   const where = (m: string) => tiers.findIndex((t) => t.mons.includes(m));
   const tile = (m: string, t: number | null) => {
@@ -181,6 +194,7 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
       </div>
       <div class="pbt-b" data-drop="${i}">${t.mons.map((m) => tile(m, i)).join('') || `<span class="empty">${D.locked ? 'Empty' : 'Drag Pokémon here, or select this tier and click them in the list'}</span>`}</div>
     </div>`).join('') + (tiers.length ? '' : `<p class="soft">No tiers. Use Quick fill or + Tier.${D.style === 'free' ? ' With no tiers any Pokémon can be drafted.' : ''}</p>`)
+      + (D.locked ? '' : '<button type="button" class="pb-addrow" id="addtier2">+ Add tier</button>')
       + (showMax && tiers.length > 1 ? `<div class="pb-caps"><h3>Combined limits</h3>${caps.map((c, ci) => `<div class="pb-cap">Max <input type="number" min="0" max="30" value="${c.max}" data-cmax="${ci}" aria-label="Combined max" ${D.locked ? 'disabled' : ''}> from ${tiers.map((t) => `<button type="button" class="pb-chip" aria-pressed="${c.tiers.includes(t.name)}" data-ct="${ci}" data-tn="${q(t.name)}" ${D.locked ? 'disabled' : ''}>${q(t.name)}</button>`).join('')} ${D.locked ? '' : `<button type="button" class="pb-chip" data-cdel="${ci}" aria-label="Remove limit">×</button>`}</div>`).join('')}${D.locked ? '' : '<div><button type="button" class="btn sm2" id="addcap">+ Combined limit</button></div>'}</div>` : '');
     const n = tiers.reduce((a, t) => a + t.mons.length, 0);
     $('count').textContent = `${n} Pokémon in ${tiers.length} tier${tiers.length === 1 ? '' : 's'}`;
@@ -215,17 +229,19 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
     const b = el.closest<HTMLButtonElement>('button'); if (!b) return;
     if (b.dataset.up) { const i = +b.dataset.up; [tiers[i - 1], tiers[i]] = [tiers[i], tiers[i - 1]]; sel = i - 1; change(); draw(); }
     else if (b.dataset.dn) { const i = +b.dataset.dn; [tiers[i + 1], tiers[i]] = [tiers[i], tiers[i + 1]]; sel = i + 1; change(); draw(); }
-    else if (b.dataset.del) { const i = +b.dataset.del; if (tiers[i].mons.length && !confirm(`Delete ${tiers[i].name} and its ${tiers[i].mons.length} Pokémon?`)) return; const nm = tiers[i].name; tiers.splice(i, 1); caps.forEach((c) => (c.tiers = c.tiers.filter((x) => x !== nm))); sel = Math.max(0, Math.min(sel, tiers.length - 1)); change(); draw(); }
+    else if (b.dataset.del) { const i = +b.dataset.del; const nm = tiers[i].name; tiers.splice(i, 1); caps.forEach((c) => (c.tiers = c.tiers.filter((x) => x !== nm))); sel = Math.max(0, Math.min(sel, tiers.length - 1)); change(); draw(); }
     else if (b.dataset.ct !== undefined) { const c = caps[+b.dataset.ct], n = b.dataset.tn!; c.tiers = c.tiers.includes(n) ? c.tiers.filter((x) => x !== n) : [...c.tiers, n]; change(); draw(); }
     else if (b.dataset.cdel !== undefined) { caps.splice(+b.dataset.cdel, 1); change(); draw(); }
     else if (b.id === 'addcap') { caps.push({ tiers: tiers.slice(0, 2).map((t) => t.name), max: 2 }); change(); draw(); }
   });
-  $('addtier').addEventListener('click', () => {
+  const addTier = () => {
     let n = tiers.length + 1, nm = `Tier ${n}`; while (tiers.some((t) => t.name === nm)) nm = `Tier ${++n}`;
     tiers.push({ name: nm, points: showPts ? 0 : null, max: null, mons: [] }); sel = tiers.length - 1; change(); draw();
     ($('tiers').querySelector(`[data-name="${sel}"]`) as HTMLInputElement)?.select();
-  });
-  $('undo').addEventListener('click', () => { const s = hist.pop(); if (!s) return; ({ tiers, caps } = JSON.parse(s)); last = snapshot(); ($('undo') as HTMLButtonElement).disabled = !hist.length; picked = null; sel = Math.min(sel, Math.max(0, tiers.length - 1)); draw(); });
+  };
+  $('addtier').addEventListener('click', addTier);
+  $('tiers').addEventListener('click', (e) => { if ((e.target as HTMLElement).id === 'addtier2') addTier(); });
+  $('undo').addEventListener('click', () => { const s = hist.pop(); if (!s) return; ({ tiers, caps } = JSON.parse(s)); last = snapshot(); ($('undo') as HTMLButtonElement).disabled = !hist.length; picked = null; sel = Math.min(sel, Math.max(0, tiers.length - 1)); draw(); clearTimeout(timer); timer = window.setTimeout(save, 600); });
   // Tier name / points / max boxes (names must stay unique; combined limits follow a rename)
   $('tiers').addEventListener('change', (e) => {
     const i = e.target as HTMLInputElement;
@@ -249,7 +265,6 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
   document.querySelectorAll<HTMLButtonElement>('[data-fill]').forEach((b) => b.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('select')) return;
     const kind = b.dataset.fill!;
-    if (tiers.some((t) => t.mons.length) && !confirm('Replace every tier with this fill?')) return;
     const pts = (n: number, i: number) => (showPts ? Math.max(1, Math.round(((n - i) / n) * 20)) : null);
     let next: T[] = [];
     if (kind === 'singles' || kind === 'doubles') {
@@ -269,7 +284,7 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
   document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.pb-menu')) document.querySelectorAll<HTMLDetailsElement>('.pb-menu').forEach((d) => (d.open = false)); });
 
   // ── Save ──
-  $('saveform').addEventListener('submit', () => { ($('poolin') as HTMLInputElement).value = JSON.stringify({ tiers, caps }); $('dirty').hidden = true; window.onbeforeunload = null; });
-  window.onbeforeunload = () => ($('dirty').hidden ? undefined : true);
+  // a save still waiting when the tab closes goes out anyway
+  addEventListener('pagehide', () => { if (timer && $('savestate').textContent === 'Saving…') { const fd = new FormData(); fd.append('action', 'save'); fd.append('pool', JSON.stringify({ tiers, caps })); navigator.sendBeacon(location.pathname, fd); } });
   draw();
 </script>

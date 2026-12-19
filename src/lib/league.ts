@@ -46,6 +46,7 @@ export type Season = {
   bestOf: 1 | 3; mega: 'allowed' | 'only' | 'banned'; playoffTeams: number; divisions: number;
   weekBattles: Record<string, number>; // battles in one week only (week number -> battles), set on the week strip; wins over changes
   playoffElim: 'single' | 'double'; playoffBestOf: 1 | 3;
+  gimmicks: { mega: boolean; tera: boolean; dynamax: boolean }; // Grant, 19 DEC 2026: switches; replaces `mega` (still read from old leagues)
 };
 export type LeagueConfig = {
   template: string;
@@ -64,7 +65,7 @@ const base = (): LeagueConfig => ({
   draft: { style: 'free', order: 'snake', teamSize: 10, teamMin: null, budget: null, pickSeconds: [240, 240], fallback: 'skip', evolutionLine: true, graceHours: 24, prepDays: 7 },
   tiers: [], caps: [], slots: [],
   transactions: { freeAgency: false, freeAgentsSeason: null, freeAgentsWeek: 1, stacking: false, tradesSeason: null, tradesUntilWeek: null, tradeTierRange: null, holdDays: 0, noRepeat: false, approval: 'none', midweekLock: false },
-  season: { weeks: null, battlesPerWeek: 2, changes: [], battle: 'doubles', bring: 6, pick: 4, bestOf: 1, mega: 'allowed', playoffTeams: 4, divisions: 1, weekBattles: {}, playoffElim: 'single', playoffBestOf: 1 },
+  season: { weeks: null, battlesPerWeek: 2, changes: [], battle: 'doubles', bring: 6, pick: 4, bestOf: 1, mega: 'allowed', playoffTeams: 4, divisions: 1, weekBattles: {}, playoffElim: 'single', playoffBestOf: 1, gimmicks: { mega: true, tera: true, dynamax: false } },
   notes: '',
 });
 const make = (o: { draft?: Partial<Draft>; tiers?: Tier[]; caps?: Cap[]; slots?: Slot[]; transactions?: Partial<Transactions>; season?: Partial<Season>; notes?: string; template: string }): LeagueConfig => {
@@ -85,7 +86,7 @@ export const TEMPLATES: Template[] = [
     config: () => make({ template: 's2', tiers: T(['S', 'A', 'B', 'C', 'D']), caps: [{ tiers: ['S', 'A', 'B'], max: 4 }],
       draft: { style: 'tiers', order: 'snake', teamSize: 10, pickSeconds: [240, 240], fallback: 'queue' },
       transactions: { freeAgency: true, freeAgentsWeek: 1, stacking: false, tradesSeason: null, holdDays: 7, tradeTierRange: null },
-      season: { battlesPerWeek: 2, bring: 6, pick: 4, mega: 'only' },
+      season: { battlesPerWeek: 2, bring: 6, pick: 4, mega: 'only', gimmicks: { mega: true, tera: false, dynamax: false } },
       notes: 'A Pokémon you trade for is held for a week before it can play.' }) },
   { id: 'smogon-points', label: 'Smogon points', source: 'Smogon', blurb: '100 points, 9–11 Pokémon',
     config: () => make({ template: 'smogon-points', tiers: T(['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4', 'Tier 5', 'Tier 6'], [20, 16, 12, 8, 4, 1]),
@@ -155,6 +156,8 @@ export function normalizeLeague(raw: unknown): LeagueConfig {
       bring: int(s.bring, 1, 6, 6), pick: Math.min(int(s.pick, 1, 6, 4), int(s.bring, 1, 6, 6)), bestOf: s.bestOf === 3 ? 3 : 1,
       mega: oneOf(s.mega, ['allowed', 'only', 'banned'], 'allowed'), playoffTeams: int(s.playoffTeams, 0, 32, 4), divisions: int(s.divisions, 1, 8, 1),
       weekBattles: wb, playoffElim: s.playoffElim === 'double' ? 'double' : 'single', playoffBestOf: s.playoffBestOf === 3 ? 3 : 1,
+      gimmicks: r.season?.gimmicks && typeof r.season.gimmicks === 'object' ? { mega: !!r.season.gimmicks.mega, tera: !!r.season.gimmicks.tera, dynamax: !!r.season.gimmicks.dynamax }
+        : { mega: s.mega !== 'banned', tera: s.mega !== 'only', dynamax: false },
     },
     notes: String(r.notes ?? '').slice(0, 2000),
   };
@@ -181,7 +184,9 @@ export function describeLeague(c: LeagueConfig): [string, string][] {
   }
   const wk = Object.keys(s.weekBattles).length || s.changes.length ? ' (some weeks differ)' : '';
   out.push(['Season', `${s.weeks === null ? 'Round robin' : plural(s.weeks, 'week')}, ${plural(s.battlesPerWeek, 'battle')} a week${wk}${s.divisions > 1 ? `, ${s.divisions} divisions` : ''}`]);
-  out.push(['Battles', `${{ singles: 'Singles', doubles: 'Doubles', vgc: 'VGC' }[s.battle]}, bring ${s.bring} pick ${s.pick}, best of ${s.bestOf}${s.mega === 'only' ? ', Megas only' : s.mega === 'banned' ? ', no Megas' : ''}`]);
+  out.push(['Battles', `${{ singles: 'Singles', doubles: 'Doubles', vgc: 'VGC' }[s.battle]}, bring ${s.bring} pick ${s.pick}, best of ${s.bestOf}`]);
+  const g = [s.gimmicks.mega && 'Mega Evolution', s.gimmicks.tera && 'Terastallization', s.gimmicks.dynamax && 'Dynamax'].filter(Boolean);
+  out.push(['Gimmicks', g.length ? g.join(', ') : 'None']);
   out.push(['Playoffs', s.playoffTeams ? `Top ${s.playoffTeams}, ${s.playoffElim} elimination, best of ${s.playoffBestOf}` : 'None']);
   return out;
 }

@@ -50,3 +50,10 @@ test('tier max and combined limits', () => {
   assert.equal(checkRoster(c, [{ tier: 'S', points: 0 }, { tier: 'S', points: 0 }]).length, 1);
   assert.match(describeLeague(c).find((x) => x[0] === 'Limits')![1], /max 1 S/);
 });
+
+test('gimmicks: switches, read from the old Megas setting', () => {
+  assert.deepEqual(normalizeLeague({ season: { mega: 'only' } }).season.gimmicks, { mega: true, tera: false, dynamax: false });
+  assert.deepEqual(normalizeLeague({ season: { mega: 'banned' } }).season.gimmicks, { mega: false, tera: true, dynamax: false });
+  assert.deepEqual(normalizeLeague({ season: { gimmicks: { dynamax: 1 } } }).season.gimmicks, { mega: false, tera: false, dynamax: true });
+  assert.equal(defaultLeague('s2').season.gimmicks.tera, false);
+});

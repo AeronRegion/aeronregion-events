@@ -1087,16 +1087,19 @@ html[data-theme='dark'] .colall .colcell.chg { background: rgb(255 255 255 / .06
 .lg-seg span:active { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .25); }
 .lg-seg input:checked + span { background: var(--brick); color: var(--on-brick); }
 .lg-seg input:focus-visible + span { outline: 3px solid #59c4fb; outline-offset: -3px; }
-.lg-step { display: inline-flex; align-items: stretch; border: 2px solid var(--ink); background: var(--row); height: 2.3rem; }
-.lg-step input { width: 3.4rem; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; padding: 0; }
+.lg-stepw { display: inline-grid; gap: .2rem; justify-items: start; }
+.lg-cap { font-size: .8rem; color: var(--ink-soft); line-height: 1.1; }
+.lg-step { display: inline-flex; align-items: stretch; border: 2px solid var(--ink); background: var(--row); height: 2.2rem; }
+.lg-step input { width: 3.2rem; border: 0; border-inline: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; padding: 0; }
 .lg-step input::-webkit-inner-spin-button, .lg-step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .lg-step input::placeholder { color: var(--ink); opacity: .75; }
 .lg-step input:focus { outline: 3px solid #59c4fb; outline-offset: -3px; }
-.lg-sb { width: 2.1rem; border: 0; background: #b9aaa6; color: var(--ink); font: inherit; font-size: 1.15rem; font-weight: 700; cursor: pointer; box-shadow: inset 2px 2px 0 rgb(255 255 255 / .45), inset -2px -2px 0 rgb(0 0 0 / .22); }
-.lg-sb:hover { background: #cbbdb9; }
-.lg-sb:active { box-shadow: inset -2px -2px 0 rgb(255 255 255 / .35), inset 2px 2px 0 rgb(0 0 0 / .25); }
+.lg-sb { width: 2rem; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.1rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.lg-sb:hover { background: var(--petal-deep); }
+.lg-sb:active { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .25); }
 .lg-sb:focus-visible { outline: 3px solid #59c4fb; outline-offset: -3px; }
-.lg-unit { align-self: center; padding: 0 .55rem 0 .2rem; color: var(--ink-soft); font-size: .88rem; }
+.lg-group { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; align-items: end; }
+.lg-sub { margin: 1.1rem 0 .6rem; font-size: 1rem; }
 .lg-tog { display: inline-flex; align-items: center; gap: .55rem; cursor: pointer; font-weight: 600; user-select: none; }
 .lg-tog input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .lg-sw { width: 2.6rem; height: 1.4rem; border: 2px solid var(--ink); background: var(--row); position: relative; flex: none; }
@@ -1120,7 +1123,7 @@ html[data-theme='dark'] .colall .colcell.chg { background: rgb(255 255 255 / .06
 .lg-wk button:hover { background: var(--petal-deep); } .lg-wk button:active { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .25); }
 .lg-wk button:focus-visible { outline: 3px solid #59c4fb; outline-offset: 1px; }
 .lg-wk button.set { background: var(--blossom); color: #2e1a20; } .lg-wk button.set small { color: #2e1a20; }
-.lg-wk button.off { border-style: dashed; background: transparent; }
+.lg-wk button.off, .lg-wk button.set.off { border-style: dashed; background: transparent; color: var(--ink); } .lg-wk button.off small { color: var(--ink-soft); }
 .lg-bk { display: flex; gap: 1.2rem; margin-top: 1rem; overflow-x: auto; padding-bottom: .3rem; }
 .lg-bk .rd { display: flex; flex-direction: column; justify-content: space-around; gap: .5rem; min-width: 6.5rem; }
 .lg-bk .rd > small { color: var(--ink-soft); font-size: .75rem; font-weight: 600; text-transform: uppercase; }

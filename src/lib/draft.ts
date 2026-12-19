@@ -42,7 +42,7 @@ export function parseBoard(text: string, cfg: LeagueConfig): { board: BoardTier[
     const i = line.indexOf(':'); const tier = i < 0 ? '' : line.slice(0, i).trim();
     if (!names.has(tier)) { errors.push(`"${line.slice(0, 30)}": no tier called "${tier || '?'}" in this league's settings.`); continue; }
     const list = got.get(tier) ?? [];
-    for (const m of line.slice(i + 1).split(',').map(cleanMon).filter((x) => x && x !== '-').slice(0, 400)) {
+    for (const m of line.slice(i + 1).split(',').map(cleanMon).filter((x) => x && x !== '-').slice(0, 1500)) {
       const k = monKey(m);
       if (seen.has(k)) { errors.push(`${m} is listed twice (${seen.get(k)} and ${tier}); kept the first.`); continue; }
       seen.set(k, tier); list.push(m);
@@ -64,7 +64,7 @@ export function normalizeDraft(raw: unknown, cfg: LeagueConfig, file: TierFile):
   const teams = (Array.isArray(r.teams) ? r.teams : []).slice(0, MAX_TEAMS).map((t) => ({ id: String(t?.id ?? '').slice(0, 20), name: cleanName(String(t?.name ?? ''), 40), coach: cleanName(String(t?.coach ?? ''), 40) })).filter((t) => t.id && t.name);
   return {
     status: r.status === 'live' || r.status === 'done' ? r.status : 'setup',
-    teams, board: Array.isArray(r.board) && r.board.length ? cfg.tiers.map((t) => ({ tier: t.name, mons: ((r.board as BoardTier[]).find((b) => b.tier === t.name)?.mons ?? []).slice(0, 400).map((m) => cleanMon(String(m))).filter(Boolean) })) : d.board,
+    teams, board: Array.isArray(r.board) && r.board.length ? cfg.tiers.map((t) => ({ tier: t.name, mons: ((r.board as BoardTier[]).find((b) => b.tier === t.name)?.mons ?? []).slice(0, 1500).map((m) => cleanMon(String(m))).filter(Boolean) })) : d.board,
     picks: (Array.isArray(r.picks) ? r.picks : []).slice(0, MAX_TEAMS * 30) as Pick[],
     roundOrders: (Array.isArray(r.roundOrders) ? r.roundOrders : []).slice(0, 30) as string[][],
     suggestions: (Array.isArray(r.suggestions) ? r.suggestions : []).slice(-100) as Suggestion[],

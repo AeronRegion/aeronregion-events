@@ -18,6 +18,7 @@ if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/leagu
 const base = `/e/${ev.slug}`;
 const c = ev.league;
 const blankNum = (f: FormData, k: string) => (str(f, k) === '' ? null : num(f, k));
+const GRACE: [number, string][] = [[0, 'None'], [24, '24 hours'], [48, '48 hours'], [72, '3 days'], [168, '1 week']];
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
@@ -91,7 +92,7 @@ if (Astro.request.method === 'POST') {
       transactions: { ...c.transactions, tradesSeason: blankNum(f, 'trSeason'), tradesUntilWeek: blankNum(f, 'trUntil'), tradeTierRange: blankNum(f, 'trRange'), approval: str(f, 'approval'), midweekLock: bool(f, 'midweek'),
         freeAgency: bool(f, 'fa'), freeAgentsSeason: blankNum(f, 'faSeason'), freeAgentsWeek: blankNum(f, 'faWeek'), stacking: bool(f, 'stack') },
       season: { ...c.season, weeks: blankNum(f, 'weeks'), battlesPerWeek: num(f, 'bpw'), weekBattles: wb, battle: str(f, 'battle'), bring: num(f, 'bring'), pick: num(f, 'pick'), bestOf: num(f, 'bo'),
-        mega: str(f, 'mega'), divisions: num(f, 'divs'), playoffTeams: po ? num(f, 'poTeams') : 0, playoffElim: str(f, 'poElim'), playoffBestOf: num(f, 'poBo') },
+        gimmicks: { mega: bool(f, 'gMega'), tera: bool(f, 'gTera'), dynamax: bool(f, 'gDyna') }, divisions: num(f, 'divs'), playoffTeams: po ? num(f, 'poTeams') : 0, playoffElim: str(f, 'poElim'), playoffBestOf: num(f, 'poBo') },
       notes: str(f, 'notes'),
     });
     await set('name = ?, rules_url = ?, starts_at = ?, league_json = ?', name, ev.rules_url === `${base}/rules` && !str(f, 'rules_url') ? ev.rules_url : safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), num(f, 'tz')), JSON.stringify(next));
@@ -173,19 +174,22 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
             </span>
           </label>))}
       </div>
-      <div class="lg-rows">
-        <span class="lg-k">Team size</span><div class="lg-v"><Step name="teamSize" value={c.draft.teamSize} min={1} max={30} label="Team size" unit="Pokémon" /></div>
-        <span class="lg-k" data-show="points">Points</span><div class="lg-v" data-show="points"><Step name="budget" value={c.draft.budget} min={0} max={100000} step={5} label="Points" unit="to spend" /></div>
+      <div class="lg-group">
+        <Step name="teamSize" value={c.draft.teamSize} min={1} max={30} label="Pokémon per team" cap="Pokémon per team" />
+        <div data-show="points"><Step name="budget" value={c.draft.budget} min={0} max={100000} step={5} label="Points to spend" cap="Points to spend" /></div>
+        <Step name="pick1" value={c.draft.pickSeconds[0] / 60} min={0} max={120} label="Pick clock, round 1 (minutes)" cap="Clock, round 1 (min)" />
+        <Step name="pick2" value={c.draft.pickSeconds[1] / 60} min={0} max={120} label="Pick clock, later rounds (minutes)" cap="Clock, later rounds (min)" />
+      </div>
+      <div class="lg-rows" style="margin-top:1rem">
         <span class="lg-k">Order</span><div class="lg-v"><Seg name="order" value={c.draft.order} label="Order" opts={[['snake', 'Snake ⇄'], ['linear', 'Same →'], ['random', 'Random']]} /></div>
-        <span class="lg-k">Pick clock</span><div class="lg-v"><Step name="pick1" value={c.draft.pickSeconds[0] / 60} min={0} max={120} label="Round 1 minutes" unit="min round 1" /><Step name="pick2" value={c.draft.pickSeconds[1] / 60} min={0} max={120} label="Later rounds minutes" unit="min after" /></div>
-        <span class="lg-k">Time runs out</span><div class="lg-v"><Seg name="fallback" value={c.draft.fallback} label="When the clock runs out" opts={[['queue', 'Use their queue'], ['wheel', 'Random pick'], ['skip', 'Skip']]} /></div>
+        <span class="lg-k">Clock runs out</span><div class="lg-v"><Seg name="fallback" value={c.draft.fallback} label="When the clock runs out" opts={[['queue', 'Use their queue'], ['wheel', 'Random pick'], ['skip', 'Skip']]} /></div>
         <span class="lg-k">Evolutions</span><div class="lg-v"><Tog name="evo" on={c.draft.evolutionLine} label="A pick takes the whole line" /></div>
       </div>
       <input type="hidden" name="teamMin" value={c.draft.teamMin ?? ''} />
     </section>
 
     <section class="panel" id="pool">
-      <div class="lg-h"><h2>Pokémon pool</h2><a class="btn primary" href={`${base}/pool`}>Open pool builder</a></div>
+      <div class="lg-h"><h2>Pokémon pool</h2><a class="btn primary" href={`${base}/pool`} target="_blank" rel="noopener">Open pool builder ↗</a></div>
       {pool.length ? (
         <div class="lg-tiers">{pool.map((t, i) => <span class="lg-tc" style={`--h:${(i * 37) % 360}`}><b>{t.name}</b><small>{t.n} Pokémon{t.points !== null && c.draft.style === 'points' ? ` · ${t.points} pts` : ''}{t.max !== null && c.draft.style !== 'free' ? ` · max ${t.max}` : ''}</small></span>)}</div>
       ) : <p class="soft" style="margin:0">{c.draft.style === 'free' ? 'Any Pokémon can be drafted. Add tiers in the pool builder to limit it.' : 'No tiers yet.'}</p>}
@@ -195,10 +199,13 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
 
     <section class="panel" id="trades">
       <h2>Trades</h2>
-      <div class="lg-rows">
-        <span class="lg-k">Per team<small>empty = no limit</small></span><div class="lg-v"><Step name="trSeason" value={c.transactions.tradesSeason} min={0} max={99} blank="∞" label="Trades per season" unit="a season" /></div>
-        <span class="lg-k">Last week<small>empty = all season</small></span><div class="lg-v"><Step name="trUntil" value={c.transactions.tradesUntilWeek} min={1} max={52} blank="All" label="Last trade week" unit="week" /></div>
-        <span class="lg-k">Tier gap<small>empty = any</small></span><div class="lg-v"><Step name="trRange" value={c.transactions.tradeTierRange} min={0} max={40} blank="Any" label="Most tiers apart" unit="tiers apart, at most" /></div>
+      <div class="lg-group">
+        <Step name="trSeason" value={c.transactions.tradesSeason} min={0} max={99} blank="∞" label="Trades per team per season" cap="Per team, per season" />
+        <Step name="trUntil" value={c.transactions.tradesUntilWeek} min={1} max={52} blank="All" label="Last week trades are allowed" cap="Allowed until week" />
+        <Step name="trRange" value={c.transactions.tradeTierRange} min={0} max={40} blank="Any" label="Most tiers apart" cap="Most tiers apart" />
+      </div>
+      <p class="soft lg-tiny" style="margin:.4rem 0 0">∞ / All / Any = no limit (press − at the lowest number).</p>
+      <div class="lg-rows" style="margin-top:1rem">
         <span class="lg-k">Approvals</span><div class="lg-v"><Seg name="approval" value={c.transactions.approval} label="Trade approvals" opts={[['none', 'None'], ['commissioner', 'By commissioner']]} /></div>
         <span class="lg-k">Battle weeks</span><div class="lg-v"><Tog name="midweek" on={c.transactions.midweekLock} label="No trades between a coach's battles in the same week" /></div>
       </div>
@@ -207,28 +214,47 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
     <section class="panel" id="fa">
       <div class="lg-h"><h2>Free agency</h2><Tog name="fa" on={c.transactions.freeAgency} label={c.transactions.freeAgency ? 'On' : 'Off'} controls="fabox" /></div>
       <p class="soft lg-tiny" style="margin:0">Drop a Pokémon, pick up an undrafted one.</p>
-      <div class="lg-rows" id="fabox" style="margin-top:.8rem">
-        <span class="lg-k">Per season<small>empty = no limit</small></span><div class="lg-v"><Step name="faSeason" value={c.transactions.freeAgentsSeason} min={0} max={99} blank="∞" label="Free agents per season" /></div>
-        <span class="lg-k">Per week<small>empty = no limit</small></span><div class="lg-v"><Step name="faWeek" value={c.transactions.freeAgentsWeek} min={0} max={20} blank="∞" label="Free agents per week" /><Tog name="stack" on={c.transactions.stacking} label="Unused ones carry over" /></div>
-        <span class="lg-k">After the draft</span><div class="lg-v"><Step name="grace" value={c.draft.graceHours} min={0} max={168} label="Hours of unlimited free agency" unit="hours unlimited" /></div>
+      <div id="fabox" style="margin-top:.8rem">
+        <div class="lg-group">
+          <Step name="faSeason" value={c.transactions.freeAgentsSeason} min={0} max={99} blank="∞" label="Pickups per season" cap="Pickups per season" />
+          <Step name="faWeek" value={c.transactions.freeAgentsWeek} min={0} max={20} blank="∞" label="Pickups per week" cap="Pickups per week" />
+          <Tog name="stack" on={c.transactions.stacking} label="Unused weekly pickups carry over" />
+        </div>
+        <p class="soft lg-tiny" style="margin:.4rem 0 0">∞ on both = no limit all season.</p>
+        <div class="lg-rows" style="margin-top:1rem">
+          <span class="lg-k">No limit right after the draft</span><div class="lg-v"><Seg name="grace" value={GRACE.some(([h]) => h === c.draft.graceHours) ? c.draft.graceHours : 24} label="Free pickups right after the draft" opts={GRACE} /></div>
+        </div>
       </div>
     </section>
 
     <section class="panel" id="season">
       <h2>Season</h2>
-      <div class="lg-rows">
-        <span class="lg-k">Battles a week</span><div class="lg-v"><Step name="bpw" value={c.season.battlesPerWeek} min={1} max={7} label="Battles a week" /></div>
-        <span class="lg-k">Weeks<small>Auto = everyone plays everyone once</small></span><div class="lg-v"><Step name="weeks" value={c.season.weeks} min={1} max={52} blank="Auto" label="Weeks" /><Step name="divs" value={c.season.divisions} min={1} max={8} label="Divisions" unit="division(s)" /></div>
-        <div class="lg-full">
-          <div class="lg-wk" id="wkstrip" data-teams={teamsN} data-legacy={JSON.stringify(weekVals)}></div>
-          <p class="soft lg-tiny" id="wknote" style="margin:.35rem 0 0"></p>
-          <input type="hidden" name="weekBattles" id="weekBattles" value={JSON.stringify(c.season.weekBattles)} />
-        </div>
-        <span class="lg-k">Battles</span><div class="lg-v"><Seg name="battle" value={c.season.battle} label="Battle style" opts={[['singles', 'Singles'], ['doubles', 'Doubles'], ['vgc', 'VGC']]} /></div>
-        <span class="lg-k">Team</span><div class="lg-v"><Step name="bring" value={c.season.bring} min={1} max={6} label="Bring" unit="bring" /><Step name="pick" value={c.season.pick} min={1} max={6} label="Pick" unit="pick" /></div>
-        <span class="lg-k">Best of</span><div class="lg-v"><Seg name="bo" value={c.season.bestOf} label="Best of" opts={[[1, '1'], [3, '3']]} /></div>
-        <span class="lg-k">Megas</span><div class="lg-v"><Seg name="mega" value={c.season.mega} label="Megas" opts={[['allowed', 'Allowed'], ['only', 'Megas, no Tera'], ['banned', 'Banned']]} /></div>
-        <span class="lg-k">Prep time</span><div class="lg-v"><Step name="prep" value={c.draft.prepDays} min={0} max={60} label="Days from draft to week 1" unit="days from draft to week 1" /></div>
+      <h3 class="lg-sub" style="margin-top:0">Schedule</h3>
+      <div class="lg-group">
+        <Step name="bpw" value={c.season.battlesPerWeek} min={1} max={7} label="Battles a week" cap="Battles a week" />
+        <Step name="weeks" value={c.season.weeks} min={1} max={52} blank="Auto" label="Weeks (Auto = everyone plays everyone once)" cap="Weeks (Auto = round robin)" />
+        <Step name="divs" value={c.season.divisions} min={1} max={8} label="Divisions" cap="Divisions" />
+        <Step name="prep" value={c.draft.prepDays} min={0} max={60} label="Days from the draft to week 1" cap="Days from draft to week 1" />
+      </div>
+      <p class="lg-cap" style="margin:1rem 0 .25rem">Each week (click a week to change it)</p>
+      <div class="lg-wk" id="wkstrip" data-teams={teamsN} data-legacy={JSON.stringify(weekVals)}></div>
+      <p class="soft lg-tiny" id="wknote" style="margin:.35rem 0 0"></p>
+      <input type="hidden" name="weekBattles" id="weekBattles" value={JSON.stringify(c.season.weekBattles)} />
+      <h3 class="lg-sub">Battles</h3>
+      <div class="lg-group">
+        <div class="lg-stepw"><span class="lg-cap">Style</span><Seg name="battle" value={c.season.battle} label="Battle style" opts={[['singles', 'Singles'], ['doubles', 'Doubles'], ['vgc', 'VGC']]} /></div>
+        <Step name="bring" value={c.season.bring} min={1} max={6} label="Bring" cap="Bring" />
+        <Step name="pick" value={c.season.pick} min={1} max={6} label="Pick" cap="Pick" />
+        <div class="lg-stepw"><span class="lg-cap">Best of</span><Seg name="bo" value={c.season.bestOf} label="Best of" opts={[[1, '1'], [3, '3']]} /></div>
+      </div>
+    </section>
+
+    <section class="panel" id="gimmicks">
+      <h2>Gimmicks</h2>
+      <div class="lg-group">
+        <Tog name="gMega" on={c.season.gimmicks.mega} label="Mega Evolution" />
+        <Tog name="gTera" on={c.season.gimmicks.tera} label="Terastallization" />
+        <Tog name="gDyna" on={c.season.gimmicks.dynamax} label="Dynamax" />
       </div>
     </section>
 
@@ -359,14 +385,14 @@ const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, tea
     const n = weeksNow(), d = +val('bpw');
     for (const k of Object.keys(wb)) if (wb[k] === d || +k > Math.max(n, 52)) delete wb[k];
     wbIn.value = JSON.stringify(wb);
-    strip.innerHTML = [...Array(n).keys()].map((i) => { const w = i + 1, v = bpwOf(w); return `<button type="button" data-w="${w}" class="${w in wb ? 'set' : ''} ${v === 0 ? 'off' : ''}" aria-label="Week ${w}: ${v === 0 ? 'off' : `${v} battles`}"><small>Wk ${w}</small><b>${v === 0 ? '–' : v}</b></button>`; }).join('');
+    strip.innerHTML = [...Array(n).keys()].map((i) => { const w = i + 1, v = bpwOf(w); return `<button type="button" data-w="${w}" class="${w in wb ? 'set' : ''} ${v === 0 ? 'off' : ''}" aria-label="Week ${w}: ${v === 0 ? 'off' : `${v} battles`}"><small>Wk ${w}</small><b>${v === 0 ? 'Off' : v}</b></button>`; }).join('');
     const start = (form.elements.namedItem('starts') as HTMLInputElement).value;
     const end = start && n ? new Date(Date.parse(start) + n * 7 * 864e5) : null;
-    note.textContent = n ? `${n} weeks${end ? `, ends ${String(end.getDate()).padStart(2, '0')} ${MON[end.getMonth()]} ${end.getFullYear()}` : ''}. Click a week to change it.` : 'Add teams in the draft room (or set Weeks) to see the weeks.';
+    note.textContent = n ? `${n} weeks${end ? `, ends ${String(end.getDate()).padStart(2, '0')} ${MON[end.getMonth()]} ${end.getFullYear()}` : ''}. Pink = changed.` : 'Add teams in the draft room (or set Weeks) to see the weeks.';
   };
   strip.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-w]'); if (!b) return;
-    const w = +b.dataset.w!, next = (bpwOf(w) + 1) % 4;
+    const w = +b.dataset.w!, next = (bpwOf(w) + 1) % 4; // 1 → 2 → 3 → off → 1
     if (next === +val('bpw')) delete wb[w]; else wb[w] = next;
     drawStrip(); dirty(); (strip.querySelector(`button[data-w="${w}"]`) as HTMLButtonElement)?.focus();
   });

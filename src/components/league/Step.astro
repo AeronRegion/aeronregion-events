@@ -1,11 +1,14 @@
 ---
-// − number + box. `blank` = text shown when empty (e.g. "∞" or "Any"); − at the lowest value then empties it. Draft League builder (Grant, 19 DEC 2026).
-interface Props { name: string; value: number | null; min: number; max: number; step?: number; blank?: string; label: string; unit?: string }
-const { name, value, min, max, step = 1, blank, label, unit } = Astro.props;
+// − number + box with its caption above (Grant, 19 DEC 2026: description above or below, not squeezed beside the box).
+// `blank` = text shown when empty (e.g. "∞" or "Auto"); − at the lowest value then empties it.
+interface Props { name: string; value: number | null; min: number; max: number; step?: number; blank?: string; label: string; cap?: string }
+const { name, value, min, max, step = 1, blank, label, cap } = Astro.props;
 ---
-<div class="lg-step" data-min={min} data-max={max} data-step={step} data-blank={blank ?? ''}>
-  <button type="button" class="lg-sb" data-d="-1" aria-label={`Less ${label.toLowerCase()}`}>−</button>
-  <input type="number" name={name} min={min} max={max} step={step} value={value === null ? '' : String(value)} placeholder={blank ?? ''} aria-label={label} inputmode="numeric" />
-  <button type="button" class="lg-sb" data-d="1" aria-label={`More ${label.toLowerCase()}`}>+</button>
-  {unit && <span class="lg-unit">{unit}</span>}
+<div class="lg-stepw">
+  {cap && <span class="lg-cap">{cap}</span>}
+  <div class="lg-step" data-min={min} data-max={max} data-step={step} data-blank={blank ?? ''}>
+    <button type="button" class="lg-sb" data-d="-1" aria-label={`Less: ${label}`}>−</button>
+    <input type="number" name={name} min={min} max={max} step={step} value={value === null ? '' : String(value)} placeholder={blank ?? ''} aria-label={label} inputmode="numeric" />
+    <button type="button" class="lg-sb" data-d="1" aria-label={`More: ${label}`}>+</button>
+  </div>
 </div>
