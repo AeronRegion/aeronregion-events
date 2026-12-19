@@ -32,6 +32,7 @@ if (Astro.request.method === 'POST') {
   if (a === 'template') {
     // built-in id, or c:<id> for a saved one; tiers and the pool stay unless the template has its own tiers
     const id = str(f, 'template');
+    if ((await getDraft(ev)).state.status !== 'setup') return Astro.redirect(msg(Astro.url, 'The draft has started, so templates can\'t be loaded. Reset the draft in the draft room first.', 'bad'));
     let next = null as ReturnType<typeof normalizeLeague> | null, label = '';
     let pool: { tier: string; mons: string[] }[] = [];
     if (id.startsWith('c:')) { const t = (await savedTemplates()).find((x) => x.id === id.slice(2)); if (t) { next = { ...t.config, template: id }; label = t.name; pool = t.pool; } }

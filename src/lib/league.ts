@@ -122,6 +122,8 @@ export function normalizeLeague(raw: unknown): LeagueConfig {
   const d = { ...b.draft, ...(r.draft ?? {}) }, t = { ...b.transactions, ...(r.transactions ?? {}) } as Transactions & { approval: string }, s = { ...b.season, ...(r.season ?? {}) };
   // old slots ("3 OU") become that tier's max
   const oldSlots = new Map((Array.isArray(r.slots) ? r.slots : []).map((x) => [name(x?.tier), int(x?.count, 0, 30, 0)]));
+  // an old one-tier cap is that tier's max
+  for (const c of Array.isArray(r.caps) ? r.caps : []) if (c?.tiers?.length === 1 && !oldSlots.has(name(c.tiers[0]))) oldSlots.set(name(c.tiers[0]), int(c.max, 0, 30, 0));
   const tiers = (Array.isArray(r.tiers) ? r.tiers : b.tiers).slice(0, 40).map((x) => {
     const n = name(x?.name);
     return { name: n, points: x?.points === null || x?.points === undefined || (x.points as unknown) === '' ? null : int(x.points, 0, 1e6, 0), max: nint(x?.max, 0, 30, oldSlots.get(n) || null) };
@@ -142,7 +144,7 @@ export function normalizeLeague(raw: unknown): LeagueConfig {
     caps: (Array.isArray(r.caps) ? r.caps : b.caps).slice(0, 10).map((c) => ({ tiers: [...new Set((c?.tiers ?? []).map(name).filter((x) => names.has(x)))], max: int(c?.max, 0, 30, 0) })).filter((c) => c.tiers.length > 1),
     slots: [],
     transactions: {
-      freeAgency: typeof r.transactions?.freeAgency === 'boolean' ? r.transactions.freeAgency : r.transactions ? t.freeAgentsSeason !== null || t.freeAgentsWeek !== null : b.transactions.freeAgency,
+      freeAgency: typeof r.transactions?.freeAgency === 'boolean' ? r.transactions.freeAgency : r.transactions ? true : b.transactions.freeAgency, // leagues saved before the switch had free agency
       freeAgentsSeason: nint(t.freeAgentsSeason, 0, 99, null), freeAgentsWeek: nint(t.freeAgentsWeek, 0, 20, null), stacking: !!t.stacking, tradesSeason: nint(t.tradesSeason, 0, 99, null),
       tradesUntilWeek: nint(t.tradesUntilWeek, 1, 52, null), tradeTierRange: nint(t.tradeTierRange, 0, 40, null), holdDays: int(t.holdDays, 0, 30, 0), noRepeat: !!t.noRepeat,
       approval: t.approval === 'commissioner' ? 'commissioner' : 'none', midweekLock: !!t.midweekLock,
@@ -203,7 +205,7 @@ export function checkRoster(c: LeagueConfig, picks: { tier: string; points: numb
   const d = c.draft;
   if (picks.length > d.teamSize) errs.push(`A roster holds at most ${d.teamSize} Pokémon.`);
   if (d.style === 'points' && d.budget !== null) { const used = picks.reduce((n, p) => n + p.points, 0); if (used > d.budget) errs.push(`That is ${used} points; the limit is ${d.budget}.`); }
-  for (const t of c.tiers) if (t.max !== null) { const n = picks.filter((p) => p.tier === t.name).length; if (n > t.max) errs.push(`At most ${t.max} ${t.name} Pokémon (you have ${n}).`); }
+  if (d.style !== 'free') for (const t of c.tiers) if (t.max !== null) { const n = picks.filter((p) => p.tier === t.name).length; if (n > t.max) errs.push(`At most ${t.max} ${t.name} Pokémon (you have ${n}).`); }
   for (const cap of c.caps) { const n = picks.filter((p) => cap.tiers.includes(p.tier)).length; if (n > cap.max) errs.push(`At most ${cap.max} Pokémon from ${cap.tiers.join('/')} (you have ${n}).`); }
   return errs;
 }

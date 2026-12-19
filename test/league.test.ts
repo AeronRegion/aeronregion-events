@@ -29,7 +29,8 @@ test('roster checks: points, caps, slots', () => {
 test('old leagues: cap/slots styles become tiers, slots become tier max, automatic approval becomes none', () => {
   const n = normalizeLeague({ template: 'blank', draft: { style: 'slots' }, tiers: [{ name: 'OU', points: null }, { name: 'UU', points: null }], slots: [{ tier: 'OU', count: 3 }], transactions: { approval: 'automatic', freeAgentsWeek: 1 } });
   assert.equal(n.draft.style, 'tiers'); assert.equal(n.tiers[0].max, 3); assert.equal(n.tiers[1].max, null); assert.equal(n.transactions.approval, 'none');
-  assert.equal(n.transactions.freeAgency, true, 'an old league with free agent limits keeps free agency on');
+  assert.equal(n.transactions.freeAgency, true, 'an old league keeps free agency on');
+  assert.equal(normalizeLeague({ tiers: [{ name: 'S', points: null }], caps: [{ tiers: ['S'], max: 2 }] }).tiers[0].max, 2, 'one-tier cap becomes max');
   assert.equal(normalizeLeague({ draft: { style: 'cap' } }).draft.style, 'tiers');
   assert.equal(defaultLeague('blank').transactions.freeAgency, false, 'free agency is off unless chosen');
 });

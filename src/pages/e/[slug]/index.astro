@@ -14,7 +14,7 @@ import LC_BASE from '../../../data/lc-base.json';
 import { mons, findMon, boxIcon, artUrl, formLabel, exactLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
 import { safeUrl } from '../../../lib/page';
-import { describeLeague, templateById } from '../../../lib/league';
+import { describeLeague } from '../../../lib/league';
 import { inUU, REMOVED_MEGAS, OLDER_UU_COUNT as olderCount, usable, isBanned, generalProblems } from '../../../lib/team';
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
