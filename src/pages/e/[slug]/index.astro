@@ -103,10 +103,9 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
       {ev.description && <section><h2>About</h2><p class="desc">{ev.description}</p></section>}
       <section>
         <h2>Rules</h2>
-        <p class="soft" style="margin-top:0">{templateById(ev.league.template)?.label ?? 'Custom rules'}</p>
         <dl class="kv2">{describeLeague(ev.league).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
         {ev.league.notes && <p class="desc" style="margin-top:1rem">{ev.league.notes}</p>}
-        {safeUrl(ev.rules_url) && <p style="margin-top:1rem"><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">Full rules document ↗</a></p>}
+        {safeUrl(ev.rules_url) && <p style="margin-top:1rem"><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">{ev.rules_url === `/e/${ev.slug}/rules` ? 'Extra rules ↗' : 'Full rules document ↗'}</a></p>}
       </section>
     </div>
     <aside class="stack">

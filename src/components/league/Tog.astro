@@ -1,0 +1,6 @@
+---
+// On/off switch (a checkbox underneath). `controls` = id of the block shown only while it is on. Draft League builder (Grant, 19 DEC 2026).
+interface Props { name: string; on: boolean; label: string; controls?: string }
+const { name, on, label, controls } = Astro.props;
+---
+<label class="lg-tog"><input type="checkbox" name={name} role="switch" checked={on} data-controls={controls} /><span class="lg-sw" aria-hidden="true"></span><span>{label}</span></label>

@@ -1,11 +1,15 @@
 ---
-// Draft League settings (commissioners / hosts / admins): event info, status, and every template setting.
+// Draft League settings (commissioners / hosts / admins). Rebuilt as a visual builder (Grant, 19 DEC 2026: "too much text",
+// templates hard to read, caps/slots unclear): template bar, then Draft, Pokémon pool (own page), Trades, Free agency (optional),
+// Season (week strip), Playoffs, Rules file. One Save button for the whole page.
 import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, db, runsEvent, canUseDraftRoom, log, getDraft } from '../../../lib/server';
-import { TEMPLATES, normalizeLeague, templateById, seasonWeeks, weekAt, bpwIn, type LeagueConfig } from '../../../lib/league';
+import Seg from '../../../components/league/Seg.astro';
+import Step from '../../../components/league/Step.astro';
+import Tog from '../../../components/league/Tog.astro';
+import { getEvent, db, runsEvent, canUseDraftRoom, log, getDraft, saveDraft, uid, savedTemplates, ensureLeagueExtras } from '../../../lib/server';
+import { TEMPLATES, normalizeLeague, templateById, seasonWeeks, bpwIn } from '../../../lib/league';
 import { str, num, bool, msg, localToIso, safeUrl } from '../../../lib/page';
-import { fmtDate } from '../../../lib/fmt';
 
 const ev = await getEvent(Astro.params.slug!);
 const user = Astro.locals.user;
@@ -13,18 +17,11 @@ if (!ev || !ev.isLeague || !ev.league) return Astro.rewrite('/404');
 if (!runsEvent(user, ev)) return Astro.redirect(`/login?next=/e/${ev.slug}/league`);
 const base = `/e/${ev.slug}`;
 const c = ev.league;
-
-// "S/A/B: 4" per line -> caps; "OU: 3" -> slots; "Tier 1: 19" or "S" -> tiers
-const rows = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 60);
-const capsText = (l: LeagueConfig) => l.caps.map((x) => `${x.tiers.join('/')}: ${x.max}`).join('\n');
-const slotsText = (l: LeagueConfig) => l.slots.map((x) => `${x.tier}: ${x.count}`).join('\n');
-const tiersText = (l: LeagueConfig) => l.tiers.map((x) => (x.points === null ? x.name : `${x.name}: ${x.points}`)).join('\n');
-const opt = (v: number | null) => (v === null ? '' : String(v));
+const blankNum = (f: FormData, k: string) => (str(f, k) === '' ? null : num(f, k));
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
   const a = str(f, 'action');
-  const tz = num(f, 'tz');
   const set = (sql: string, ...v: unknown[]) => db().prepare(`UPDATE events SET ${sql} WHERE id = ?`).bind(...v, ev.id).run();
   if (a === 'status') {
     const to = str(f, 'to');
@@ -33,175 +30,382 @@ if (Astro.request.method === 'POST') {
     return Astro.redirect(msg(Astro.url, to === 'draft' ? 'Hidden: only commissioners can see this league.' : 'Status updated.'));
   }
   if (a === 'template') {
-    const t = templateById(str(f, 'template'));
-    if (!t) return Astro.redirect(msg(Astro.url, 'Pick a template.', 'bad'));
-    await set('league_json = ?', JSON.stringify(t.config())); await log(ev.id, user!.id, 'league template', t.id);
-    return Astro.redirect(msg(Astro.url, `Settings replaced with the ${t.label} template.`));
+    // built-in id, or c:<id> for a saved one; tiers and the pool stay unless the template has its own tiers
+    const id = str(f, 'template');
+    let next = null as ReturnType<typeof normalizeLeague> | null, label = '';
+    let pool: { tier: string; mons: string[] }[] = [];
+    if (id.startsWith('c:')) { const t = (await savedTemplates()).find((x) => x.id === id.slice(2)); if (t) { next = { ...t.config, template: id }; label = t.name; pool = t.pool; } }
+    else { const t = templateById(id); if (t) { next = t.config(); label = t.label; } }
+    if (!next) return Astro.redirect(msg(Astro.url, 'Pick a template.', 'bad'));
+    await set('league_json = ?', JSON.stringify(next)); await log(ev.id, user!.id, 'league template', id);
+    // a saved template brings its Pokémon pool too, while the draft hasn't started
+    const d = await getDraft(ev);
+    if (pool.length && d.state.status === 'setup') await saveDraft(ev, { ...d.state, board: next.tiers.map((t) => ({ tier: t.name, mons: pool.find((b) => b.tier === t.name)?.mons ?? [] })) }, d.version);
+    return Astro.redirect(msg(Astro.url, `Loaded ${label}.`));
   }
-  if (a === 'info') {
-    const name = str(f, 'name').slice(0, 80);
-    if (!name) return Astro.redirect(msg(Astro.url, 'Give the league a name.', 'bad'));
-    await set('name = ?, description = ?, rules_url = ?, starts_at = ?', name, str(f, 'description').slice(0, 4000), safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), tz)); // leagues only need a start date (Grant, 14 DEC 2026)
-    await log(ev.id, user!.id, 'info', name);
-    return Astro.redirect(msg(Astro.url, 'Saved.'));
+  if (a === 'savetpl') {
+    const name = str(f, 'tplname').slice(0, 40);
+    if (!name) return Astro.redirect(msg(Astro.url, 'Name the template.', 'bad'));
+    await ensureLeagueExtras();
+    const id = uid();
+    await db().prepare('INSERT INTO league_templates (id, name, config_json, created_by) VALUES (?, ?, ?, ?)').bind(id, name, JSON.stringify({ ...c, template: `c:${id}`, pool: (await getDraft(ev)).state.board }), user!.id).run();
+    await set('league_json = ?', JSON.stringify({ ...c, template: `c:${id}` }));
+    await log(ev.id, user!.id, 'saved template', name);
+    return Astro.redirect(msg(Astro.url, `Saved "${name}". It shows up under Templates when you make a new league.`));
+  }
+  if (a === 'deltpl') {
+    await ensureLeagueExtras();
+    const r = await db().prepare('DELETE FROM league_templates WHERE id = ? AND (created_by = ? OR ? = 1)').bind(str(f, 'id'), user!.id, user!.role === 'admin' ? 1 : 0).run();
+    return Astro.redirect(msg(Astro.url, r.meta.changes ? 'Template deleted.' : 'Only its maker or an admin can delete that template.', r.meta.changes ? 'ok' : 'bad'));
+  }
+  if (a === 'rulesfile') {
+    // same files table and /rules page as tournaments
+    const file = f.get('file');
+    if (!(file instanceof File) || !file.size) return Astro.redirect(msg(Astro.url, 'Choose a file.', 'bad'));
+    if (file.size > 1.5 * 1024 * 1024) return Astro.redirect(msg(Astro.url, 'That file is over 1.5 MB. Export a smaller PDF, or paste a link instead.', 'bad'));
+    const ok = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!ok.includes(file.type)) return Astro.redirect(msg(Astro.url, 'Use a PDF, image, Word or text file.', 'bad'));
+    await db().prepare("DELETE FROM files WHERE event_id = ? AND kind = 'rules'").bind(ev.id).run();
+    await db().prepare("INSERT INTO files (id, event_id, kind, name, type, size, data) VALUES (?, ?, 'rules', ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), ev.id, file.name.slice(0, 120), file.type, file.size, await file.arrayBuffer()).run();
+    await set('rules_url = ?', `${base}/rules`);
+    await log(ev.id, user!.id, 'rules-file', file.name);
+    return Astro.redirect(msg(Astro.url, `Attached ${file.name}.`));
+  }
+  if (a === 'rulesremove') {
+    await db().prepare("DELETE FROM files WHERE event_id = ? AND kind = 'rules'").bind(ev.id).run();
+    if (ev.rules_url === `${base}/rules`) await set("rules_url = ''");
+    return Astro.redirect(msg(Astro.url, 'Rules file removed.'));
   }
   if (a === 'settings') {
-    const tiers = rows(str(f, 'tiers')).map((l) => { const [n, p] = l.split(':'); return { name: n.trim(), points: p === undefined || p.trim() === '' ? null : Number(p) }; });
+    const name = str(f, 'name').slice(0, 80);
+    if (!name) return Astro.redirect(msg(Astro.url, 'Give the league a name.', 'bad'));
+    let wb: Record<string, number> = {};
+    try { wb = JSON.parse(str(f, 'weekBattles') || '{}'); } catch { /* keep none */ }
+    const po = bool(f, 'po');
     const next = normalizeLeague({
-      template: c.template,
-      draft: { style: str(f, 'style'), order: str(f, 'order'), teamSize: num(f, 'teamSize'), teamMin: str(f, 'teamMin') || null, budget: str(f, 'budget') || null, pickSeconds: [num(f, 'pick1') * 60, num(f, 'pick2') * 60], fallback: str(f, 'fallback'), evolutionLine: bool(f, 'evo'), graceHours: num(f, 'grace'), prepDays: num(f, 'prep') },
-      tiers,
-      caps: rows(str(f, 'caps')).map((l) => { const [t, m] = l.split(':'); return { tiers: t.split('/').map((x) => x.trim()), max: Number(m) }; }),
-      slots: rows(str(f, 'slots')).map((l) => { const [t, m] = l.split(':'); return { tier: t.trim(), count: Number(m) }; }),
-      transactions: { freeAgentsSeason: str(f, 'faSeason') || null, freeAgentsWeek: str(f, 'faWeek') || null, stacking: bool(f, 'stack'), tradesSeason: str(f, 'trSeason') || null, tradesUntilWeek: str(f, 'trUntil') || null, tradeTierRange: str(f, 'trRange') || null, holdDays: num(f, 'hold'), noRepeat: bool(f, 'norepeat'), approval: str(f, 'approval') },
-      season: { weeks: str(f, 'weeks') || null, battlesPerWeek: num(f, 'bpw'), changes: c.season.changes, battle: str(f, 'battle'), bring: num(f, 'bring'), pick: num(f, 'pick'), bestOf: num(f, 'bo'), mega: str(f, 'mega'), playoffTeams: num(f, 'playoffs'), divisions: num(f, 'divs') },
+      ...c,
+      draft: { ...c.draft, style: str(f, 'style'), order: str(f, 'order'), teamSize: num(f, 'teamSize'), teamMin: blankNum(f, 'teamMin'), budget: blankNum(f, 'budget'),
+        pickSeconds: [num(f, 'pick1') * 60, num(f, 'pick2') * 60], fallback: str(f, 'fallback'), evolutionLine: bool(f, 'evo'), graceHours: num(f, 'grace'), prepDays: num(f, 'prep') },
+      transactions: { ...c.transactions, tradesSeason: blankNum(f, 'trSeason'), tradesUntilWeek: blankNum(f, 'trUntil'), tradeTierRange: blankNum(f, 'trRange'), approval: str(f, 'approval'), midweekLock: bool(f, 'midweek'),
+        freeAgency: bool(f, 'fa'), freeAgentsSeason: blankNum(f, 'faSeason'), freeAgentsWeek: blankNum(f, 'faWeek'), stacking: bool(f, 'stack') },
+      season: { ...c.season, weeks: blankNum(f, 'weeks'), battlesPerWeek: num(f, 'bpw'), weekBattles: wb, battle: str(f, 'battle'), bring: num(f, 'bring'), pick: num(f, 'pick'), bestOf: num(f, 'bo'),
+        mega: str(f, 'mega'), divisions: num(f, 'divs'), playoffTeams: po ? num(f, 'poTeams') : 0, playoffElim: str(f, 'poElim'), playoffBestOf: num(f, 'poBo') },
       notes: str(f, 'notes'),
     });
-    await set('league_json = ?', JSON.stringify(next)); await log(ev.id, user!.id, 'league settings', '');
-    return Astro.redirect(msg(Astro.url, 'Settings saved.'));
-  }
-  if (a === 'bpwchange' || a === 'bpwremove') {
-    // Mid-season change of battles per week from a given week on (Grant, 14 DEC 2026); earlier weeks keep what they had
-    const wk = num(f, 'from');
-    const changes = c.season.changes.filter((x) => x.fromWeek !== wk);
-    if (a === 'bpwchange') changes.push({ fromWeek: wk, battlesPerWeek: num(f, 'bpw') });
-    const next = normalizeLeague({ ...c, season: { ...c.season, changes } });
-    await set('league_json = ?', JSON.stringify(next)); await log(ev.id, user!.id, 'league settings', a === 'bpwchange' ? `${num(f, 'bpw')} battles a week from week ${wk}` : `removed change from week ${wk}`);
-    return Astro.redirect(msg(Astro.url, a === 'bpwchange' ? `From week ${wk}: ${num(f, 'bpw')} battle${num(f, 'bpw') === 1 ? '' : 's'} a week.` : 'Change removed.'));
+    await set('name = ?, rules_url = ?, starts_at = ?, league_json = ?', name, ev.rules_url === `${base}/rules` && !str(f, 'rules_url') ? ev.rules_url : safeUrl(str(f, 'rules_url')), localToIso(str(f, 'starts'), num(f, 'tz')), JSON.stringify(next));
+    await log(ev.id, user!.id, 'league settings', '');
+    return Astro.redirect(msg(Astro.url, 'Saved.'));
   }
   return Astro.redirect(msg(Astro.url, 'Nothing to do.', 'bad'));
 }
-const teamsN = (await getDraft(ev)).state.teams.length;
-const weeksN = seasonWeeks(c.season, teamsN);
-const nowWeek = weekAt(ev.starts_at);
-const endIso = ev.starts_at && weeksN ? new Date(Date.parse(ev.starts_at) + weeksN * 7 * 864e5).toISOString() : null;
-const lengthLine = weeksN === null ? 'Add teams in the draft room and the season length works itself out.' : `${weeksN} week${weeksN === 1 ? '' : 's'}${c.season.weeks === null ? ` so each of the ${teamsN} teams plays the other ${teamsN - 1} once` : ' (set by hand)'}${endIso ? '; regular season ends around ' : ''}`;
+
+const { state } = await getDraft(ev);
+const teamsN = state.teams.length;
+const saved = await savedTemplates();
+const tplName = c.template.startsWith('c:') ? saved.find((t) => `c:${t.id}` === c.template)?.name ?? 'a saved template' : templateById(c.template)?.label ?? 'Blank';
+const hasFile = ev.rules_url === `${base}/rules`;
+const fileRow = hasFile ? await db().prepare("SELECT name, size FROM files WHERE event_id = ? AND kind = 'rules' ORDER BY created_at DESC LIMIT 1").bind(ev.id).first<{ name: string; size: number }>() : null;
 const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('bad');
-const STATUSES: [string, string][] = [['draft', 'Hidden (draft)'], ['open', 'Open for sign-ups'], ['closed', 'Sign-ups closed'], ['live', 'Season running'], ['done', 'Finished']];
+const STATUSES: [string, string][] = [['draft', 'Hidden'], ['open', 'Sign-ups open'], ['closed', 'Sign-ups closed'], ['live', 'Season running'], ['done', 'Finished']];
+const pool = c.tiers.map((t) => ({ ...t, n: state.board.find((b) => b.tier === t.name)?.mons.length ?? 0 }));
+const poolN = pool.reduce((n, t) => n + t.n, 0);
+// legacy mid-season changes show on the strip as their weeks' values
+const weekVals = Object.fromEntries([...Array(Math.max(seasonWeeks(c.season, teamsN) ?? 0, 0)).keys()].map((i) => [i + 1, bpwIn(c.season, i + 1)]).filter(([w, v]) => v !== c.season.battlesPerWeek && w));
 ---
 <Base title={`${ev.name}: settings`}>
   <EvHead ev={ev} tab="manage" />
   {ok && <p class="notice ok">{ok}</p>}{bad && <p class="notice bad">{bad}</p>}
 
-  <section class="panel" style="margin-bottom:1.5rem">
-    <h2>Status</h2>
-    <form method="post" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+  <section class="panel lg-top">
+    <form method="post" class="lg-status">
       <input type="hidden" name="action" value="status" />
-      {STATUSES.map(([k, label]) => <button class:list={['btn', { primary: ev.status === k }]} name="to" value={k} aria-pressed={ev.status === k}>{label}</button>)}
+      <span class="lg-lbl">Status</span>
+      <div class="lg-seg">{STATUSES.map(([k, label]) => <button class:list={['lg-segb', { on: ev.status === k }]} name="to" value={k} aria-pressed={ev.status === k}>{label}</button>)}</div>
     </form>
-    <p class="soft" style="margin:.6rem 0 0">Hidden leagues are only visible to commissioners. {canUseDraftRoom(user, ev) ? <>The <a href={`${base}/draft`}>draft room</a> is open to you (admins and co-hosts only for now).</> : 'The draft room is being built by the admins first; coaches get it later.'}</p>
+    <div class="lg-tplbar">
+      <span class="lg-lbl">Template</span> <b>{tplName}</b>
+      <details class="lg-menu">
+        <summary class="btn sm2">Load ▾</summary>
+        <form method="post" class="lg-pop" onsubmit="return confirm('Replace the settings with this template? The Pokémon pool keeps any tiers with the same names.')">
+          <input type="hidden" name="action" value="template" />
+          <p class="lg-ph">Built in</p>
+          {TEMPLATES.map((t) => <button class="lg-tp" name="template" value={t.id}><b>{t.label}</b><small>{t.blurb}</small></button>)}
+          {saved.length > 0 && <p class="lg-ph">Saved</p>}
+          {saved.map((t) => <button class="lg-tp" name="template" value={`c:${t.id}`}><b>{t.name}</b><small>{t.by ? `by ${t.by}` : 'saved'}</small></button>)}
+        </form>
+      </details>
+      <details class="lg-menu">
+        <summary class="btn sm2">Save as template</summary>
+        <div class="lg-pop">
+          <form method="post" class="lg-saveform">
+            <input type="hidden" name="action" value="savetpl" />
+            <input class="field" name="tplname" maxlength="40" placeholder="Template name" required aria-label="Template name" />
+            <button class="btn primary sm2">Save</button>
+          </form>
+          <p class="soft lg-tiny">Saves these settings and the Pokémon pool for any new league. Save first if you changed something.</p>
+          {saved.filter((t) => t.created_by === user!.id || user!.role === 'admin').map((t) => <form method="post" class="lg-del" onsubmit="return confirm('Delete this template? Leagues already using it keep their settings.')"><input type="hidden" name="action" value="deltpl" /><input type="hidden" name="id" value={t.id} /><span>{t.name}</span><button class="btn sm2 danger" aria-label={`Delete ${t.name}`}>Delete</button></form>)}
+        </div>
+      </details>
+    </div>
   </section>
 
-  <section class="panel" style="margin-bottom:1.5rem">
-    <h2>During the season</h2>
-    <p class="soft" style="margin-top:0">You can change any setting below at any time; it applies from the next battle. Battles per week can change from a given week on, and earlier weeks keep what they had.{nowWeek > 0 && <> It is week <b>{nowWeek}</b> now ({bpwIn(c.season, nowWeek)} battle{bpwIn(c.season, nowWeek) === 1 ? '' : 's'} a week).</>}</p>
-    <form method="post" class="row" style="gap:.6rem;align-items:end;flex-wrap:wrap">
-      <input type="hidden" name="action" value="bpwchange" />
-      <label>From week <input class="field" type="number" name="from" min="2" max="52" value={Math.max(2, nowWeek + 1)} style="width:5.5rem" /></label>
-      <label>Battles per week <input class="field" type="number" name="bpw" min="1" max="7" value={bpwIn(c.season, nowWeek + 1)} style="width:5.5rem" /></label>
-      <button class="btn primary">Change</button>
-    </form>
-    {c.season.changes.length > 0 && <ul class="chg">{c.season.changes.map((x) => <li>From week {x.fromWeek}: {x.battlesPerWeek} battle{x.battlesPerWeek === 1 ? '' : 's'} a week <form method="post" style="display:inline"><input type="hidden" name="action" value="bpwremove" /><input type="hidden" name="from" value={x.fromWeek} /><button class="btn sm">Remove</button></form></li>)}</ul>}
-    <p class="soft" style="margin:.6rem 0 0">Season length: {lengthLine}{endIso && <b>{fmtDate(endIso)}</b>}{!ev.starts_at && ' (set a start date under League info)'}.</p>
-  </section>
+  <form method="post" class="lg-form" id="lgform">
+    <input type="hidden" name="action" value="settings" /><input type="hidden" name="tz" />
 
-  <form method="post" class="panel form" style="margin-bottom:1.5rem">
-    <h2>League info</h2>
-    <input type="hidden" name="action" value="info" /><input type="hidden" name="tz" />
-    <label>Name <input class="field" name="name" required maxlength="80" value={ev.name} /></label>
-    <label>About <small>shown on the league page</small><textarea class="field" name="description" rows="4" maxlength="4000">{ev.description}</textarea></label>
-    <label>Rules link <small>optional: PDF, Google Doc or Discord post</small><input class="field" name="rules_url" type="url" value={ev.rules_url} placeholder="https://…" /></label>
-    <label style="max-width:20rem">Season starts <small>your local time; the end works itself out</small><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></label>
-    <div><button class="btn primary">Save info</button></div>
+    <section class="panel">
+      <h2>League</h2>
+      <div class="lg-rows">
+        <span class="lg-k">Name</span><div class="lg-v"><input class="field lg-name" name="name" required maxlength="80" value={ev.name} /></div>
+        <span class="lg-k">Season starts</span><div class="lg-v"><input class="field" type="datetime-local" name="starts" data-iso={ev.starts_at ?? ''} /></div>
+      </div>
+    </section>
+
+    <section class="panel" id="draft">
+      <h2>Draft</h2>
+      <div class="lg-opts" role="radiogroup" aria-label="Draft type">
+        {([['points', 'Points', 'Each tier costs points'], ['tiers', 'Tiers', 'Limits per tier'], ['free', 'Any Pokémon', 'No tiers']] as const).map(([v, l, s]) => (
+          <label class="lg-opt"><input type="radio" name="style" value={v} checked={c.draft.style === v || (v === 'free' && c.draft.style === 'auction')} />
+            <span class="lg-oc">
+              <svg viewBox="0 0 40 28" aria-hidden="true">{v === 'points' ? <><ellipse cx="20" cy="22" rx="11" ry="4" /><ellipse cx="20" cy="16" rx="11" ry="4" /><ellipse cx="20" cy="10" rx="11" ry="4" /></> : v === 'tiers' ? <><rect x="6" y="3" width="28" height="6" /><rect x="10" y="11" width="20" height="6" /><rect x="14" y="19" width="12" height="6" /></> : <><rect x="5" y="4" width="8" height="8" /><rect x="16" y="4" width="8" height="8" /><rect x="27" y="4" width="8" height="8" /><rect x="5" y="15" width="8" height="8" /><rect x="16" y="15" width="8" height="8" /><rect x="27" y="15" width="8" height="8" /></>}</svg>
+              <b>{l}</b><small>{s}</small>
+            </span>
+          </label>))}
+      </div>
+      <div class="lg-rows">
+        <span class="lg-k">Team size</span><div class="lg-v"><Step name="teamSize" value={c.draft.teamSize} min={1} max={30} label="Team size" unit="Pokémon" /></div>
+        <span class="lg-k" data-show="points">Points</span><div class="lg-v" data-show="points"><Step name="budget" value={c.draft.budget} min={0} max={100000} step={5} label="Points" unit="to spend" /></div>
+        <span class="lg-k">Order</span><div class="lg-v"><Seg name="order" value={c.draft.order} label="Order" opts={[['snake', 'Snake ⇄'], ['linear', 'Same →'], ['random', 'Random']]} /></div>
+        <span class="lg-k">Pick clock</span><div class="lg-v"><Step name="pick1" value={c.draft.pickSeconds[0] / 60} min={0} max={120} label="Round 1 minutes" unit="min round 1" /><Step name="pick2" value={c.draft.pickSeconds[1] / 60} min={0} max={120} label="Later rounds minutes" unit="min after" /></div>
+        <span class="lg-k">Time runs out</span><div class="lg-v"><Seg name="fallback" value={c.draft.fallback} label="When the clock runs out" opts={[['queue', 'Use their queue'], ['wheel', 'Random pick'], ['skip', 'Skip']]} /></div>
+        <span class="lg-k">Evolutions</span><div class="lg-v"><Tog name="evo" on={c.draft.evolutionLine} label="A pick takes the whole line" /></div>
+      </div>
+      <input type="hidden" name="teamMin" value={c.draft.teamMin ?? ''} />
+    </section>
+
+    <section class="panel" id="pool">
+      <div class="lg-h"><h2>Pokémon pool</h2><a class="btn primary" href={`${base}/pool`}>Open pool builder</a></div>
+      {pool.length ? (
+        <div class="lg-tiers">{pool.map((t, i) => <span class="lg-tc" style={`--h:${(i * 37) % 360}`}><b>{t.name}</b><small>{t.n} Pokémon{t.points !== null && c.draft.style === 'points' ? ` · ${t.points} pts` : ''}{t.max !== null && c.draft.style !== 'free' ? ` · max ${t.max}` : ''}</small></span>)}</div>
+      ) : <p class="soft" style="margin:0">{c.draft.style === 'free' ? 'Any Pokémon can be drafted. Add tiers in the pool builder to limit it.' : 'No tiers yet.'}</p>}
+      {c.caps.length > 0 && <p class="lg-tiny" style="margin:.6rem 0 0">Combined: {c.caps.map((x) => `max ${x.max} from ${x.tiers.join('/')}`).join(', ')}</p>}
+      <p class="soft lg-tiny" style="margin:.6rem 0 0">{poolN} Pokémon in {pool.length} tier{pool.length === 1 ? '' : 's'}.</p>
+    </section>
+
+    <section class="panel" id="trades">
+      <h2>Trades</h2>
+      <div class="lg-rows">
+        <span class="lg-k">Per team<small>empty = no limit</small></span><div class="lg-v"><Step name="trSeason" value={c.transactions.tradesSeason} min={0} max={99} blank="∞" label="Trades per season" unit="a season" /></div>
+        <span class="lg-k">Last week<small>empty = all season</small></span><div class="lg-v"><Step name="trUntil" value={c.transactions.tradesUntilWeek} min={1} max={52} blank="All" label="Last trade week" unit="week" /></div>
+        <span class="lg-k">Tier gap<small>empty = any</small></span><div class="lg-v"><Step name="trRange" value={c.transactions.tradeTierRange} min={0} max={40} blank="Any" label="Most tiers apart" unit="tiers apart, at most" /></div>
+        <span class="lg-k">Approvals</span><div class="lg-v"><Seg name="approval" value={c.transactions.approval} label="Trade approvals" opts={[['none', 'None'], ['commissioner', 'By commissioner']]} /></div>
+        <span class="lg-k">Battle weeks</span><div class="lg-v"><Tog name="midweek" on={c.transactions.midweekLock} label="No trades between a coach's battles in the same week" /></div>
+      </div>
+    </section>
+
+    <section class="panel" id="fa">
+      <div class="lg-h"><h2>Free agency</h2><Tog name="fa" on={c.transactions.freeAgency} label={c.transactions.freeAgency ? 'On' : 'Off'} controls="fabox" /></div>
+      <p class="soft lg-tiny" style="margin:0">Drop a Pokémon, pick up an undrafted one.</p>
+      <div class="lg-rows" id="fabox" style="margin-top:.8rem">
+        <span class="lg-k">Per season<small>empty = no limit</small></span><div class="lg-v"><Step name="faSeason" value={c.transactions.freeAgentsSeason} min={0} max={99} blank="∞" label="Free agents per season" /></div>
+        <span class="lg-k">Per week<small>empty = no limit</small></span><div class="lg-v"><Step name="faWeek" value={c.transactions.freeAgentsWeek} min={0} max={20} blank="∞" label="Free agents per week" /><Tog name="stack" on={c.transactions.stacking} label="Unused ones carry over" /></div>
+        <span class="lg-k">After the draft</span><div class="lg-v"><Step name="grace" value={c.draft.graceHours} min={0} max={168} label="Hours of unlimited free agency" unit="hours unlimited" /></div>
+      </div>
+    </section>
+
+    <section class="panel" id="season">
+      <h2>Season</h2>
+      <div class="lg-rows">
+        <span class="lg-k">Battles a week</span><div class="lg-v"><Step name="bpw" value={c.season.battlesPerWeek} min={1} max={7} label="Battles a week" /></div>
+        <span class="lg-k">Weeks<small>Auto = everyone plays everyone once</small></span><div class="lg-v"><Step name="weeks" value={c.season.weeks} min={1} max={52} blank="Auto" label="Weeks" /><Step name="divs" value={c.season.divisions} min={1} max={8} label="Divisions" unit="division(s)" /></div>
+        <div class="lg-full">
+          <div class="lg-wk" id="wkstrip" data-teams={teamsN} data-legacy={JSON.stringify(weekVals)}></div>
+          <p class="soft lg-tiny" id="wknote" style="margin:.35rem 0 0"></p>
+          <input type="hidden" name="weekBattles" id="weekBattles" value={JSON.stringify(c.season.weekBattles)} />
+        </div>
+        <span class="lg-k">Battles</span><div class="lg-v"><Seg name="battle" value={c.season.battle} label="Battle style" opts={[['singles', 'Singles'], ['doubles', 'Doubles'], ['vgc', 'VGC']]} /></div>
+        <span class="lg-k">Team</span><div class="lg-v"><Step name="bring" value={c.season.bring} min={1} max={6} label="Bring" unit="bring" /><Step name="pick" value={c.season.pick} min={1} max={6} label="Pick" unit="pick" /></div>
+        <span class="lg-k">Best of</span><div class="lg-v"><Seg name="bo" value={c.season.bestOf} label="Best of" opts={[[1, '1'], [3, '3']]} /></div>
+        <span class="lg-k">Megas</span><div class="lg-v"><Seg name="mega" value={c.season.mega} label="Megas" opts={[['allowed', 'Allowed'], ['only', 'Megas, no Tera'], ['banned', 'Banned']]} /></div>
+        <span class="lg-k">Prep time</span><div class="lg-v"><Step name="prep" value={c.draft.prepDays} min={0} max={60} label="Days from draft to week 1" unit="days from draft to week 1" /></div>
+      </div>
+    </section>
+
+    <section class="panel" id="playoffs">
+      <div class="lg-h"><h2>Playoffs</h2><Tog name="po" on={c.season.playoffTeams > 0} label={c.season.playoffTeams > 0 ? 'On' : 'Off'} controls="pobox" /></div>
+      <div id="pobox">
+        <div class="lg-rows">
+          <span class="lg-k">Teams</span><div class="lg-v"><Seg name="poTeams" value={c.season.playoffTeams || 4} label="Playoff teams" id="poteams" opts={[2, 4, 6, 8, 12, 16].map((n) => [n, String(n)])} /></div>
+          <span class="lg-k">Bracket</span><div class="lg-v"><Seg name="poElim" value={c.season.playoffElim} label="Elimination" id="poelim" opts={[['single', 'Single elimination'], ['double', 'Double elimination']]} /></div>
+          <span class="lg-k">Best of</span><div class="lg-v"><Seg name="poBo" value={c.season.playoffBestOf} label="Playoff best of" opts={[[1, '1'], [3, '3']]} /></div>
+        </div>
+        <div class="lg-bk" id="bk" aria-label="Playoff bracket preview"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="rules">
+      <h2>Extra rules</h2>
+      <label class="drop" id="drop" tabindex="0">
+        <input type="file" id="rulesfile" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt" hidden />
+        <span id="droptext">{fileRow ? `${fileRow.name} (${Math.max(1, Math.round(fileRow.size / 1024))} KB) attached. Drop a new file to replace it.` : 'Drop a PDF, image or Word file here, or click to choose (up to 1.5 MB)'}</span>
+      </label>
+      <div class="lg-filebtns">
+        {hasFile && <a class="btn sm2" href={`${base}/rules`} target="_blank" rel="noopener">View file ↗</a>}
+        {hasFile && <button class="btn sm2" form="rmfile" onclick="return confirm('Remove the rules file?')">Remove file</button>}
+      </div>
+      <div class="lg-rows" style="margin-top:.8rem">
+        <span class="lg-k">Or a link</span><div class="lg-v"><input class="field lg-wide" name="rules_url" type="url" value={hasFile ? '' : ev.rules_url} placeholder={hasFile ? 'Using the attached file' : 'Google Doc, Discord post…'} /></div>
+        <span class="lg-k">Short note</span><div class="lg-v"><input class="field lg-wide" name="notes" maxlength="300" value={c.notes} placeholder="Optional, one line on the league page" /></div>
+      </div>
+    </section>
+
+    <div class="lg-save"><button class="btn primary">Save changes</button> <a class="btn" href={base}>League page</a>{canUseDraftRoom(user, ev) && <a class="btn" href={`${base}/draft`}>Draft room</a>}<span class="soft lg-tiny" id="dirty" hidden>Unsaved changes</span></div>
   </form>
-
-  <section class="panel" style="margin-bottom:1.5rem">
-    <h2>Template</h2>
-    <p class="soft" style="margin-top:0">Now using <b>{templateById(c.template)?.label ?? 'custom settings'}</b>. Pick another to replace every setting below with its defaults.</p>
-    <form method="post">
-      <input type="hidden" name="action" value="template" />
-      <div class="tpl">{TEMPLATES.map((t) => <label><input type="radio" name="template" value={t.id} checked={t.id === c.template} /><b>{t.label}</b>{t.source && <span class="src">{t.source}</span>}<small>{t.blurb}</small></label>)}</div>
-      <p style="margin:.8rem 0 0"><button class="btn" onclick="return confirm('Replace all the settings below with this template?')">Use this template</button></p>
-    </form>
-  </section>
-
-  <form method="post" class="panel form">
-    <h2>Rules and settings</h2>
-    <input type="hidden" name="action" value="settings" />
-
-    <h3>Draft</h3>
-    <div class="two">
-      <label>Draft style <select class="field" name="style">{[['points', 'Points budget'], ['cap', 'Tiers with caps'], ['slots', 'Slots per tier'], ['auction', 'Auction'], ['free', 'Free draft']].map(([k, l]) => <option value={k} selected={c.draft.style === k}>{l}</option>)}</select></label>
-      <label>Order <select class="field" name="order">{[['snake', 'Snake'], ['linear', 'Same order every round'], ['random', 'Random every round']].map(([k, l]) => <option value={k} selected={c.draft.order === k}>{l}</option>)}</select></label>
-    </div>
-    <div class="two">
-      <label>Team size <small>maximum</small><input class="field" type="number" name="teamSize" min="1" max="30" value={c.draft.teamSize} /></label>
-      <label>Smallest team <small>blank = everyone drafts the full team</small><input class="field" type="number" name="teamMin" min="1" max="30" value={opt(c.draft.teamMin)} /></label>
-    </div>
-    <label>Budget <small>points or auction money; blank = none</small><input class="field" type="number" name="budget" min="0" value={opt(c.draft.budget)} /></label>
-    <div class="two">
-      <label>Pick clock, round 1 <small>minutes, 0 = no clock</small><input class="field" type="number" name="pick1" min="0" max="120" step="0.5" value={c.draft.pickSeconds[0] / 60} /></label>
-      <label>Pick clock, later rounds <small>minutes</small><input class="field" type="number" name="pick2" min="0" max="120" step="0.5" value={c.draft.pickSeconds[1] / 60} /></label>
-    </div>
-    <label>If the clock runs out <select class="field" name="fallback">{[['queue', "The coach's saved queue"], ['wheel', 'Random Pokémon from the fill-in wheel'], ['skip', 'Skip the pick']].map(([k, l]) => <option value={k} selected={c.draft.fallback === k}>{l}</option>)}</select></label>
-    <label class="check"><input type="checkbox" name="evo" checked={c.draft.evolutionLine} /> Drafting a Pokémon takes its whole evolution line</label>
-    <div class="two">
-      <label>Free-agency grace period <small>hours after the draft</small><input class="field" type="number" name="grace" min="0" max="168" value={c.draft.graceHours} /></label>
-      <label>Prep time before week 1 <small>days</small><input class="field" type="number" name="prep" min="0" max="60" value={c.draft.prepDays} /></label>
-    </div>
-
-    <h3>Tiers</h3>
-    <label>Tier list <small>one per line, "Name" or "Name: points". Which Pokémon sit in each tier is set on the draft board.</small><textarea class="field" name="tiers" rows="6">{tiersText(c)}</textarea></label>
-    <div class="two">
-      <label>Caps <small>one per line, like "S/A/B: 4"</small><textarea class="field" name="caps" rows="3">{capsText(c)}</textarea></label>
-      <label>Slots <small>one per line, like "OU: 3"</small><textarea class="field" name="slots" rows="3">{slotsText(c)}</textarea></label>
-    </div>
-
-    <h3>Free agents and trades</h3>
-    <div class="two">
-      <label>Free agent signings per season <small>blank = no season total</small><input class="field" type="number" name="faSeason" min="0" max="99" value={opt(c.transactions.freeAgentsSeason)} /></label>
-      <label>Free agent signings per week <small>blank = no weekly limit</small><input class="field" type="number" name="faWeek" min="0" max="20" value={opt(c.transactions.freeAgentsWeek)} /></label>
-    </div>
-    <label class="check"><input type="checkbox" name="stack" checked={c.transactions.stacking} /> Unused weekly signings stack</label>
-    <div class="two">
-      <label>Trades per season <small>blank = unlimited</small><input class="field" type="number" name="trSeason" min="0" max="99" value={opt(c.transactions.tradesSeason)} /></label>
-      <label>Trades allowed until week <small>blank = all season</small><input class="field" type="number" name="trUntil" min="1" max="30" value={opt(c.transactions.tradesUntilWeek)} /></label>
-    </div>
-    <div class="two">
-      <label>Traded Pokémon must be within <small>tiers of each other; blank = any</small><input class="field" type="number" name="trRange" min="0" max="40" value={opt(c.transactions.tradeTierRange)} /></label>
-      <label>A new Pokémon is held for <small>days before it can play</small><input class="field" type="number" name="hold" min="0" max="30" value={c.transactions.holdDays} /></label>
-    </div>
-    <label class="check"><input type="checkbox" name="norepeat" checked={c.transactions.noRepeat} /> Nobody may re-sign a Pokémon they dropped or trade one back</label>
-    <label>Approval <select class="field" name="approval">{[['commissioner', 'A commissioner approves every move'], ['automatic', 'Moves that follow the rules go through automatically']].map(([k, l]) => <option value={k} selected={c.transactions.approval === k}>{l}</option>)}</select></label>
-
-    <h3>Season</h3>
-    <div class="two">
-      <label>Weeks <small>leave blank: every team plays every other once</small><input class="field" type="number" name="weeks" min="1" max="52" value={opt(c.season.weeks)} placeholder={weeksN ? `Auto (${weeksN})` : 'Auto'} /></label>
-      <label>Battles per week <input class="field" type="number" name="bpw" min="1" max="7" value={c.season.battlesPerWeek} /></label>
-    </div>
-    <div class="two">
-      <label>Battle style <select class="field" name="battle">{[['singles', 'Singles'], ['doubles', 'Doubles'], ['vgc', 'VGC']].map(([k, l]) => <option value={k} selected={c.season.battle === k}>{l}</option>)}</select></label>
-      <label>Best of <select class="field" name="bo"><option value="1" selected={c.season.bestOf === 1}>1</option><option value="3" selected={c.season.bestOf === 3}>3</option></select></label>
-    </div>
-    <div class="two">
-      <label>Bring <input class="field" type="number" name="bring" min="1" max="6" value={c.season.bring} /></label>
-      <label>Pick <input class="field" type="number" name="pick" min="1" max="6" value={c.season.pick} /></label>
-    </div>
-    <div class="two">
-      <label>Megas <select class="field" name="mega">{[['allowed', 'Allowed'], ['only', 'Megas only (no Terastallizing)'], ['banned', 'Banned']].map(([k, l]) => <option value={k} selected={c.season.mega === k}>{l}</option>)}</select></label>
-      <label>Teams in the playoffs <small>0 = none</small><input class="field" type="number" name="playoffs" min="0" max="32" value={c.season.playoffTeams} /></label>
-    </div>
-    <label>Divisions <input class="field" type="number" name="divs" min="1" max="8" value={c.season.divisions} style="max-width:8rem" /></label>
-    <label>Extra notes <small>shown under the rules on the league page</small><textarea class="field" name="notes" rows="3" maxlength="2000">{c.notes}</textarea></label>
-    <div><button class="btn primary">Save settings</button> <a class="btn" href={base}>View league page</a></div>
-  </form>
+  <form method="post" id="rmfile"><input type="hidden" name="action" value="rulesremove" /></form>
 </Base>
+<style>
+  .lg-top { display: flex; flex-wrap: wrap; gap: .8rem 2rem; align-items: center; margin-bottom: 1.2rem; padding: .8rem 1rem; }
+  .lg-status { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0; }
+  .lg-lbl { font-weight: 600; color: var(--ink-soft); font-size: .88rem; text-transform: uppercase; letter-spacing: .04em; }
+  .lg-segb { padding: .38rem .7rem; border: 0; background: var(--row); color: var(--ink); font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; }
+  .lg-segb:hover { background: var(--petal-deep); } .lg-segb:active { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .25); }
+  .lg-segb:focus-visible { outline: 3px solid #59c4fb; outline-offset: -3px; }
+  .lg-segb.on { background: var(--brick); color: var(--on-brick); }
+  .lg-tplbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .lg-menu { position: relative; }
+  .lg-menu > summary { list-style: none; } .lg-menu > summary::-webkit-details-marker { display: none; }
+  .lg-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: 19rem; max-width: 86vw; max-height: 70vh; overflow: auto; background: var(--card); border: 2px solid var(--ink); padding: .5rem; display: grid; gap: .25rem; box-shadow: 4px 4px 0 rgb(0 0 0 / .25); }
+  .lg-ph { margin: .3rem .2rem 0; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+  .lg-tp { display: grid; text-align: left; gap: .05rem; padding: .4rem .55rem; border: 2px solid transparent; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+  .lg-tp:hover { background: var(--petal-deep); border-color: var(--ink); } .lg-tp:active { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .2); }
+  .lg-tp:focus-visible { outline: 3px solid #59c4fb; outline-offset: -3px; }
+  .lg-tp small { color: var(--ink-soft); }
+  .lg-saveform { display: flex; gap: .4rem; } .lg-saveform .field { flex: 1; padding: .3rem .5rem; }
+  .lg-del { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding-top: .35rem; border-top: 1px solid var(--line); }
+  .lg-tiny { font-size: .85rem; }
+  .lg-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+  .lg-form .panel { min-width: 0; }
+  .lg-form .panel > h2 { margin-bottom: .9rem; }
+  .lg-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem 1rem; margin-bottom: .6rem; }
+  .lg-h h2 { margin: 0; }
+  .lg-name { width: min(26rem, 100%); }
+  .lg-wide { width: min(30rem, 100%); }
+  .lg-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 11rem)); gap: .6rem; margin-bottom: 1.1rem; }
+  .lg-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .lg-oc { display: grid; justify-items: center; gap: .15rem; padding: .7rem .5rem; border: 2px solid var(--ink); background: var(--row); cursor: pointer; text-align: center; height: 100%; box-sizing: border-box; }
+  .lg-oc svg { width: 40px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; }
+  .lg-oc small { color: var(--ink-soft); font-size: .8rem; }
+  .lg-oc:hover { background: var(--petal-deep); }
+  .lg-opt:active .lg-oc { box-shadow: inset 2px 2px 0 rgb(0 0 0 / .25); }
+  .lg-opt input:checked + .lg-oc { background: var(--brick); color: var(--on-brick); }
+  .lg-opt input:checked + .lg-oc small { color: var(--on-brick-soft); }
+  .lg-opt input:focus-visible + .lg-oc { outline: 3px solid #59c4fb; outline-offset: 2px; }
+  .lg-tiers { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .lg-tc { display: grid; padding: .35rem .65rem; border: 2px solid var(--ink); border-left: 8px solid hsl(var(--h) 45% 52%); background: var(--row); }
+  .lg-tc small { color: var(--ink-soft); font-size: .78rem; }
+  .lg-filebtns { display: flex; gap: .4rem; margin-top: .5rem; } .lg-filebtns:empty { display: none; }
+  .lg-save { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .7rem 1rem; background: var(--card); border: 2px solid var(--ink); }
+  @media (max-width: 560px) {
+    .lg-opts { grid-template-columns: repeat(3, 1fr); gap: .35rem; } .lg-oc small { display: none; }
+    .lg-top { padding: .7rem; } .lg-status .lg-seg { width: 100%; } .lg-segb { flex: 1 1 auto; font-size: .82rem; padding: .35rem .45rem; }
+  }
+</style>
 <script>
-  // Fill the date boxes from UTC into the viewer's own time zone (same as the tournament Manage page) and send the offset.
+  import { playoffPlan } from '../../../lib/league';
+  const form = document.getElementById('lgform') as HTMLFormElement;
+  // Date box from UTC into the viewer's own time zone, and send the offset
   document.querySelectorAll<HTMLInputElement>('input[type=hidden][name=tz]').forEach((i) => (i.value = String(new Date().getTimezoneOffset())));
   document.querySelectorAll<HTMLInputElement>('input[data-iso]').forEach((i) => {
     const iso = i.dataset.iso; if (!iso) return;
     const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0');
     i.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
   });
+  const val = (n: string) => (form.elements.namedItem(n) as HTMLInputElement | RadioNodeList | null)?.value ?? '';
+  const fire = (el: Element) => el.dispatchEvent(new Event('input', { bubbles: true }));
+
+  // − / + steppers; − at the lowest value empties a box that allows empty (∞ / Any / Auto)
+  document.querySelectorAll<HTMLElement>('.lg-step').forEach((s) => {
+    const inp = s.querySelector('input')!, min = +s.dataset.min!, max = +s.dataset.max!, step = +s.dataset.step!, blank = !!s.dataset.blank;
+    s.querySelectorAll<HTMLButtonElement>('.lg-sb').forEach((b) => b.addEventListener('click', () => {
+      const d = +b.dataset.d!, cur = inp.value === '' ? null : +inp.value;
+      if (cur === null) inp.value = d > 0 ? String(min) : '';
+      else if (d < 0 && cur <= min) inp.value = blank ? '' : String(min);
+      else inp.value = String(Math.min(max, Math.max(min, cur + d * step)));
+      fire(inp);
+    }));
+  });
+
+  // Switches that show/hide their block, with the On/Off word next to them
+  document.querySelectorAll<HTMLInputElement>('.lg-tog input[data-controls]').forEach((cb) => {
+    const box = document.getElementById(cb.dataset.controls!)!, word = cb.parentElement!.lastElementChild!;
+    const sync = () => { box.hidden = !cb.checked; if (/^(On|Off)$/.test(word.textContent!)) word.textContent = cb.checked ? 'On' : 'Off'; };
+    cb.addEventListener('change', sync); sync();
+  });
+
+  // Points box only for points drafts
+  const style = () => val('style');
+  const syncStyle = () => document.querySelectorAll<HTMLElement>('[data-show]').forEach((el) => (el.hidden = el.dataset.show !== style()));
+  syncStyle();
+
+  // Week strip: one box per week; click to change that week only (cycles 0–3; 0 = week off)
+  const strip = document.getElementById('wkstrip')!, wbIn = document.getElementById('weekBattles') as HTMLInputElement, note = document.getElementById('wknote')!;
+  let wb: Record<string, number> = { ...JSON.parse(strip.dataset.legacy || '{}'), ...JSON.parse(wbIn.value || '{}') };
+  const teams = +strip.dataset.teams!;
+  const bpwOf = (w: number) => wb[w] ?? +val('bpw');
+  const weeksNow = () => { const set = val('weeks'); if (set) return +set; if (teams < 2) return 0; let left = teams - 1, w = 0; while (left > 0 && w < 104) { w++; left -= bpwOf(w); } return w; };
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const drawStrip = () => {
+    const n = weeksNow(), d = +val('bpw');
+    for (const k of Object.keys(wb)) if (wb[k] === d || +k > Math.max(n, 52)) delete wb[k];
+    wbIn.value = JSON.stringify(wb);
+    strip.innerHTML = [...Array(n).keys()].map((i) => { const w = i + 1, v = bpwOf(w); return `<button type="button" data-w="${w}" class="${w in wb ? 'set' : ''} ${v === 0 ? 'off' : ''}" aria-label="Week ${w}: ${v === 0 ? 'off' : `${v} battles`}"><small>Wk ${w}</small><b>${v === 0 ? '–' : v}</b></button>`; }).join('');
+    const start = (form.elements.namedItem('starts') as HTMLInputElement).value;
+    const end = start && n ? new Date(Date.parse(start) + n * 7 * 864e5) : null;
+    note.textContent = n ? `${n} weeks${end ? `, ends ${String(end.getDate()).padStart(2, '0')} ${MON[end.getMonth()]} ${end.getFullYear()}` : ''}. Click a week to change it.` : 'Add teams in the draft room (or set Weeks) to see the weeks.';
+  };
+  strip.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-w]'); if (!b) return;
+    const w = +b.dataset.w!, next = (bpwOf(w) + 1) % 4;
+    if (next === +val('bpw')) delete wb[w]; else wb[w] = next;
+    drawStrip(); dirty(); (strip.querySelector(`button[data-w="${w}"]`) as HTMLButtonElement)?.focus();
+  });
+
+  // Playoff bracket preview from the seed plan
+  const bk = document.getElementById('bk')!;
+  const drawBk = () => {
+    const plan = playoffPlan(+val('poTeams') || 4), names = ['Final', 'Semifinals', 'Quarterfinals'];
+    // round 1 shows only games that are played; a seed with a bye waits in round 2
+    const rounds: string[][][] = [plan.first.filter(([a, b]) => a && b).map(([a, b]) => [`Seed ${a}`, `Seed ${b}`])];
+    let adv = plan.first.map(([a, b]) => (a && b ? 'Winner' : `Seed ${a || b}`));
+    while (adv.length > 1) { const g: string[][] = []; for (let i = 0; i < adv.length; i += 2) g.push([adv[i], adv[i + 1]]); rounds.push(g); adv = g.map(() => 'Winner'); }
+    bk.innerHTML = rounds.map((g, r) => `<div class="rd"><small>${names[rounds.length - r - 1] ?? `Round ${r + 1}`}</small>${g.map(([a, b]) => `<div class="m"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`).join('')
+      + (val('poElim') === 'double' ? '<p class="soft lg-tiny" style="align-self:center;margin:0">+ a losers bracket</p>' : '');
+  };
+
+  // Unsaved changes marker
+  const flag = document.getElementById('dirty')!;
+  const dirty = () => (flag.hidden = false);
+  form.addEventListener('input', (e) => { dirty(); const n = (e.target as HTMLInputElement).name; if (n === 'style') syncStyle(); if (['bpw', 'weeks', 'starts'].includes(n)) drawStrip(); if (['poTeams', 'poElim'].includes(n)) drawBk(); });
+  form.addEventListener('change', (e) => { dirty(); const n = (e.target as HTMLInputElement).name; if (n === 'style') syncStyle(); if (n === 'starts') drawStrip(); if (['poTeams', 'poElim'].includes(n)) drawBk(); });
+  form.addEventListener('submit', () => { flag.hidden = true; window.onbeforeunload = null; });
+  window.onbeforeunload = () => (flag.hidden ? undefined : true);
+  drawStrip(); drawBk(); flag.hidden = true;
+
+  // Rules file: drop on the box (or click) to upload
+  const drop = document.getElementById('drop')!, fileIn = document.getElementById('rulesfile') as HTMLInputElement, dt = document.getElementById('droptext')!;
+  const send = async (file: File) => {
+    if (!flag.hidden && !confirm('Upload now? Unsaved changes on this page will be lost.')) return;
+    dt.textContent = `Uploading ${file.name}…`;
+    const fd = new FormData(); fd.append('action', 'rulesfile'); fd.append('file', file);
+    const r = await fetch(location.pathname, { method: 'POST', body: fd });
+    window.onbeforeunload = null; location.href = r.url;
+  };
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files[0]; if (f) send(f); });
+  drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } });
+  fileIn.addEventListener('change', () => { if (fileIn.files?.[0]) send(fileIn.files[0]); fileIn.value = ''; });
+  // close a template menu when another opens or on outside click
+  document.querySelectorAll<HTMLDetailsElement>('.lg-menu').forEach((d) => d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll<HTMLDetailsElement>('.lg-menu').forEach((o) => o !== d && (o.open = false)); }));
+  document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.lg-menu')) document.querySelectorAll<HTMLDetailsElement>('.lg-menu').forEach((d) => (d.open = false)); });
 </script>

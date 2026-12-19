@@ -3,7 +3,7 @@
 import { REGS, regOption, GAME_NAME, ardexUrl, type Reg } from './regs';
 import { PRESETS } from './rules';
 import { findMon, formLabel } from './dex';
-import { TEMPLATES, templateFacts, describeLeague } from './league';
+import { TEMPLATES, templateFacts, describeLeague, type LeagueConfig } from './league';
 import type { PickItem, PickIcon } from '../components/Picker.astro';
 
 /** One icon per species (Arceus' 18 forms show once), in Pokédex order. */
@@ -73,13 +73,13 @@ export function presetItems(): PickItem[] {
 
 export const regItems = (prefix = ''): PickItem[] => REGS.map((g) => regItem(g, prefix + g.id));
 
-export function templateItems(): PickItem[] {
-  return TEMPLATES.map((t) => {
-    const c = t.config(); const f = templateFacts(c);
-    return {
-      key: t.id, group: 'Templates', label: t.label.replace(/ \(.*\)$/, ''), side: t.source ?? undefined, sub: t.blurb,
-      facts: [['Draft', t.id === 'blank' ? 'You set it up' : f.draft], ['Team', f.team], ['Battles', f.battles], ['Season', f.season]],
-      rows: [['Pokémon', t.id === 's1' ? 'The Season 1 tier list (load it on the draft board after creating)' : 'Whatever you put on the draft board after creating: you choose the Pokémon and their tiers'], ...describeLeague(c)],
-    };
-  });
+export function templateItems(saved: { id: string; name: string; config: LeagueConfig; by: string }[] = []): PickItem[] {
+  const item = (key: string, group: string, label: string, side: string | undefined, sub: string, c: LeagueConfig): PickItem => {
+    const f = templateFacts(c);
+    return { key, group, label, side, sub, facts: [['Draft', f.draft], ['Team', f.team], ['Battles', f.battles], ['Season', f.season]], rows: describeLeague(c) };
+  };
+  return [
+    ...saved.map((t) => item(`c:${t.id}`, 'Saved templates', t.name, t.by || undefined, 'Saved from a league', t.config)),
+    ...TEMPLATES.map((t) => item(t.id, 'Templates', t.label, t.source || undefined, t.blurb, t.config())),
+  ];
 }

@@ -138,6 +138,22 @@ export const runsEvent = (u: User | null, ev: Ev) => !!u && (u.role === 'admin' 
 /** The draft room is for admins and co-hosts added to that league. Creators who are plain hosts, moderators and everyone else never see it (Grant, 09 DEC 2026). */
 export const canUseDraftRoom = (u: User | null, ev: Ev) => !!u && ev.isLeague && (u.role === 'admin' || ev.hosts.includes(u.id));
 
+// Migration 0011 (saved league templates) applies itself on first use, same idea as above.
+let leagueExtras: Promise<void> | null = null;
+export const ensureLeagueExtras = () => (leagueExtras ??= (async () => {
+  try {
+    await E.DB.prepare("CREATE TABLE IF NOT EXISTS league_templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, config_json TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
+    await E.DB.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0011_league_extras.sql')").run().catch(() => {});
+  } catch { leagueExtras = null; }
+})());
+export type SavedTemplate = { id: string; name: string; config: LeagueConfig; pool: { tier: string; mons: string[] }[]; created_by: string; by: string };
+/** Templates people saved from a league's settings (newest first), usable when creating any league. */
+export async function savedTemplates(): Promise<SavedTemplate[]> {
+  await ensureLeagueExtras();
+  const rows = (await db().prepare('SELECT t.id, t.name, t.config_json, t.created_by, COALESCE(u.ign, u.name) AS by FROM league_templates t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.created_at DESC LIMIT 100').all<{ id: string; name: string; config_json: string; created_by: string; by: string | null }>()).results;
+  return rows.map((r) => { const raw = JSON.parse(r.config_json); return { id: r.id, name: r.name, config: normalizeLeague(raw), pool: Array.isArray(raw.pool) ? raw.pool : [], created_by: r.created_by, by: r.by ?? '' }; });
+}
+
 /** The league's draft (created empty the first time it is opened) and its version for saving. */
 export async function getDraft(ev: Ev): Promise<{ state: DraftState; version: number }> {
   await ensureDraftTable();

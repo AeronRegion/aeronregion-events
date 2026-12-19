@@ -1,0 +1,8 @@
+---
+// Joined buttons for one choice (radio inputs underneath, so the form posts without JS). Draft League builder (Grant, 19 DEC 2026).
+interface Props { name: string; value: string | number; opts: [string | number, string][]; label?: string; id?: string }
+const { name, value, opts, label, id } = Astro.props;
+---
+<div class="lg-seg" role="radiogroup" aria-label={label} id={id}>
+  {opts.map(([v, l]) => <label><input type="radio" name={name} value={String(v)} checked={String(v) === String(value)} /><span>{l}</span></label>)}
+</div>

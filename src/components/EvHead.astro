@@ -16,7 +16,7 @@ const shown = ev.status === 'open' && !regOpen(ev) ? 'closed' : ev.status; // pa
 const leagueTabs = [
   ['overview', base, 'Info'],
   ...(canUseDraftRoom(user, ev) ? [['draft', `${base}/draft`, 'Draft room']] : []),
-  ...(runsEvent(user, ev) ? [['manage', `${base}/league`, 'Settings']] : []),
+  ...(runsEvent(user, ev) ? [['manage', `${base}/league`, 'Settings'], ['pool', `${base}/pool`, 'Pool']] : []),
 ];
 
 type Step = { key: string; label: string; href: string | null; state: 'done' | 'now' | 'later' | 'off'; note: string; at?: string | null };

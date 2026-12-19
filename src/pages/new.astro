@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Picker from '../components/Picker.astro';
 import { presetItems, regItems, templateItems } from '../lib/pick';
-import { db, canHost, canApprove, uid, log } from '../lib/server';
+import { db, canHost, canApprove, uid, log, savedTemplates, getDraft, saveDraft } from '../lib/server';
 import { PRESETS, defaultRules } from '../lib/rules';
 import { TEMPLATES, defaultLeague, templateById, templateFacts, describeLeague } from '../lib/league';
 import { REGS, REG_GROUPS, regById, applyReg, regOption, groupLabel } from '../lib/regs';
@@ -24,6 +24,7 @@ if (f0) {
   const tz = num(f0, 'tz');
   const isLeague = leaguesReady && str(f0, 'kind') === 'draft-league';
   const tpl = templateById(str(f0, 'template'));
+  const savedTpl = isLeague && str(f0, 'template').startsWith('c:') ? (await savedTemplates()).find((t) => t.id === str(f0, 'template').slice(2)) ?? null : null;
   if (!name || !slug) error = 'Give the event a name.';
   else {
     // Same name as an older event: add -2, -3 … to the link
@@ -33,9 +34,14 @@ if (f0) {
     if (isLeague) {
       // Draft League: the template's settings are copied into the event and can be edited on its Manage page
       await db().prepare("INSERT INTO events (id, slug, name, rules_json, rules_url, starts_at, reg_closes_at, created_by, kind, league_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft-league', ?)")
-        .bind(id, free, name, JSON.stringify(defaultRules()), safeUrl(str(f0, 'rules_url')), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id, JSON.stringify(defaultLeague(tpl?.id ?? 's2'))).run();
+        .bind(id, free, name, JSON.stringify(defaultRules()), safeUrl(str(f0, 'rules_url')), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id, JSON.stringify(savedTpl ? { ...savedTpl.config, template: `c:${savedTpl.id}` } : defaultLeague(tpl?.id ?? 's2'))).run();
+      if (savedTpl?.pool.length) {
+        const cfg = savedTpl.config;
+        const d = await getDraft({ id, league: cfg } as never); // creates the empty draft row
+        await saveDraft({ id, league: cfg } as never, { ...d.state, board: cfg.tiers.map((t) => ({ tier: t.name, mons: savedTpl.pool.find((b) => b.tier === t.name)?.mons ?? [] })) }, d.version);
+      }
       await log(id, user!.id, 'create', `${name} (draft league)`);
-      return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), 'Draft League created as a draft. Check the settings, then open it to coaches.'));
+      return Astro.redirect(msg(new URL(`/e/${free}/league`, Astro.url), 'Draft League created (hidden). Build the Pokémon pool, check the settings, then open it.'));
     }
     await db().prepare('INSERT INTO events (id, slug, name, rules_json, rules_url, starts_at, reg_closes_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(id, free, name, JSON.stringify(preset.rules()), safeUrl(str(f0, 'rules_url')), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
@@ -56,8 +62,8 @@ if (f0) {
     <label>Name <input class="field" name="name" required maxlength="80" value={f0 ? str(f0, 'name') : ''} placeholder="Alphabet Draw Tournament" /></label>
     {leaguesReady && <div id="tplbox" hidden>
       <p style="margin:0 0 .4rem;font-weight:600">Template</p>
-      <Picker name="template" value="s2" items={templateItems()} id="tplpick" search="Search templates…" />
-      <p class="soft" style="margin:.5rem 0 0">Every number can be changed after. The draft itself is set up by admins first, then opened to coaches.</p>
+      <Picker name="template" value="s2" items={templateItems(leaguesReady ? await savedTemplates() : [])} id="tplpick" search="Search templates…" />
+      <p class="soft" style="margin:.5rem 0 0">Everything can be changed after.</p>
     </div>}
     <div id="fmtbox">
       <p style="margin:0 0 .4rem;font-weight:600">Format</p>
