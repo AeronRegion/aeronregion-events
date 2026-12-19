@@ -55,7 +55,7 @@ const label = (g: Game) => `${team(g.a)?.name ?? '?'} vs ${team(g.b)?.name ?? '?
     <h2>{cur ? 'This week' : `Week ${showWeek}`}</h2>
     <div class="lh-now">
       {thisWeek.map((g) => { const r = res.get(gameKey(g)); return (
-        <button type="button" class="lh-big" disabled={!host} data-g={JSON.stringify({ week: g.week, a: g.a, b: g.b, wa: r?.wa ?? null, wb: r?.wb ?? null, label: label(g) })} aria-label={`${label(g)}${host ? ': enter the score' : ''}`}>
+        <button type="button" class="lh-big" disabled={!host} data-g={JSON.stringify({ week: g.week, a: g.a, b: g.b, wa: r?.wa ?? null, wb: r?.wb ?? null, label: label(g), an: team(g.a)?.name ?? '?', bn: team(g.b)?.name ?? '?' })} aria-label={`${label(g)}${host ? ': enter the score' : ''}`}>
           {[g.a, g.b].map((id, i) => <span class:list={['lh-side', { win: r && (i ? r.wb > r.wa : r.wa > r.wb) }]} style={`--c:${teamColor(state, id)}`}><Avatar ign={team(id)?.coach} cls="lh-av" /><span class="lh-tn"><b>{team(id)?.name}</b><small>{team(id)?.coach}</small></span><span class="lh-sc">{r ? (i ? r.wb : r.wa) : '–'}</span></span>)}
         </button>); })}
     </div>
@@ -85,7 +85,7 @@ const label = (g: Game) => `${team(g.a)?.name ?? '?'} vs ${team(g.b)?.name ?? '?
         <div class:list={['lh-wk', { cur: w === cur }]}>
           <p class="lh-wh"><b>Week {w}</b>{weekStart(w) && <small>{fmtDate(weekStart(w))}</small>}</p>
           {games.filter((g) => g.week === w).map((g) => { const r = res.get(gameKey(g)); return (
-            <button type="button" class="lh-m" disabled={!host} data-g={JSON.stringify({ week: g.week, a: g.a, b: g.b, wa: r?.wa ?? null, wb: r?.wb ?? null, label: label(g) })} aria-label={label(g)}>
+            <button type="button" class="lh-m" disabled={!host} data-g={JSON.stringify({ week: g.week, a: g.a, b: g.b, wa: r?.wa ?? null, wb: r?.wb ?? null, label: label(g), an: team(g.a)?.name ?? '?', bn: team(g.b)?.name ?? '?' })} aria-label={label(g)}>
               {[g.a, g.b].map((id, i) => <span class:list={{ win: r && (i ? r.wb > r.wa : r.wa > r.wb) }} style={`--c:${teamColor(state, id)}`}><i></i>{team(id)?.name}<b>{r ? (i ? r.wb : r.wa) : ''}</b></span>)}
             </button>); })}
         </div>
@@ -133,7 +133,7 @@ const label = (g: Game) => `${team(g.a)?.name ?? '?'} vs ${team(g.b)?.name ?? '?
     let g = null;
     const $ = (id) => document.getElementById(id);
     document.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => {
-      g = JSON.parse(b.dataset.g); const [A, B] = g.label.split(' vs ');
+      g = JSON.parse(b.dataset.g); const A = g.an, B = g.bn;
       $('lhlabel').textContent = `Week ${g.week}: ${g.label}`; $('lhA').textContent = A; $('lhB').textContent = B;
       $('lhwa').value = g.wa ?? ''; $('lhwb').value = g.wb ?? ''; $('lhmsg').classList.remove('bad');
       $('lhclear').hidden = g.wa === null; d.showModal(); $('lhwa').focus();
