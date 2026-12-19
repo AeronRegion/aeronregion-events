@@ -4,7 +4,7 @@ import ProviderIcon from '../components/ProviderIcon.astro';
 import '../styles/global.css';
 import '../styles/events.css';
 import { canHost, isAdmin, canManageUsers } from '../lib/server';
-const { title, description = 'Aeron Region community events and tournaments.' } = Astro.props;
+const { title, description = 'Aeron Region community events and tournaments.', noindex = false } = Astro.props;
 const fullTitle = title ? `${title} | AR Events` : 'AR Events | Aeron Region tournaments';
 const path = Astro.url.pathname;
 const user = Astro.locals.user;
@@ -19,6 +19,7 @@ const on = (p: string) => (p === '/' ? path === '/' || path.startsWith('/e/') : 
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={SITE + path} />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/favicon-512.png" type="image/png" sizes="512x512" />

@@ -7,6 +7,9 @@
   "assets": { "binding": "ASSETS", "directory": "./dist" },
   "observability": { "enabled": true },
   "routes": [{ "pattern": "events.aeronregion.net", "custom_domain": true }],
+  // Battle replays (lib/replaystore.ts): once the R2 bucket "aeronregion-replays" exists, uncomment this; new replays then go to R2
+  // (older ones stay readable from D1). Without it, replays are stored gzipped in D1.
+  // "r2_buckets": [{ "binding": "REPLAYS", "bucket_name": "aeronregion-replays" }],
   "d1_databases": [{ "binding": "DB", "database_name": "aeronregion-events", "database_id": "50d7a0e0-4545-44fd-8178-e5170a2efb70", "migrations_dir": "migrations" }],
   "vars": {
     "SITE_URL": "https://events.aeronregion.net",
@@ -19,5 +22,6 @@
     // ARdex Admin section (dex.aeronregion.net/admin/): AR account ids allowed in, comma separated. Grant only (HMAC / Sparklotix, 03 DEC 2026)
     "DEX_ADMIN_USERS": "204ae8d9-0b66-443c-9307-f3860cddc555"
   }
-  // Secrets (dashboard: Worker > Settings > Variables and Secrets): DISCORD_CLIENT_SECRET, GOOGLE_CLIENT_SECRET
+  // Secrets (dashboard: Worker > Settings > Variables and Secrets): DISCORD_CLIENT_SECRET, GOOGLE_CLIENT_SECRET,
+  // REPLAY_UPLOAD_TOKEN (Bearer token the server mod uses for /api/replays; uploads answer 503 until it is set)
 }

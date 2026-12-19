@@ -1,0 +1,128 @@
+---
+// One recorded battle (Grant, 19 DEC 2026): Showdown replay player + both teams as Showdown paste text.
+// Unlisted: not in the sitemap, noindex; anyone with the link can open it.
+import Base from '../../layouts/Base.astro';
+import Avatar from '../../components/Avatar.astro';
+import When from '../../components/When.astro';
+import { ID_RE, isProtocol, readableLog, setPaste, monName, teamPaste, protocolText, spectatorLog } from '../../lib/replay';
+import { loadReplay, dexNamer } from '../../lib/replaystore';
+import { findMon, boxIcon } from '../../lib/dex';
+import { db } from '../../lib/server';
+
+const id = Astro.params.id ?? '';
+const r = ID_RE.test(id) ? await loadReplay(id) : null;
+if (!r) { Astro.response.status = 404; }
+else Astro.response.headers.set('X-Robots-Tag', 'noindex');
+const ev = r?.event ? await db().prepare("SELECT slug, name FROM events WHERE slug = ? AND status != 'draft'").bind(r.event).first<{ slug: string; name: string }>() : null;
+const proto = r ? isProtocol(r.log) : false;
+const text = !r ? '' : proto ? protocolText(spectatorLog(r.log, r.players)) : readableLog(r, dexNamer).split('== Battle log ==\n')[1] ?? '';
+const isWinner = (name: string) => !!r?.winner && r.winner.toLowerCase() === name.toLowerCase();
+const plist = (name: string) => `/replays?player=${encodeURIComponent(name)}`;
+const title = r ? r.players.map((p) => p.name).join(' vs. ') : 'Replay not found';
+---
+<Base title={r ? `${title} replay` : title} noindex={true} description="Battle replay from the Aeron Region server.">
+  {!r ? (
+    <section>
+      <h1>We can't find that replay</h1>
+      <p style="max-width:56ch">The link may be cut short, or the battle hasn't been uploaded yet.</p>
+      <p class="row"><a class="btn primary" href="/replays">Find a player's battles</a></p>
+    </section>
+  ) : (<>
+    <section class="rhead">
+      <p class="kicker"><a href="/replays">Battle replays</a></p>
+      <h1>{r.players.map((p, i) => <>{i > 0 && <span class="vs">vs.</span>}<a href={plist(p.name)}>{p.name}</a></>)}</h1>
+      <p class="rmeta">
+        {ev && <span><a href={`/e/${ev.slug}/bracket#replays`}>{ev.name}</a></span>}
+        <span>{r.format}</span>
+        {r.endedAt && <span><When iso={r.endedAt} /></span>}
+        {r.winner && <span class="pill done">Winner: {r.winner}</span>}
+        {r.result && <span>{r.result}</span>}
+      </p>
+      <p class="row">
+        <button type="button" class="btn sm2" id="copylink">Copy link</button>
+        <a class="btn sm2" href={`/replays/${id}/log.txt`} download={`battle-${id}.txt`}>Download log (.txt)</a>
+        <a class="btn sm2" href={`/replays/${id}/data.json`}>Raw data (.json)</a>
+      </p>
+    </section>
+
+    {proto ? (
+      <section class="rplayer">
+        <div class="rfwrap"><iframe id="rframe" src={`/replays/${id}/embed`} title="Battle replay" sandbox="allow-scripts" loading="eager"></iframe></div>
+        <p class="soft rnote">Replay player by <a href="https://pokemonshowdown.com/">Pokémon Showdown</a>.</p>
+        <details class="rtext"><summary>Turn-by-turn log</summary><pre class="rlog">{text}</pre></details>
+      </section>
+    ) : (
+      <section class="rplayer">
+        <h2>Battle log</h2>
+        <pre class="rlog">{text || 'No log was recorded for this battle.'}</pre>
+      </section>
+    )}
+
+    <section class="rteams">
+      {r.players.map((p) => (
+        <div class="rteam">
+          <h2><Avatar ign={p.name} cls="hd" /> <a href={plist(p.name)}>{p.name}</a> {isWinner(p.name) && <span class="pill done">Winner</span>}</h2>
+          {p.team.length ? (<>
+            <div class="ricons">{p.team.map((m) => { const d = findMon(monName(m, dexNamer)); return d ? <img src={boxIcon(d)} alt={d.n} title={d.n} width="40" height="30" /> : null; })}</div>
+            <div class="rpaste">
+              <button type="button" class="btn sm2 rcopy" data-copy={teamPaste(p.team, dexNamer)}>Copy team</button>
+              <pre>{p.team.map((m) => setPaste(m, dexNamer)).join('\n\n')}</pre>
+            </div>
+          </>) : <p class="empty">No team was recorded.</p>}
+        </div>
+      ))}
+    </section>
+  </>)}
+</Base>
+
+<style>
+  .rhead h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .45rem; margin-bottom: .35rem; overflow-wrap: anywhere; font-size: clamp(1.7rem, 4.5vw, 2.6rem); line-height: 1.15; }
+  .rhead h1 a { color: inherit; text-decoration: none; }
+  .rhead h1 a:hover { text-decoration: underline; }
+  .rhead .vs { font-family: var(--font-ui); font-weight: 400; font-size: .6em; color: var(--ink-soft); }
+  .rmeta { display: flex; flex-wrap: wrap; gap: .35rem 1rem; align-items: center; margin: 0 0 1rem; color: var(--ink-soft); font-weight: 500; }
+  .rplayer { margin-top: 1.5rem; }
+  .rfwrap { border: 2px solid var(--ink); background: #fff; overflow: hidden; height: 470px; }
+  #rframe { display: block; width: 100%; height: 466px; border: 0; transform-origin: 0 0; }
+  .rnote { font-size: .85rem; margin: .4rem 0 0; }
+  .rtext { margin-top: .9rem; }
+  .rtext > summary { cursor: pointer; font-weight: 600; padding: .35rem 0; }
+  .rtext > summary:focus-visible { outline: 3px solid #59c4fb; outline-offset: 2px; }
+  .rtext .rlog { margin: .4rem 0 0; }
+  .rlog { border: 2px solid var(--ink); background: var(--card); padding: 1rem; max-height: 70vh; overflow: auto; white-space: pre-wrap; font-size: .88rem; }
+  .rteams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.5rem; margin-top: 2rem; }
+  .rteam h2 { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; margin: 0 0 .6rem; overflow-wrap: anywhere; }
+  .rteam h2 a { color: inherit; }
+  .rteam h2 .hd { width: 32px; height: 32px; image-rendering: pixelated; }
+  .ricons { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .5rem; }
+  .ricons img { image-rendering: pixelated; }
+  .rpaste { position: relative; border: 2px solid var(--ink); background: var(--card); }
+  .rpaste pre { margin: 0; padding: .9rem 1rem; font-size: .88rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .rpaste .rcopy { position: absolute; top: .5rem; right: .5rem; }
+</style>
+
+<script>
+  // The sandboxed Showdown frame reports its height; buttons copy without any pop-up.
+  // The Showdown player needs ~660px; narrower screens get the frame at 660px scaled down to fit.
+  const f = document.getElementById('rframe') as HTMLIFrameElement | null;
+  const wrap = f?.parentElement as HTMLElement | null;
+  const NEED = 660;
+  let inner = 466;
+  const fit = () => {
+    if (!f || !wrap) return;
+    const w = wrap.clientWidth, k = w < NEED ? w / NEED : 1;
+    f.style.width = k < 1 ? `${NEED}px` : '100%';
+    f.style.height = `${inner}px`;
+    f.style.transform = k < 1 ? `scale(${k})` : '';
+    wrap.style.height = `${Math.ceil(inner * k)}px`;
+  };
+  addEventListener('message', (e) => {
+    if (!f || e.source !== f.contentWindow || typeof e.data?.replayHeight !== 'number') return;
+    const h = Math.max(300, Math.min(2000, Math.ceil(e.data.replayHeight)));
+    if (h !== inner) { inner = h; fit(); }
+  });
+  addEventListener('resize', fit); fit();
+  const copied = (b: HTMLElement, label: string) => { b.textContent = 'Copied'; setTimeout(() => (b.textContent = label), 1500); };
+  document.getElementById('copylink')?.addEventListener('click', (e) => { navigator.clipboard.writeText(location.href.split('#')[0]); copied(e.currentTarget as HTMLElement, 'Copy link'); });
+  document.querySelectorAll<HTMLElement>('.rcopy').forEach((b) => b.addEventListener('click', () => { navigator.clipboard.writeText(b.dataset.copy ?? ''); copied(b, 'Copy team'); }));
+</script>

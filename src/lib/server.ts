@@ -13,6 +13,7 @@ export type Env = {
   DB: D1Database; SITE_URL: string; ADMIN_DISCORD_IDS: string; ADMIN_EMAILS: string; DEX_ADMIN_USERS?: string;
   DISCORD_CLIENT_ID?: string; DISCORD_CLIENT_SECRET?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string;
   DEV_LOGIN?: string;
+  REPLAY_UPLOAD_TOKEN?: string; REPLAYS?: R2Bucket; // battle replays (lib/replaystore.ts); REPLAYS is optional
 };
 export const E = env as unknown as Env;
 export const db = () => E.DB;

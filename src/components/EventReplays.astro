@@ -1,0 +1,26 @@
+---
+// Recorded battles of one event (the server mod uploads event matches; Grant, 19 DEC 2026). Hidden when there are none.
+import { replaysOfEvent } from '../lib/replaystore';
+import { fmtDate } from '../lib/fmt';
+const { slug } = Astro.props as { slug: string };
+const rows = await replaysOfEvent(slug).catch(() => []);
+const names = (json: string) => { try { return (JSON.parse(json) as { name: string }[]).map((p) => p.name); } catch { return []; } };
+---
+{rows.length > 0 && (
+  <section class="evreplays" id="replays">
+    <h2>Replays</h2>
+    <ul class="evlist">{rows.map((r) => (
+      <li><a class="evc" href={`/replays/${r.id}`}>
+        <time datetime={r.ended_at ?? ''}><span class="d">{r.ended_at ? fmtDate(r.ended_at).slice(0, 6) : '–'}</span><span class="y">{r.ended_at ? r.ended_at.slice(0, 4) : ''}</span></time>
+        <span><span class="nm">{names(r.players).join(' vs. ')}</span><span class="meta">{r.format}{r.result ? ` · ${r.result}` : ''}</span></span>
+        <span class="side">{r.winner ? <span class="win"><span class="wl">Winner</span> {r.winner}</span> : ''}</span>
+        <span class="chev" aria-hidden="true">›</span>
+      </a></li>
+    ))}</ul>
+  </section>
+)}
+<style>
+  .evreplays { margin-top: 2.5rem; }
+  .evreplays .evc { grid-template-columns: 5.5rem minmax(0, 1fr) auto 18px; }
+  .evreplays .nm { overflow-wrap: anywhere; }
+</style>
