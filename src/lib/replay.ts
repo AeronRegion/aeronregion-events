@@ -191,9 +191,17 @@ export const openMatchBetween = (matches: PMatch[], ca: string, cb: string) =>
 
 /**
  * Who sees a replay (verifier, 19 DEC 2026, following the 14 DEC sheet rule): battles linked to an event stay hidden
- * until that event is finished, except from the people running it. Replays without an event show at once.
+ * until that event is finished, except from the people running it. A linked event that was deleted counts as not
+ * finished (only admins and moderators see those). Replays without an event show at once.
  */
-export const replayVisible = (eventStatus: string | null | undefined, runsIt: boolean) => !eventStatus || eventStatus === 'done' || runsIt;
+export const replayVisible = (linked: boolean, eventStatus: string | null | undefined, runsIt: boolean) => !linked || eventStatus === 'done' || runsIt;
+
+/**
+ * The same rule as SQL for lists (r = replays row). Binds: ?2 = viewer's user id ('' when signed out), ?3 = role.
+ * The creator/host tests only run for a signed-in viewer, so a signed-out viewer never matches an event with no creator.
+ */
+export const VISIBLE_SQL = `(r.event_slug IS NULL OR ?3 IN ('admin', 'moderator') OR EXISTS (SELECT 1 FROM events e WHERE e.slug = r.event_slug
+  AND (e.status = 'done' OR (?2 != '' AND (e.created_by = ?2 OR EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = ?2))))))`;
 
 /** The log as a JS string literal that is safe inside <script> (no "</script", "<!--" or line separators). */
 export const scriptString = (text: string) => JSON.stringify(text).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');

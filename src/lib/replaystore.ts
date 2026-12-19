@@ -1,7 +1,7 @@
 // Saving and reading battle replays (runs only on the Worker). Index rows in D1; the battle itself (teams + log)
 // as gzipped JSON in R2 when the REPLAYS bucket is bound, otherwise base64 in D1 (replays.data).
 import { db, E, getEvent, runsEvent, type User } from './server';
-import { nameKey, replayVisible, type Replay } from './replay';
+import { nameKey, replayVisible, VISIBLE_SQL, type Replay } from './replay';
 import { findMon, findItem, findMove, abilities, toId } from './dex';
 import type { Namer } from './replay';
 
@@ -66,13 +66,12 @@ export async function canSeeReplay(id: string, user: User | null): Promise<boole
   await ensureReplayTables();
   const row = await db().prepare('SELECT r.event_slug, e.status FROM replays r LEFT JOIN events e ON e.slug = r.event_slug WHERE r.id = ?').bind(id).first<{ event_slug: string | null; status: string | null }>();
   if (!row) return null;
-  if (replayVisible(row.status, false)) return true;
-  const ev = await getEvent(row.event_slug!);
-  return replayVisible(row.status, !!ev && runsEvent(user, ev));
+  if (replayVisible(!!row.event_slug, row.status, false)) return true;
+  const ev = row.status ? await getEvent(row.event_slug!) : null;
+  // deleted event: only admins and moderators (runsEvent needs the event)
+  return replayVisible(true, row.status, ev ? runsEvent(user, ev) : user?.role === 'admin' || user?.role === 'moderator');
 }
-// SQL filter for lists: no event, a finished event, or one the viewer runs (?2 = user id, ?3 = role)
-const VISIBLE = `(r.event_slug IS NULL OR NOT EXISTS (SELECT 1 FROM events e WHERE e.slug = r.event_slug AND e.status != 'done'
-  AND ?3 NOT IN ('admin', 'moderator') AND COALESCE(e.created_by, '') != ?2 AND NOT EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = ?2)))`;
+const VISIBLE = VISIBLE_SQL;
 
 export const PAGE = 25;
 /** A player's battles, newest first. */

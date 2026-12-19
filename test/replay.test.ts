@@ -55,11 +55,12 @@ test('pairing helpers', () => {
 
 import { replayVisible, scriptString, RateLimit, DROP_LINE } from '../src/lib/replay.ts';
 test('event replays wait for the event to finish (hosts see them early)', () => {
-  assert.equal(replayVisible(null, false), true); // gym league / staff-published
-  assert.equal(replayVisible('live', false), false);
-  assert.equal(replayVisible('closed', false), false);
-  assert.equal(replayVisible('live', true), true);
-  assert.equal(replayVisible('done', false), true);
+  assert.equal(replayVisible(false, null, false), true); // gym league / staff-published
+  assert.equal(replayVisible(true, 'live', false), false);
+  assert.equal(replayVisible(true, 'closed', false), false);
+  assert.equal(replayVisible(true, 'live', true), true);
+  assert.equal(replayVisible(true, 'done', false), true);
+  assert.equal(replayVisible(true, null, false), false); // linked event was deleted
 });
 test('private and HTML lines are never stored', () => {
   const v = validateReplay({ ...body, log: ['|player|p1|A|', '|raw|<img src=x onerror=alert(1)>', '|html|<b>x</b>', '|uhtml|n|<i>', '|request|{}', '|turn|1'] });
@@ -77,4 +78,20 @@ test('rate limit', () => {
   const r = new RateLimit(2, 1000);
   assert.equal(r.take('ip', 0), true); assert.equal(r.take('ip', 1), true); assert.equal(r.take('ip', 2), false);
   assert.equal(r.take('other', 2), true); assert.equal(r.take('ip', 1001), true);
+});
+
+test('list filter SQL: signed-out never matches a creatorless event; deleted events stay hidden', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { VISIBLE_SQL } = await import('../src/lib/replay.ts');
+  const d = new DatabaseSync(':memory:');
+  d.exec(`CREATE TABLE events (id TEXT, slug TEXT, status TEXT, created_by TEXT); CREATE TABLE event_hosts (event_id TEXT, user_id TEXT);
+    CREATE TABLE replays (id TEXT, event_slug TEXT);
+    INSERT INTO events VALUES ('e1','live-nocreator','live',NULL), ('e2','live-mine','live','u1'), ('e3','done-ev','done',NULL), ('e4','live-hosted','live','u9');
+    INSERT INTO event_hosts VALUES ('e4','u2');
+    INSERT INTO replays VALUES ('free',NULL), ('a','live-nocreator'), ('b','live-mine'), ('c','done-ev'), ('d','deleted-ev'), ('e','live-hosted');`);
+  const seen = (uid: string, role: string) => d.prepare(`SELECT r.id FROM replays r WHERE ?1 = ?1 AND ${VISIBLE_SQL} ORDER BY r.id`).all('x', uid, role).map((x: any) => x.id).join(',');
+  assert.equal(seen('', ''), 'c,free');
+  assert.equal(seen('u1', 'player'), 'b,c,free');
+  assert.equal(seen('u2', 'host'), 'c,e,free');
+  assert.equal(seen('u3', 'moderator'), 'a,b,c,d,e,free');
 });
