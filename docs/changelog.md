@@ -163,3 +163,4 @@
 - 19 DEC 2026: Replays: signed-out viewers never see event battles through an event with no creator (list filter fix), and replays whose event was deleted stay hidden (admins and moderators still see them).
 - 19 DEC 2026: Every browser confirm/alert/prompt and the leave-page warning replaced by an in-site box (src/scripts/ask.ts; data-confirm on forms). League settings now autosave like the pool builder (no Save button).
 - 19 DEC 2026: League home rebuilt: week banner, this week's battles, every team's drafted Pokémon, week-by-week schedule with host score entry, standings. Hosts section in league settings; "commissioner" renamed host. Draft room suggestions removed. Rules list drops rules that don't apply (no tier lines in an any-Pokémon draft).
+- 20 DEC 2026: Bracket boxes widen to fit the longest name (pair names were cut off).
