@@ -10,7 +10,7 @@ import { fullyRevealed } from '../../../lib/draw';
 import Avatar from '../../../components/Avatar.astro';
 import Who from '../../../components/Who.astro';
 import { describe } from '../../../lib/rules';
-import { regById, ardexUrl, GAME_NAME, REGS, banEntries } from '../../../lib/regs';
+import { regById, ardexUrl, GAME_NAME, REGS, banEntries, gamePool } from '../../../lib/regs';
 import LC_BASE from '../../../data/lc-base.json';
 import { mons, findMon, boxIcon, artUrl, formLabel, exactLabel } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
@@ -58,7 +58,7 @@ const hostBans = !ev ? [] : ev.rules.team.bans.filter((b) => !regBannedSet.has(b
   return m ? tile(m, exact && forms > 1 ? exactLabel(m) : formLabel(m)) : { label: b.replace(/^=/, ''), icon: '', art: '', href: '#' };
 });
 const notByReg = !ev || !evReg ? [] : (() => {
-  const t = ev.rules.team; const inGame = new Set(REGS.filter((g) => g.game === evReg.game).flatMap((g) => g.pool));
+  const t = ev.rules.team; const inGame = gamePool(evReg.game);
   const nig = new Set(notInGame.map((x) => x.label)); const seen = new Set<string>();
   return mons.filter((m) => m.n === m.b && inGame.has(m.n) && !seen.has(m.b) && (seen.add(m.b), true))
     .filter((m) => !usable(m, t) && !isBanned(m, t.bans.filter((b) => !regBannedSet.has(b.replace(/^=/, '')))) && !nig.has(formLabel(m)))

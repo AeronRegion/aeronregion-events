@@ -22,20 +22,24 @@ const clauses = (sp: boolean, it: boolean) => [sp && 'Species', it && 'Item'].fi
 const groupName = (g: string) => g.replace(/^VGC: /, 'VGC ').replace('Smogon: Pokémon Champions', 'Champions tiers');
 
 export function regItem(g: Reg, key = g.id): PickItem {
+  // Showdown's long tail (sd-, Grant 21 DEC 2026: every Showdown format) shows counts and short ban lists only, so ~270
+  // formats don't put hundreds of thousands of icons in the page; the full lists are on ARdex.
+  const lite = g.id.startsWith('sd-');
   const ban = new Set(g.banned);
-  const allowed = icons(g.pool.filter((n) => !ban.has(n)));
-  const banned = icons(g.banned); const restricted = icons(g.restricted ?? []);
+  const allowedN = lite ? g.pool.filter((n) => !ban.has(n)).length : 0;
+  const allowed = lite ? [] : icons(g.pool.filter((n) => !ban.has(n)));
+  const banned = lite && g.banned.length > 150 ? [] : icons(g.banned); const restricted = icons(g.restricted ?? []);
   const style = g.gameType === 'doubles' ? 'Doubles' : 'Singles';
   return {
     key, group: groupName(g.group), label: regOption(g), side: style,
     sub: [g.group, g.when].filter(Boolean).join(' · '),
     facts: [['Battle', style], ['Team', g.picked ? `Bring ${g.teamSize}, pick ${g.picked}` : `${g.teamSize} Pokémon`], ['Level', String(g.level)],
       ['Clauses', clauses(g.speciesClause, g.itemClause)], ['Restricted', restricted.length ? per(g.restrictedMax) : 'None'],
-      ['Allowed', `${allowed.length.toLocaleString('en-US')} Pokémon from ${(GAME_NAME as any)[g.game] ?? g.game}`]],
+      ['Allowed', `${(lite ? allowedN : allowed.length).toLocaleString('en-US')} Pokémon from ${(GAME_NAME as any)[g.game] ?? g.game}`]],
     grids: [
       ...(restricted.length ? [{ title: 'Restricted', count: String(restricted.length), icons: restricted, open: true }] : []),
-      { title: 'Banned', count: String(banned.length), icons: banned, open: true },
-      { title: 'Allowed', count: String(allowed.length), icons: allowed },
+      ...(banned.length || !lite ? [{ title: 'Banned', count: String(banned.length), icons: banned, open: true }] : []),
+      ...(lite ? [] : [{ title: 'Allowed', count: String(allowed.length), icons: allowed }]),
     ],
     link: ['Full rules on ARdex', ardexUrl(g)],
   };
@@ -71,7 +75,8 @@ export function presetItems(): PickItem[] {
   });
 }
 
-export const regItems = (prefix = ''): PickItem[] => REGS.map((g) => regItem(g, prefix + g.id));
+const regCache = new Map<string, PickItem[]>(); // built once per Worker instance, not on every page view
+export const regItems = (prefix = ''): PickItem[] => { let v = regCache.get(prefix); if (!v) { v = REGS.map((g) => regItem(g, prefix + g.id)); regCache.set(prefix, v); } return v; };
 
 export function templateItems(saved: { id: string; name: string; config: LeagueConfig; by: string }[] = []): PickItem[] {
   const item = (key: string, group: string, label: string, side: string | undefined, sub: string, c: LeagueConfig): PickItem => {

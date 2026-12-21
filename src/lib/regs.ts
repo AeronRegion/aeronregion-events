@@ -5,13 +5,18 @@ import { mons, toId, type Mon } from './dex.ts';
 import { defaultRules, formatLabel, regNames, type Rules } from './rules.ts';
 
 export type Reg = {
-  id: string; group: string; name: string; when: string | null; showdown: string; game: 'sv' | 'champions';
+  id: string; group: string; section: string; order: number; checked: boolean; name: string; when: string | null; showdown: string; game: string;
   gameType: string; level: number; teamSize: number; picked: number | null; speciesClause: boolean; itemClause: boolean;
   restrictedMax: number; restricted: string[]; pool: string[]; megas: string[]; banned: string[]; items: string[]; megaBans: string[];
   banMoves: string[]; banAbilities: string[]; banItems: string[]; rules: string[];
 };
 // 1v1 (bring 3 pick 1) and 2v2 Doubles (bring 4 pick 2) don't fit the event team formats
-export const REGS = ((data as any).formats as Reg[]).filter((r) => !['sm-1v1', 'sm-2v2doubles'].includes(r.id));
+// regs.json stores pool/items as keys into shared `lists`. Every Showdown format with a team builder is listed (Grant, 21 DEC 2026);
+// formats ARdex couldn't check (custom games, Pet Mods with their own dex) are left out here.
+const LISTS = (data as any).lists as Record<string, string[]>;
+export const REGS = ((data as any).formats as any[])
+  .filter((r) => r.checked !== false && !['sm-1v1', 'sm-2v2doubles'].includes(r.id) && !(r.teamSize < 3 || (r.picked && r.picked < 3)))
+  .map((r) => ({ ...r, pool: LISTS[r.pool] ?? r.pool, items: LISTS[r.items] ?? r.items }) as Reg);
 for (const r of REGS) regNames[r.id] = `${r.name} (${r.group})`;
 export const regById = (id: string | undefined) => (id ? REGS.find((r) => r.id === id) ?? null : null);
 export const REG_GROUPS = [...new Set(REGS.map((r) => r.group))];
@@ -27,7 +32,11 @@ export const regOption = (r: Reg) => {
 /** Picker group names with VGC spelled out once. */
 export const groupLabel = (g: string) => g.replace(/^VGC:/, 'VGC (Video Game Championships):');
 export const regLabel = (r: Reg) => `${r.name}${r.group.startsWith('Smogon') ? '' : ` (${r.group.replace('VGC: ', '')})`}`;
-export const GAME_NAME = { sv: 'Scarlet & Violet', champions: 'Pokémon Champions', natdex: 'National Dex' } as const;
+export const GAME_NAME: Record<string, string> = { sv: 'Scarlet & Violet', champions: 'Pokémon Champions', natdex: 'National Dex', gen8: 'Sword & Shield', gen7: 'Sun & Moon / USUM', gen6: 'X & Y / ORAS', gen5: 'Black & White', gen4: 'Diamond, Pearl & Platinum', gen3: 'Ruby, Sapphire & Emerald', gen2: 'Gold & Silver', gen1: 'Red & Blue' };
+
+/** Every Pokémon in any format of that game (cached: ~150 formats share a game, the Worker's CPU time is small). */
+const gameCache = new Map<string, Set<string>>();
+export const gamePool = (game: string) => { let s = gameCache.get(game); if (!s) { s = new Set(); for (const g of REGS) if (g.game === game) for (const n of g.pool) s.add(n); gameCache.set(game, s); } return s; };
 
 // Fast lookups (the Worker checks 1,000+ Pokémon per page)
 const cache = new Map<string, { pool: Set<string>; items: Set<string> }>();
@@ -68,7 +77,7 @@ export function applyReg(r0: Rules, reg: Reg): Rules {
     bans: banEntries(reg), banMoves: [...reg.banMoves], banAbilities: [...reg.banAbilities], banItems: [...reg.banItems, ...reg.megaBans], banOHKO: false,
   };
   r.team.fullSets = r.team.require.item && r.team.require.ability && r.team.require.moves;
-  r.style = reg.group.startsWith('VGC') ? 'vgc' : reg.gameType === 'doubles' ? 'doubles' : 'singles';
+  r.style = /VGC/.test(reg.group) ? 'vgc' : reg.gameType === 'doubles' ? 'doubles' : 'singles';
   r.bring = reg.picked === 4 && reg.teamSize === 6 ? '6p4' : '6v6';
   r.sheets = reg.rules.includes('Open Team Sheets') ? 'open' : 'closed';
   r.format = formatLabel(r);
