@@ -38,5 +38,8 @@ const items = Dex.items.all().filter((i) => i.isNonstandard !== 'CAP').map((i) =
 const moves = Dex.moves.all().filter((m) => !m.isZ && !m.isMax && m.isNonstandard !== 'CAP').map((m) => [m.name, m.type]);
 const abilities = Dex.abilities.all().filter((a) => a.num > 0 && a.isNonstandard !== 'CAP').map((a) => a.name).sort();
 const megaStones = Dex.items.all().filter((i) => i.megaStone).map((i) => i.name);
-writeFileSync('src/data/dex.json', JSON.stringify({ mons, items, moves, abilities, megaStones }));
+// Mega form -> its stone, so a banned stone bans its Mega everywhere (Grant, 23 DEC 2026: Mega Blastoise showed as usable on ARdex in AR Natdex RU)
+const megaStoneOf = {};
+for (const i of Dex.items.all()) if (i.megaStone) for (const m of Object.values(typeof i.megaStone === 'string' ? { x: i.megaStone } : i.megaStone)) megaStoneOf[m] = i.name;
+writeFileSync('src/data/dex.json', JSON.stringify({ mons, items, moves, abilities, megaStones, megaStoneOf }));
 console.log(`${mons.length} Pokémon, ${items.length} items, ${moves.length} moves`);

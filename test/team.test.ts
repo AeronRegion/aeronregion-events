@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkTeam, parseTeam, exportTeam } from '../src/lib/team.ts';
+import { checkTeam, parseTeam, exportTeam, usable } from '../src/lib/team.ts';
 import { PRESETS, normalizeRules } from '../src/lib/rules.ts';
 import { roll, redraw, pick } from '../src/lib/draw.ts';
 import { findMon, letterOf } from '../src/lib/dex.ts';
@@ -225,4 +225,17 @@ test('custom colors: the host can change a Pokémon\'s normal or shiny color for
   assert.ok(checkTeam('Charizard', r, ['Red']).errors.some(col));
   const s = PRESETS.shinycolors.rules(); s.team.size = 1; s.draw.colorOverrides = { Charizard: { s: 'Green' } };
   assert.ok(!checkTeam('Charizard\nShiny: Yes', s, ['Green']).errors.some(col));
+});
+
+test('a Mega whose stone is banned is refused everywhere (ARdex list and submission agree, 23 DEC 2026)', async () => {
+  const { applyReg, regById } = await import('../src/lib/regs.ts');
+  const { defaultRules } = await import('../src/lib/rules.ts');
+  const { findMon } = await import('../src/lib/dex.ts');
+  const r = applyReg(defaultRules(), regById('nd-ru')!) as any;
+  assert.equal(usable(findMon('Blastoise-Mega')!, r.team), false);
+  assert.equal(usable(findMon('Blastoise')!, r.team), true);
+  assert.ok(checkTeam('Blastoise @ Blastoisinite', r, []).issues.some((i) => i.field === 'item'));
+  const h = applyReg(defaultRules(), regById('nd-ru')!) as any; h.team.bans.push('Beedrill-Mega');
+  assert.ok(checkTeam('Beedrill @ Beedrillite', h, []).issues.some((i) => /Beedrill-Mega isn't allowed/.test(i.msg)));
+  assert.ok(!checkTeam('Beedrill @ Beedrillite', r, []).issues.some((i) => i.field === 'item' || i.field === 'species'));
 });

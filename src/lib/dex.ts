@@ -7,6 +7,18 @@ export const items: string[] = data.items;
 export const abilities: string[] = data.abilities;
 const megaStoneIds = new Set((data.megaStones as string[]).map((n) => n.toLowerCase().replace(/[^a-z0-9]/g, '')));
 /** Mega Stones can't be used with Terastallization. */
+/** The Mega Stone a Mega form needs (none for Rayquaza-Mega). */
+export const stoneOf = (megaName: string): string | null => (data as any).megaStoneOf?.[megaName] ?? null;
+/** The Mega this Pokémon becomes holding this stone (Blastoise + Blastoisinite -> Blastoise-Mega), else null. */
+export const megaFor = (m: Mon, item: string | undefined): Mon | null => {
+  if (!item) return null; const id = item.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const all = Object.entries((data as any).megaStoneOf ?? {}) as [string, string][];
+  const fits = all.filter(([, st]) => st.toLowerCase().replace(/[^a-z0-9]/g, '') === id).map(([mega]) => byId.get(toId(mega))).filter((x): x is Mon => !!x && x.b === m.b);
+  if (!fits.length) return null;
+  // the holder's own form decides (Meowstic-F -> Meowstic-F-Mega, Meowstic (M) -> Meowstic-M-Mega, Tatsugiri (Curly) -> Tatsugiri-Curly-Mega); Verifier, 23 DEC 2026
+  const form = m.fo || m.bf;
+  return (form && fits.find((x) => x.n === `${m.b}-${form}-Mega`)) || fits.find((x) => x.n === `${m.b}-Mega`) || fits[0];
+};
 export const isMegaStone = (item: string | undefined) => !!item && megaStoneIds.has(item.toLowerCase().replace(/[^a-z0-9]/g, ''));
 export const moveList = data.moves as [string, string][];
 /** Pokédex colors (the draw pool for color draws) and a swatch for each. */
