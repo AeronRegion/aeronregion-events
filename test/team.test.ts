@@ -239,3 +239,18 @@ test('a Mega whose stone is banned is refused everywhere (ARdex list and submiss
   assert.ok(checkTeam('Beedrill @ Beedrillite', h, []).issues.some((i) => /Beedrill-Mega isn't allowed/.test(i.msg)));
   assert.ok(!checkTeam('Beedrill @ Beedrillite', r, []).issues.some((i) => i.field === 'item' || i.field === 'species'));
 });
+
+test('a Pokémon locked out by banned abilities, items or moves is refused in ARdex and on submission (25 DEC 2026)', async () => {
+  const { applyReg, regById } = await import('../src/lib/regs.ts');
+  const { defaultRules } = await import('../src/lib/rules.ts');
+  const r = applyReg(defaultRules(), regById('nd-ru')!) as any; // Shadow Tag banned
+  assert.equal(usable(findMon('Gengar-Mega')!, r.team), false);
+  assert.ok(checkTeam('Gengar @ Gengarite', r, []).issues.some((i) => i.field === 'item' && /Gengar-Mega/.test(i.msg)));
+  const u = applyReg(defaultRules(), regById('sm-ubers')!) as any;
+  assert.equal(usable(findMon('Zacian-Crowned')!, u.team), true);
+  u.team.banItems.push('Rusted Sword'); u.team.banMoves.push('Secret Sword');
+  assert.equal(usable(findMon('Zacian-Crowned')!, u.team), false);
+  assert.equal(usable(findMon('Zacian')!, u.team), true);
+  assert.ok(checkTeam('Zacian-Crowned', u, []).issues.some((i) => /Rusted Sword is banned/.test(i.msg)));
+  if (findMon('Keldeo-Resolute')) assert.equal(usable(findMon('Keldeo-Resolute')!, u.team), false);
+});

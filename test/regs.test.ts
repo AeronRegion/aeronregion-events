@@ -112,7 +112,8 @@ test('UU events refuse only Mega Latios, Mega Latias and Mega Floette; other Meg
   }
   assert.ok(!usable(findMon('Tyranitar-Mega')!, r.team) && !usable(findMon('Tyranitar')!, r.team), 'banned base keeps its Mega out');
   for (const mega of ['Venusaur-Mega', 'Slowbro-Mega', 'Sableye-Mega', 'Heracross-Mega']) assert.ok(usable(findMon(mega)!, rules('sm-doublesuu').team), `${mega} allowed in UU`);
-  assert.ok(usable(findMon('Gengar-Mega')!, rules('sm-doublesou').team), 'Gengar-Mega unchanged outside UU');
+  assert.ok(usable(findMon('Gengar-Mega')!, rules('sm-ubers').team), 'Gengar-Mega unchanged outside UU (Ubers allows Shadow Tag)');
+  assert.ok(!usable(findMon('Gengar-Mega')!, rules('sm-doublesou').team), 'Gengar-Mega out where Shadow Tag, its only ability, is banned (25 DEC 2026)');
   const o = rules('sm-ou');
   assert.ok(!checkTeam(set('Floette', 'Floettite', 'Flower Veil', ['Light of Ruin']), o, []).errors.some((e) => /Floettite isn't allowed/.test(e)), 'other events are untouched');
 });

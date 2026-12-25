@@ -93,16 +93,29 @@ const BASE_FORMS = new Set(['Pikachu-Cosplay', 'Pikachu-Rock-Star', 'Pikachu-Bel
 export const OLDER_UU_COUNT = OLDER_UU.size;
 export const olderAllowed = (m: Mon, t: Rules['team']) => inUU(t) && OLDER_UU.has(toId(m.n));
 
-const stoneBanned = (mega: string, t: Rules['team']) => { const st = stoneOf(mega); return !!st && (t.banItems ?? []).some((b) => toId(b) === toId(st)); };
+/** Why a Pokémon can't be put on a team under these bans, or null (Grant, 25 DEC 2026: Mega Gengar listed as allowed while Shadow Tag,
+ *  its only ability, is banned; "fix the method"). One rule for every Pokémon, used by usable() (ARdex's list) and checkTeam:
+ *  every ability it can have is banned, its Mega Stone or every item the form needs is banned, or the move the form needs is banned. */
+const idSets = new WeakMap<string[], { n: number; s: Set<string> }>(); // ban lists as id sets, built once per list (Worker CPU: usable() runs ~1500x per event)
+const idSet = (list: string[] | undefined) => { if (!list) return null; let v = idSets.get(list); if (!v || v.n !== list.length) { v = { n: list.length, s: new Set(list.map(toId)) }; idSets.set(list, v); } return v.s; }; // rebuilt when the list grows or shrinks (hosts edit lists in place)
+export const lockedOut = (m: Mon, t: Pick<Rules['team'], 'banAbilities' | 'banItems' | 'banMoves'>): string | null => {
+  const has = (list: string[] | undefined, x: string) => !!idSet(list)?.has(toId(x));
+  if (m.ab.length && m.ab.every((a) => has(t.banAbilities, a))) return m.ab.length === 1 ? `its only ability, ${m.ab[0]}, is banned` : `all of its abilities (${m.ab.join(', ')}) are banned`;
+  const st = /-Mega/.test(m.n) ? stoneOf(m.n) : null;
+  if (st && has(t.banItems, st)) return `${st} is banned`;
+  if (m.ri?.length && m.ri.every((i) => has(t.banItems, i))) return `${m.ri.join(' / ')} ${m.ri.length > 1 ? 'are' : 'is'} banned`;
+  if (m.rm && has(t.banMoves, m.rm)) return `${m.rm} is banned`;
+  return null;
+};
 /** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form. A Mega is usable whenever its base is (Grant, 06 DEC 2026), in every event. */
 export const usable = (m: Mon, t: Rules['team']) => {
   const reg = regById(t.reg);
-  if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n)) return false;
+  if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n) || lockedOut(m, t)) return false;
   // Megas follow their base Pokémon in every event, regulation or not (Grant, 06 DEC 2026: "update the mega to be allowed if the base form is"); form-named ones like Tatsugiri-Curly-Mega use the stored base. Ban the stone to ban a Mega.
   if (inUU(t) && (REMOVED_MEGAS.has(m.n) || UU_OUT.has(m.n))) return false;
   if (inUU(t) && BASE_FORMS.has(m.n)) { const base = findMon(m.b); return !!base && usable(base, t); }
   // ...unless its stone is banned (by the host or the regulation's megaBans): then the Mega isn't usable either, so ARdex and the team check agree (Grant, 23 DEC 2026: Mega Blastoise in AR Natdex RU)
-  if (/-Mega/.test(m.n)) { if (stoneBanned(m.n, t)) return false; const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
+  if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
   return inPool(m, reg) || olderAllowed(m, t) || isBanned(m, t.allow ?? []); // host's "Also allowed" list adds Pokémon outside the regulation
 };
 
@@ -111,8 +124,8 @@ const regBanCache = new Map<string, Set<string>>(); // banEntries scans every Po
 export const hostBans = (t: Rules['team']) => { const reg = regById(t.reg); if (!reg) return t.bans; let own = regBanCache.get(reg.id); if (!own) { own = new Set(banEntries(reg)); regBanCache.set(reg.id, own); } return t.bans.filter((b) => !own!.has(b)); };
 export const bannedByEvent = (m: Mon, t: Rules['team'], hb: string[]): boolean => {
   if (isBanned(m, hb) || (inUU(t) && (REMOVED_MEGAS.has(m.n) || UU_OUT.has(m.n)))) return true;
-  // a Mega whose stone the host banned (not the regulation's own megaBans, which read as "Not in <reg>")
-  if (/-Mega/.test(m.n) && stoneBanned(m.n, t)) { const st = toId(stoneOf(m.n)!); if (!(regById(t.reg)?.megaBans ?? []).some((b) => toId(b) === st)) return true; }
+  // locked out by a host ban (an ability, stone, item or move the regulation itself allows); the regulation's own bans read as "Not in <reg>"
+  if (lockedOut(m, t)) { const reg = regById(t.reg); if (!reg || !lockedOut(m, { banAbilities: reg.banAbilities, banItems: [...reg.banItems, ...reg.megaBans], banMoves: reg.banMoves })) return true; }
   const base = /-Mega/.test(m.n) ? findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null) : inUU(t) && BASE_FORMS.has(m.n) ? findMon(m.b) : null;
   return !!base && base !== m && bannedByEvent(base, t, hb);
 };
@@ -148,7 +161,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     else if (s.ability) set.ability = m.ab.find((a) => toId(a) === toId(s.ability!));
     if (isBanned(m, t.bans)) add(i, 'species', `${m.n} is banned.`);
     else if (reg && (!inPool(m, reg) || inUU(t)) && !usable(m, t)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
-    else if (/-Mega/.test(m.n) && !usable(m, t)) add(i, 'species', `${m.n} isn't allowed in this event.`); // a Mega typed by name whose stone is banned // UU: also Palafin and refused Megas, which are in the pool (audit 08 DEC 2026)
+    else if (lockedOut(m, t)) add(i, 'species', `${m.n} can't be used: ${lockedOut(m, t)}.`); // same rule as ARdex's list // UU: also Palafin and refused Megas, which are in the pool (audit 08 DEC 2026)
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
     if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
     else if (set.item && inUU(t) && REMOVED_STONES.has(toId(set.item))) add(i, 'item', `${m.n}: ${set.item} isn't allowed (its Mega isn't allowed in UU events).`);
