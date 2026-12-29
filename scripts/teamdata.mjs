@@ -5,7 +5,7 @@ import { Dex } from '@pkmn/dex';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const data = JSON.parse(readFileSync('src/data/dex.json', 'utf8'));
-const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites';
+const SPR = 'https://dex.aeronregion.net/sprites';
 const id = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const moves = data.moves; // [name, type]
 const moveIdx = new Map(moves.map(([n], i) => [id(n), i]));
@@ -40,7 +40,7 @@ const formLabel = (m) => {
 };
 const mons = [], learnsets = [];
 for (const m of data.mons) {
-  mons.push([m.n, `${SPR}/pokemon/versions/generation-vii/icons/${m.a}.png`, `${SPR}/pokemon/other/home/${m.a}.png`, m.t.join('/'), m.ab, formLabel(m), Object.values(Dex.species.get(m.n).baseStats), Dex.species.get(m.n).abilities.H ?? '']);
+  mons.push([m.n, `${SPR}/box/${m.a}.png`, `${SPR}/home/${m.a}.webp`, m.t.join('/'), m.ab, formLabel(m), Object.values(Dex.species.get(m.n).baseStats), Dex.species.get(m.n).abilities.H ?? '']);
   learnsets.push(await learn(m.n));
 }
 // ARdex's checked text fixes (src/data/*-effects.json there, PokemonDB/Bulbapedia-checked; Grant, 13 DEC 2026), when

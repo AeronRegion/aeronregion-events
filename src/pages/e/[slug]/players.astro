@@ -123,7 +123,7 @@ const kind = ev.rules.draw.kind;
               </span>;
             })()}</td>}
             <td>
-              {e.sets?.length ? <span class="sprites subs" title="Teams stay hidden here so they can't be spoiled; open the Sheet to see one">{e.sets.map(() => <img src="https://play.pokemonshowdown.com/sprites/substitutes/gen5/substitute.png" alt="Hidden Pokémon" loading="lazy" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png'" />)}</span>
+              {e.sets?.length ? <span class="sprites subs" title="Teams stay hidden here so they can't be spoiled; open the Sheet to see one">{e.sets.map(() => <img src="https://play.pokemonshowdown.com/sprites/substitutes/gen5/substitute.png" alt="Hidden Pokémon" loading="lazy" onerror="this.onerror=null;this.src='https://dex.aeronregion.net/sprites/items/poke-ball.png'" />)}</span>
                 : e.submitted_at ? (host && e.errors?.length ? <span style="color:#b3261e" title={generalProblems(e.errors, ev.rules.team).join('\n')}>{e.errors.length} problem{e.errors.length > 1 ? 's' : ''}</span> : <span>Submitted</span>) : <span class="soft">No team yet</span>}
             </td>
             <td>{access !== 'none' && e.sets?.length ? <a class="btn sm2" href={`${base}/sheet/${e.id}`}>Sheet</a> : ''}</td>

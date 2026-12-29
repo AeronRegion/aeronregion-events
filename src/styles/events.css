@@ -343,26 +343,26 @@ html[data-theme='dark'] svg.br .ln { stroke: var(--ink-soft); opacity: .8; }
 
 /* Type labels: PokéAPI's Scarlet & Violet icons (same as ARdex), via data-type */
 :is(.chip, .ac-t)[data-type] { display: inline-block !important; min-width: 0 !important; max-width: none !important; margin-block: 0 !important; width: 80px !important; height: 16px !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background-color: transparent !important; background-size: contain !important; background-position: center !important; background-repeat: no-repeat !important; color: transparent !important; text-shadow: none !important; font-size: 0 !important; line-height: 16px !important; vertical-align: middle; overflow: hidden; text-decoration: none !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Normal'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/1.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Fighting'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/2.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Flying'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/3.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Poison'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/4.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Ground'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/5.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Rock'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/6.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Bug'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/7.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Ghost'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/8.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Steel'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/9.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Fire'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/10.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Water'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/11.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Grass'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/12.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Electric'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/13.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Psychic'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/14.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Ice'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/15.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Dragon'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/16.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Dark'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/17.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Fairy'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/18.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Stellar'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/19.png) !important; }
-:is(.chip, .tsym, .ac-t)[data-type='Stellar'] { background-image: url(https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/types/generation-ix/scarlet-violet/19.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Normal'] { background-image: url(https://dex.aeronregion.net/sprites/types/1.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Fighting'] { background-image: url(https://dex.aeronregion.net/sprites/types/2.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Flying'] { background-image: url(https://dex.aeronregion.net/sprites/types/3.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Poison'] { background-image: url(https://dex.aeronregion.net/sprites/types/4.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Ground'] { background-image: url(https://dex.aeronregion.net/sprites/types/5.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Rock'] { background-image: url(https://dex.aeronregion.net/sprites/types/6.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Bug'] { background-image: url(https://dex.aeronregion.net/sprites/types/7.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Ghost'] { background-image: url(https://dex.aeronregion.net/sprites/types/8.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Steel'] { background-image: url(https://dex.aeronregion.net/sprites/types/9.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Fire'] { background-image: url(https://dex.aeronregion.net/sprites/types/10.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Water'] { background-image: url(https://dex.aeronregion.net/sprites/types/11.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Grass'] { background-image: url(https://dex.aeronregion.net/sprites/types/12.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Electric'] { background-image: url(https://dex.aeronregion.net/sprites/types/13.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Psychic'] { background-image: url(https://dex.aeronregion.net/sprites/types/14.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Ice'] { background-image: url(https://dex.aeronregion.net/sprites/types/15.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Dragon'] { background-image: url(https://dex.aeronregion.net/sprites/types/16.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Dark'] { background-image: url(https://dex.aeronregion.net/sprites/types/17.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Fairy'] { background-image: url(https://dex.aeronregion.net/sprites/types/18.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Stellar'] { background-image: url(https://dex.aeronregion.net/sprites/types/19.png) !important; }
+:is(.chip, .tsym, .ac-t)[data-type='Stellar'] { background-image: url(https://dex.aeronregion.net/sprites/types/19.png) !important; }
 .chip.small[data-type] { width: 64px !important; height: 13px !important; }
 .panel.band .kv2[style] dd { margin-bottom: .55rem; }
 .prose ul { padding-left: 1.2rem; } .prose li { margin-bottom: .4rem; }

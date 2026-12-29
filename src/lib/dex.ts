@@ -44,15 +44,17 @@ export const findItem = (name: string) => itemIds.get(toId(name)) ?? null;
 export const findMove = (name: string) => moveIds.get(toId(name)) ?? null;
 
 export const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites';
-export const boxIcon = (m: Mon | null) => (m ? `${SPR}/pokemon/versions/generation-vii/icons/${m.a}.png` : '');
-export const artUrl = (m: Mon | null) => (m ? `${SPR}/pokemon/other/home/${m.a}.png` : '');
-export const itemIcon = (item: string) => `${SPR}/items/${item.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`;
+/** Our own copies, served by ARdex (aeronregion-dex scripts/sprites.py): GitHub refuses visitors who load many images (Grant, 29 DEC 2026: images slow). */
+export const OWN = 'https://dex.aeronregion.net/sprites';
+export const boxIcon = (m: Mon | null) => (m ? `${OWN}/box/${m.a}.png` : '');
+export const artUrl = (m: Mon | null) => (m ? `${OWN}/home/${m.a}.webp` : '');
+export const itemIcon = (item: string) => `${OWN}/items/${item.toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`;
 
 export const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 // PokeAPI's own type ids (sprite file names)
 const API_TYPES = ['Normal', 'Fighting', 'Flying', 'Poison', 'Ground', 'Rock', 'Bug', 'Ghost', 'Steel', 'Fire', 'Water', 'Grass', 'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark', 'Fairy'];
 export const typeId = (t: string) => API_TYPES.indexOf(t) + 1;
-export const typeIcon = (t: string) => `${SPR}/types/generation-ix/scarlet-violet/${typeId(t)}.png`;
+export const typeIcon = (t: string) => `${OWN}/types/${typeId(t)}.png`;
 
 /** Restricted = Legendary (incl. sub-legendary), Mythical, Ultra Beast or Paradox. */
 export const isRestricted = (m: Mon) => !!m.g;

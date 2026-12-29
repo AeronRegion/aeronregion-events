@@ -8,6 +8,8 @@ import { mons, findMon, letterOf, MEGA_STONES } from '../../../lib/dex';
 import { fullyRevealed } from '../../../lib/draw';
 import { usable, hostBans, bannedByEvent } from '../../../lib/team';
 import { tmFormats } from '../../../lib/tourneymon';
+import { waitUntil } from 'cloudflare:workers';
+import type { TeamRules } from '../../../lib/rules';
 
 // Which ARdex Teambuilder format's tier list an event sorts by (Grant, 07 DEC 2026: a Doubles UU event must not show Singles tiers like Uber); null = no tier list
 const TIER_FORMAT: Record<string, string> = {
@@ -35,12 +37,42 @@ const dropMegas = (t: { banItems: string[] }, legal: string[], banned: string[])
 const itemMoveBans = (t: { banItems: string[]; banMoves: string[]; banAbilities: string[]; banOHKO?: boolean; gimmicks?: { mega: boolean | null } }) =>
   ({ banItems: [...new Set([...t.banItems, ...(t.gimmicks?.mega === false ? MEGA_STONES : [])])], banMoves: [...new Set([...t.banMoves, ...(t.banOHKO ? OHKO_MOVES : [])])], banAbilities: [...new Set(t.banAbilities)] });
 
+// Speed (Grant, 29 DEC 2026: "why is teambuilder being slow"): this took 0.4 to 1.5 s on every Teambuilder visit.
+/** Allowed and banned Pokémon for a rule set, worked out once per Worker copy (1,257 Pokémon x every event otherwise). */
+const listCache = new Map<string, { legal: string[]; banned: string[] }>();
+const lists = (t: TeamRules) => {
+  const key = JSON.stringify(t); let v = listCache.get(key);
+  if (!v) {
+    const hb = hostBans(t), legal: string[] = [], banned: string[] = [];
+    for (const m of mons) { if (usable(m, t)) legal.push(m.n); else if (bannedByEvent(m, t, hb)) banned.push(m.n); }
+    dropMegas(t, legal, banned);
+    if (listCache.size > 200) listCache.clear();
+    listCache.set(key, v = { legal, banned });
+  }
+  return v;
+};
+/** tourneymon's formats: their site answers slowly, so the last saved copy is sent right away and refreshed behind it when it's over 10 minutes old. */
+const TM_KEY = 'https://events.aeronregion.net/__cache/tm-formats-v1', TM_FRESH = 600_000;
+const buildTm = async () => {
+  const out = (await tmFormats()).map((f) => ({ mine: undefined, ...itemMoveBans(f.rules.team), slug: f.slug, name: f.name, done: false, private: false, tier: TIER_FORMAT[f.reg ?? ''] ?? null, notIn: NOT_IN[f.reg ?? ''] ?? null, ...lists(f.rules.team) }));
+  await (caches as any).default.put(TM_KEY, new Response(JSON.stringify({ at: Date.now(), out }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=86400' } }));
+  return out;
+};
+const tmList = async () => {
+  try {
+    const hit = await (caches as any).default.match(TM_KEY);
+    if (hit) { const { at, out } = await hit.json() as any; if (Date.now() - at > TM_FRESH) waitUntil(buildTm().catch(() => {})); return out as Awaited<ReturnType<typeof buildTm>>; }
+    return await buildTm();
+  } catch { return []; }
+};
+
 const origin = (o: string | null) => (o === DEX_ORIGIN || (E.DEV_LOGIN === '1' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o ?? '')) ? o! : DEX_ORIGIN);
 
 // Private formats (Grant, 14 DEC 2026: "possibly a private format so I can build something through ardex"): a draft event shows up
 // only for the people who run it (creator, its hosts, admins, moderators) when ARdex sends the sign-in cookie.
 export const GET: APIRoute = async ({ request, locals }) => {
   const u = locals.user, staff = u?.role === 'admin' || u?.role === 'moderator';
+  const tm = tmList(); // fetched while the database answers
   const rows = (await db().prepare(`SELECT slug, name, status, starts_at, rules_json FROM events WHERE (status NOT IN ('draft', 'cancelled') OR (status = 'draft' AND (?1 OR created_by = ?2 OR EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = events.id AND h.user_id = ?2)))) ORDER BY status = 'draft' DESC, status = 'done', COALESCE(starts_at, created_at) DESC LIMIT 50`).bind(staff ? 1 : 0, u?.id ?? '').all<any>()).results;
   // The signed-in player's own draws (Grant, 15 DEC 2026: "my account should communicate what I'm able to use"): ARdex limits
   // the Teambuilder list to what their draw allows and marks the ones that must be shiny.
@@ -51,9 +83,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
   const events = rows.map((r) => {
     const rules = normalizeRules(JSON.parse(r.rules_json)), t = rules.team;
     // banned: refused by the event itself (host bans, Mega Latios, Palafin...): ARdex labels them "Banned"; every other refused Pokémon is outside the regulation ("Not in <notIn>") (Grant, 08 DEC 2026)
-    const hb = hostBans(t), legal: string[] = [], banned: string[] = [];
-    for (const m of mons) { if (usable(m, t)) legal.push(m.n); else if (bannedByEvent(m, t, hb)) banned.push(m.n); }
-    dropMegas(t, legal, banned);
+    const { legal, banned } = lists(t);
     let mine: { kind: string; kept: string[]; legal: string[]; shiny: string[] } | undefined;
     const st = myDraws.get(r.slug), d = rules.draw;
     if (st && d.kind !== 'none') {
@@ -67,11 +97,6 @@ export const GET: APIRoute = async ({ request, locals }) => {
     return { mine, ...itemMoveBans(t), slug: r.slug, name: r.status === 'draft' ? `${r.name} (private draft)` : r.name, done: r.status === 'done', private: r.status === 'draft', tier: TIER_FORMAT[t.reg ?? ''] ?? null, notIn: NOT_IN[t.reg ?? ''] ?? null, legal, banned };
   });
   // Running tourneymon tournaments as formats (Grant, 17 DEC 2026: "I just want the reg to build in ardex")
-  for (const f of await tmFormats()) {
-    const t = f.rules.team, hb = hostBans(t), legal: string[] = [], banned: string[] = [];
-    for (const m of mons) { if (usable(m, t)) legal.push(m.n); else if (bannedByEvent(m, t, hb)) banned.push(m.n); }
-    dropMegas(t, legal, banned);
-    events.push({ mine: undefined, ...itemMoveBans(t), slug: f.slug, name: f.name, done: false, private: false, tier: TIER_FORMAT[f.reg ?? ''] ?? null, notIn: NOT_IN[f.reg ?? ''] ?? null, legal, banned });
-  }
+  events.push(...await tm);
   return new Response(JSON.stringify({ events }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': u ? 'private, no-store' : 'public, max-age=300', 'Access-Control-Allow-Origin': origin(request.headers.get('Origin')), 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin, Cookie' } });
 };

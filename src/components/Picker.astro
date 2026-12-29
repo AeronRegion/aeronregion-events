@@ -28,7 +28,7 @@ const enc = (icons: PickIcon[]) => icons.map(([a, n]) => `${a}|${n}`).join(',');
     {items.map((i) => (
       <section class="pk-pane" data-pane={i.key} hidden={i.key !== cur}>
         <div class="pk-head">
-          {i.art && <img src={`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/${i.art}.png`} alt="" width="84" height="84" loading="lazy" onerror="this.remove()" />}
+          {i.art && <img src={`https://dex.aeronregion.net/sprites/home/${i.art}.webp`} alt="" width="84" height="84" loading="lazy" onerror="this.remove()" />}
           <div><h3>{i.label}</h3>{i.sub && <p class="soft">{i.sub}</p>}</div>
           {button && <button class="btn primary pk-use" name={name} value={i.key}>{button}</button>}
         </div>
@@ -46,7 +46,7 @@ const enc = (icons: PickIcon[]) => icons.map(([a, n]) => `${a}|${n}`).join(',');
   </div>
 </div>
 <script>
-  const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/';
+  const SPR = 'https://dex.aeronregion.net/sprites/box/';
   const FB = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'; // Gen 9 and new forms have no box icon: front sprite, like ARdex
   const fill = (el: HTMLElement) => {
     if (el.dataset.done || !el.dataset.ic) return; el.dataset.done = '1';

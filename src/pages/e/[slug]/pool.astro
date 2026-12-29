@@ -153,7 +153,7 @@ const ok = Astro.url.searchParams.get('ok'), bad = Astro.url.searchParams.get('b
   type T = { name: string; points: number | null; max: number | null; mons: string[] };
   type Cap = { tiers: string[]; max: number };
   const D = JSON.parse(document.getElementById('pbdata')!.textContent!) as { dex: [string, string, string[], string, string, number, number][]; pool: T[]; caps: Cap[]; s1: { tier: string; mons: string[] }[]; style: string; locked: boolean };
-  const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/';
+  const SPR = 'https://dex.aeronregion.net/sprites/box/';
   const byName = new Map(D.dex.map((m) => [m[0], m]));
   const key = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
   let tiers: T[] = D.pool.map((t) => ({ ...t, mons: [...t.mons] }));
