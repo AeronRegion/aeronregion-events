@@ -1,0 +1,8 @@
+---
+// Yes / No for each gimmick (New event, Manage). Nothing is chosen when an older event never said.
+import { GIMMICKS, type GimmickSet } from '../lib/rules';
+import Seg from './league/Seg.astro';
+interface Props { g: GimmickSet }
+const { g } = Astro.props;
+---
+<div class="gimpick">{GIMMICKS.map(([k, label]) => <div><span class="sublbl">{label}</span><Seg name={`g_${k}`} label={label} value={g[k] === null ? '' : g[k] ? 'yes' : 'no'} opts={[['yes', 'Yes'], ['no', 'No']]} /></div>)}</div>

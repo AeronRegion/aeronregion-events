@@ -34,6 +34,13 @@ export const mustBeShiny = (m: ColMon, d: ColDraw, kept: string[]) => { const x 
 /** Does the Pokémon fit any of the kept colors? */
 export const colorFits = (m: ColMon, d: ColDraw, kept: string[]) => colorsOf(m, d).some((c) => kept.includes(c));
 
+/** Battle gimmicks, listed Yes / No on every event (Grant, 29 DEC 2026: "so we can know if tera is allowed"). null = an older event that never said. */
+export type GimmickSet = { mega: boolean | null; tera: boolean | null; dynamax: boolean | null };
+export const GIMMICKS: [keyof GimmickSet, string][] = [['mega', 'Mega Evolution'], ['tera', 'Terastallization'], ['dynamax', 'Dynamax']];
+/** Reads the Yes / No buttons; a gimmick the form doesn't have keeps its value. */
+export const formGimmicks = (get: (k: string) => unknown, cur: GimmickSet): GimmickSet =>
+  Object.fromEntries(GIMMICKS.map(([k]) => { const v = get(`g_${k}`); return [k, v === 'yes' ? true : v === 'no' ? false : cur[k]]; })) as GimmickSet;
+
 export type TeamRules = {
   size: number;           // Pokémon per team (6)
   restrictedMax: number;  // Legendary / Mythical / Ultra Beast / Paradox slots (-1 = no limit)
@@ -52,6 +59,7 @@ export type TeamRules = {
   allow?: string[];       // host-allowed Pokémon outside the regulation's game/Pokédex (same syntax as bans; Grant, 09 DEC 2026)
   banOHKO: boolean;       // Fissure, Guillotine, Horn Drill, Sheer Cold
   allowMegas?: boolean;   // no longer read: Megas always follow their base (Grant, 06 DEC 2026)
+  gimmicks: GimmickSet;   // Mega No bans every Mega Stone, Tera No drops Tera types; Dynamax is listed only
   statOver?: number | null; // Statmons: every Pokémon on a team shares one base stat over this number (null = off; Grant, 28 DEC 2026)
   reg?: string;           // regulation/tier id from regs.json: only Pokémon and items in its game/Pokédex are allowed
 };
@@ -93,12 +101,13 @@ export const formatLabel = (r: Pick<Rules, 'style' | 'bring'>) =>
 
 /** Filled in by regs.ts (kept here as names only, so rules.ts doesn't load the regulation data). */
 export const regNames: Record<string, string> = {};
+export const regGimmicks: Record<string, GimmickSet> = {};
 
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 export const defaultRules = (): Rules => ({
   draw: { kind: 'none', count: 2, keep: 2, pool: LETTERS, unique: false, redraw: [], ironSurname: true },
-  team: { size: 6, restrictedMax: -1, bans: [], banMoves: [], banAbilities: [], banItems: [], itemClause: true, speciesClause: true, level: 50, fullSets: true, require: { item: true, ability: true, moves: true, tera: false }, restrictedGroups: ['L', 'M', 'P', 'U'], restrictedExtra: [], banOHKO: false, statOver: null },
+  team: { size: 6, restrictedMax: -1, bans: [], banMoves: [], banAbilities: [], banItems: [], itemClause: true, speciesClause: true, level: 50, fullSets: true, require: { item: true, ability: true, moves: true, tera: false }, restrictedGroups: ['L', 'M', 'P', 'U'], restrictedExtra: [], banOHKO: false, statOver: null, gimmicks: { mega: true, tera: true, dynamax: false } },
   bracket: { type: 'single', bestOf: 3, swissRounds: 0, topCut: 8, seeding: 'random', thirdPlace: false, grandFinalReset: true },
   sheets: 'closed',
   format: 'VGC, bring 6 pick 4',
@@ -175,6 +184,11 @@ export const normalizeRules = (r: any): Rules => {
   if (!r?.team?.require) { const fs = r?.team?.fullSets ?? true; out.team.require = { item: fs, ability: fs, moves: fs, tera: false }; }
   if (!r?.team?.restrictedGroups) out.team.restrictedGroups = ['L', 'M', 'P', 'U'];
   if (!r?.team?.restrictedExtra) out.team.restrictedExtra = [];
+  if (!r?.team?.gimmicks) { // made before the Yes / No setting: the regulation says, or Tera was asked for; otherwise unknown
+    const g = regGimmicks[out.team.reg ?? ''], stones = (out.team.banItems ?? []).filter((x: string) => /ite( [XYZ])?$/.test(x)).length;
+    out.team.gimmicks = r ? { mega: stones < 60 ? true : null, /* most stones banned by hand: the ban list decides, so never an enforced No */ tera: out.team.require.tera ? true : g?.tera ?? null, dynamax: g?.dynamax ?? null } : d.team.gimmicks;
+  }
+  if (out.team.gimmicks.tera === false && out.team.require.tera) out.team.require = { ...out.team.require, tera: false };
   if (r?.team?.statOver === undefined) out.team.statOver = REG_STAT_OVER[out.team.reg ?? ''] ?? null; // Statmons events made before the setting existed
   if (r?.team && r.team.banOHKO === undefined) { // older events listed OHKO moves by name
     const ids = (r.team.banMoves ?? []).map((x: string) => x.toLowerCase());
@@ -222,7 +236,6 @@ export function describe(r: Rules): [string, string][] {
   if (t.bans.length) out.push(['Banned Pokémon', t.bans.map((b) => (b.startsWith('=') ? `${b.slice(1)} (only this form)` : b)).join(', ')]);
   if (t.banMoves.length) out.push(['Banned moves', t.banMoves.join(', ')]);
   if (t.banAbilities.length) out.push(['Banned abilities', t.banAbilities.join(', ')]);
-  out.push(['Megas', UU_REGS.has(t.reg ?? '') ? 'Allowed when the base Pokémon is, except Mega Latios and Mega Floette' : 'Allowed when the base Pokémon is (ban the Mega Stone to ban one)']);
   if (t.banItems?.length) out.push(['Banned items', t.banItems.join(', ')]);
   out.push(['Team sheets', r.sheets === 'closed' ? 'Closed: opponents see your Pokémon only' : r.sheets === 'open' ? 'Open: opponents see full sets' : 'Hidden: only hosts see teams']);
   return out;

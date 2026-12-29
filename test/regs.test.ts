@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { checkTeam, usable } from '../src/lib/team.ts';
 import { defaultRules, describe } from '../src/lib/rules.ts';
 import { regById, applyReg } from '../src/lib/regs.ts';
-import { findMon } from '../src/lib/dex.ts';
+import { findMon, MEGA_STONES } from '../src/lib/dex.ts';
+const usableStones = () => MEGA_STONES.slice(0, 80);
 
 const rules = (id: string) => applyReg(defaultRules(), regById(id)!);
 const set = (name: string, item: string, ability: string, moves = ['Protect']) => `${name} @ ${item}\nAbility: ${ability}\n- ${moves.join('\n- ')}`;
@@ -194,4 +195,27 @@ test('Base stat rule: a Mega is judged with the exact form that Mega Evolves', (
   const errs = (x: string) => checkTeam(x, r, []).errors.filter((e) => !/exactly/.test(e));
   assert.deepEqual(errs('Floette-Eternal @ Floettite'), []);
   assert.ok(errs('Mawile @ Mawilite').length, 'Mawile itself has no stat over 100');
+});
+
+test('Gimmicks: Yes / No on every event (Grant, 29 DEC 2026)', async () => {
+  const { normalizeRules, formGimmicks, PRESETS } = await import('../src/lib/rules.ts');
+  assert.deepEqual(rules('sm-ou').team.gimmicks, { mega: true, tera: true, dynamax: false });
+  assert.equal(rules('nd-ru').team.gimmicks.tera, false, 'Terastal Clause');
+  assert.equal(rules('reg-m-d').team.gimmicks.tera, false, 'Champions has no Tera');
+  assert.equal(rules('sd-gen8vgc2022').team.gimmicks.dynamax, true);
+  assert.equal(rules('sd-gen8ou').team.gimmicks.dynamax, false, 'Dynamax Clause');
+  assert.deepEqual(PRESETS.vgc.rules().team.gimmicks, { mega: true, tera: true, dynamax: false });
+  // events saved before the setting: from the regulation, else unknown (not listed)
+  const old = (team: any) => normalizeRules({ team }).team.gimmicks;
+  assert.deepEqual(old({ reg: 'sd-gen9statmons' }), { mega: true, tera: true, dynamax: false });
+  assert.deepEqual(old({ bans: [] }), { mega: true, tera: null, dynamax: null });
+  const most = usableStones();
+  assert.equal(old({ banItems: most }).mega, null, 'stones banned by hand stay a ban list, not an enforced No');
+  assert.equal(formGimmicks((k) => (k === 'g_tera' ? 'no' : undefined), { mega: true, tera: true, dynamax: null }).tera, false);
+  // Mega No refuses the stone; Tera No drops the Tera line and never asks for one
+  const r = rules('sm-ou'); r.team.gimmicks = { mega: false, tera: false, dynamax: false }; r.team.require = { item: false, ability: false, moves: false, tera: true };
+  const c = checkTeam('Heatran @ Heatranite\nTera Type: Grass\n\nGarchomp @ Leftovers\nTera Type: Fire', r, []);
+  assert.ok(c.errors.some((e) => /Heatranite isn't allowed \(Mega Evolution is off/.test(e)), c.errors.join('; '));
+  assert.ok(!c.errors.some((e) => /Tera/.test(e)) && c.sets.every((s) => !s.tera));
+  assert.ok(!usable(findMon('Heatran-Mega')!, r.team) && usable(findMon('Heatran')!, r.team));
 });

@@ -19,6 +19,7 @@ export const POST: APIRoute = async ({ locals }) => {
     let slug = slugify(t.name), n = 1;
     while (await db().prepare('SELECT 1 FROM events WHERE slug = ?').bind(slug).first()) slug = `${slugify(t.name).slice(0, 44)}-${++n}`;
     const r = defaultRules();
+    r.team.gimmicks = { mega: null, tera: null, dynamax: null }; // Challonge doesn't say, so nothing is listed
     const vgc = /vgc|reg/i.test(t.name), doubles = t.teams || /double|multibattle/i.test(t.name);
     r.style = vgc ? 'vgc' : doubles ? 'doubles' : 'singles'; r.bring = vgc ? '6p4' : '6v6'; r.format = formatLabel(r);
     r.bracket = { ...r.bracket, type: t.type, seeding: 'signup', grandFinalReset: true };

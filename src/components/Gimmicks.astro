@@ -1,0 +1,8 @@
+---
+// The same Yes / No listing on every event and league page (Grant, 29 DEC 2026: "standardize the listing").
+import { GIMMICKS, type GimmickSet } from '../lib/rules';
+interface Props { g: GimmickSet }
+const { g } = Astro.props;
+const list = GIMMICKS.filter(([k]) => g[k] !== null);
+---
+<dl class="gims">{list.map(([k, label]) => <div><dt>{label}</dt><dd class:list={[g[k] ? 'yes' : 'no']}>{g[k] ? 'Yes' : 'No'}</dd></div>)}</dl>

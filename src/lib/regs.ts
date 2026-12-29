@@ -2,7 +2,7 @@
 // src/data/regs.json is written by ARdex's scripts/regs.mjs from Showdown's own rules; ARdex shows the same data at /formats/.
 import data from '../data/regs.json' with { type: 'json' };
 import { mons, toId, type Mon } from './dex.ts';
-import { defaultRules, formatLabel, regNames, REG_STAT_OVER, type Rules } from './rules.ts';
+import { defaultRules, formatLabel, regNames, regGimmicks, REG_STAT_OVER, type Rules } from './rules.ts';
 
 export type Reg = {
   id: string; group: string; section: string; order: number; checked: boolean; name: string; when: string | null; showdown: string; game: string;
@@ -18,6 +18,12 @@ export const REGS = ((data as any).formats as any[])
   .filter((r) => r.checked !== false && !['sm-1v1', 'sm-2v2doubles'].includes(r.id) && !(r.teamSize < 3 || (r.picked && r.picked < 3)))
   .map((r) => ({ ...r, pool: LISTS[r.pool] ?? r.pool, items: LISTS[r.items] ?? r.items }) as Reg);
 for (const r of REGS) regNames[r.id] = `${r.name} (${r.group})`;
+// Gimmicks from the game and its clauses. Megas follow their base in every regulation (Grant, 06 DEC 2026), so Mega starts as Yes everywhere.
+for (const r of REGS) regGimmicks[r.id] = {
+  mega: true,
+  tera: (r.game === 'sv' || r.game === 'natdex') && !r.id.startsWith('sd-gen8') && !r.rules.includes('Terastal Clause'),
+  dynamax: r.id.startsWith('sd-gen8') && !/bdsp/.test(r.id) && !r.rules.includes('Dynamax Clause'),
+};
 export const regById = (id: string | undefined) => (id ? REGS.find((r) => r.id === id) ?? null : null);
 export const REG_GROUPS = [...new Set(REGS.map((r) => r.group))];
 /** What the short names stand for, shown next to them in pickers (Grant, 06 DEC 2026: "LC - Little Cup"). */
@@ -73,9 +79,10 @@ export function applyReg(r0: Rules, reg: Reg): Rules {
   r.team = {
     ...d, require: r0.team.require ?? d.require, reg: reg.id,
     size: reg.teamSize, level: reg.level, speciesClause: r0.team.speciesClause ?? true, itemClause: r0.team.itemClause ?? true,
-    restrictedMax: reg.restrictedMax, restrictedGroups: [], restrictedExtra: reg.restricted.map((n) => `=${n}`), restrictedExclude: [], statOver: REG_STAT_OVER[reg.id] ?? null,
+    restrictedMax: reg.restrictedMax, restrictedGroups: [], restrictedExtra: reg.restricted.map((n) => `=${n}`), restrictedExclude: [], statOver: REG_STAT_OVER[reg.id] ?? null, gimmicks: { ...regGimmicks[reg.id] },
     bans: banEntries(reg), banMoves: [...reg.banMoves], banAbilities: [...reg.banAbilities], banItems: [...reg.banItems, ...reg.megaBans], banOHKO: false,
   };
+  if (!r.team.gimmicks.tera) r.team.require = { ...r.team.require, tera: false };
   r.team.fullSets = r.team.require.item && r.team.require.ability && r.team.require.moves;
   r.style = /VGC/.test(reg.group) ? 'vgc' : reg.gameType === 'doubles' ? 'doubles' : 'singles';
   r.bring = reg.picked === 4 && reg.teamSize === 6 ? '6p4' : '6v6';

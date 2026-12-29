@@ -4,7 +4,7 @@ import type { APIRoute } from 'astro';
 import { db, E } from '../../../lib/server';
 import { DEX_ORIGIN } from '../../../lib/teamsync';
 import { normalizeRules, colorFits, mustBeShiny, OHKO_MOVES } from '../../../lib/rules';
-import { mons, findMon, letterOf } from '../../../lib/dex';
+import { mons, findMon, letterOf, MEGA_STONES } from '../../../lib/dex';
 import { fullyRevealed } from '../../../lib/draw';
 import { usable, hostBans, bannedByEvent } from '../../../lib/team';
 import { tmFormats } from '../../../lib/tourneymon';
@@ -32,8 +32,8 @@ const dropMegas = (t: { banItems: string[] }, legal: string[], banned: string[])
   if (!megasOff(t)) return;
   for (let i = legal.length - 1; i >= 0; i--) if (/-Mega/.test(legal[i]) && !/^Rayquaza/.test(legal[i])) banned.push(...legal.splice(i, 1));
 };
-const itemMoveBans = (t: { banItems: string[]; banMoves: string[]; banAbilities: string[]; banOHKO?: boolean }) =>
-  ({ banItems: [...new Set(t.banItems)], banMoves: [...new Set([...t.banMoves, ...(t.banOHKO ? OHKO_MOVES : [])])], banAbilities: [...new Set(t.banAbilities)] });
+const itemMoveBans = (t: { banItems: string[]; banMoves: string[]; banAbilities: string[]; banOHKO?: boolean; gimmicks?: { mega: boolean | null } }) =>
+  ({ banItems: [...new Set([...t.banItems, ...(t.gimmicks?.mega === false ? MEGA_STONES : [])])], banMoves: [...new Set([...t.banMoves, ...(t.banOHKO ? OHKO_MOVES : [])])], banAbilities: [...new Set(t.banAbilities)] });
 
 const origin = (o: string | null) => (o === DEX_ORIGIN || (E.DEV_LOGIN === '1' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o ?? '')) ? o! : DEX_ORIGIN);
 

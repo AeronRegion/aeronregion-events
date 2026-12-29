@@ -98,7 +98,8 @@ export const olderAllowed = (m: Mon, t: Rules['team']) => inUU(t) && OLDER_UU.ha
  *  every ability it can have is banned, its Mega Stone or every item the form needs is banned, or the move the form needs is banned. */
 const idSets = new WeakMap<string[], { n: number; s: Set<string> }>(); // ban lists as id sets, built once per list (Worker CPU: usable() runs ~1500x per event)
 const idSet = (list: string[] | undefined) => { if (!list) return null; let v = idSets.get(list); if (!v || v.n !== list.length) { v = { n: list.length, s: new Set(list.map(toId)) }; idSets.set(list, v); } return v.s; }; // rebuilt when the list grows or shrinks (hosts edit lists in place)
-export const lockedOut = (m: Mon, t: Pick<Rules['team'], 'banAbilities' | 'banItems' | 'banMoves'>): string | null => {
+export const lockedOut = (m: Mon, t: Pick<Rules['team'], 'banAbilities' | 'banItems' | 'banMoves'> & { gimmicks?: Rules['team']['gimmicks'] }): string | null => {
+  if (t.gimmicks?.mega === false && /-Mega/.test(m.n)) return 'Mega Evolution is off in this event';
   const has = (list: string[] | undefined, x: string) => !!idSet(list)?.has(toId(x));
   if (m.ab.length && m.ab.every((a) => has(t.banAbilities, a))) return m.ab.length === 1 ? `its only ability, ${m.ab[0]}, is banned` : `all of its abilities (${m.ab.join(', ')}) are banned`;
   const st = /-Mega/.test(m.n) ? stoneOf(m.n) : null;
@@ -171,7 +172,8 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     else if (reg && (!inPool(m, reg) || inUU(t)) && !usable(m, t)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
     else if (lockedOut(m, t)) add(i, 'species', `${m.n} can't be used: ${lockedOut(m, t)}.`); // same rule as ARdex's list // UU: also Palafin and refused Megas, which are in the pool (audit 08 DEC 2026)
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
-    if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
+    if (t.gimmicks?.mega === false && isMegaStone(set.item)) add(i, 'item', `${m.n}: ${set.item} isn't allowed (Mega Evolution is off in this event).`);
+    else if (set.item && (t.banItems ?? []).some((b) => toId(b) === toId(set.item!))) add(i, 'item', `${m.n}: ${set.item} is banned.`);
     else if (set.item && inUU(t) && REMOVED_STONES.has(toId(set.item))) add(i, 'item', `${m.n}: ${set.item} isn't allowed (its Mega isn't allowed in UU events).`);
     else if (set.item && reg && !itemInGame(set.item, reg) && !isMegaStone(set.item)) add(i, 'item', `${m.n}: ${set.item} isn't in ${GAME_NAME[reg.game]} for ${reg.name}.`);
     // the Mega it turns into must be usable too (a host can ban "Blastoise-Mega" by name without banning the stone), so this matches ARdex's list (Grant, 23 DEC 2026)
@@ -181,7 +183,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (req.item && !set.item && !set.noItem) add(i, 'item', `${m.n}: add its item.`);
     if (req.ability && !set.ability) add(i, 'ability', `${m.n}: add its ability.`);
     if (req.moves && !set.moves.length) add(i, 'move', `${m.n}: add its moves.`);
-    if (isMegaStone(set.item)) delete set.tera; // a Mega Stone holder can't Terastallize
+    if (t.gimmicks?.tera === false || isMegaStone(set.item)) delete set.tera; // Tera is off (pasted sets still carry a Tera line, so it's dropped, not refused), or a Mega Stone holder can't Terastallize
     else if (req.tera && !set.tera) add(i, 'tera', `${m.n}: add its Tera type.`);
     if (set.moves.length > 4) add(i, 'move', `${m.n} has more than 4 moves.`);
     // Draw restriction
@@ -258,7 +260,7 @@ export function generalProblems(errors: string[], t?: { banMoves?: string[]; ban
     if (/can't have /.test(m)) return "Ability the Pokémon can't have";
     if (/doesn't start with|type\.$|in the Pokédex, not/.test(m)) return "Pokémon outside the player's draw";
     if (/isn't allowed in /.test(m)) return 'Pokémon not allowed in the regulation';
-    if (/isn't in .* for |its Mega isn't allowed/.test(m)) return 'Item not allowed in the regulation';
+    if (/isn't in .* for |its Mega isn't allowed|Mega Evolution is off/.test(m)) return 'Item not allowed in the regulation';
     const b = m.match(/^[^:]+: (.+) is banned\.$/);
     if (b) return has(t?.banMoves, b[1]) || /OHKO/i.test(m) ? 'Banned move' : has(t?.banItems, b[1]) ? 'Banned item' : has(t?.banAbilities, b[1]) ? 'Banned ability' : 'Banned move, item or ability';
     if (/is banned\.$/.test(m)) return 'Banned Pokémon';

@@ -10,10 +10,11 @@ import { getPairs, dropPairsOf, recheckTeams } from '../../../lib/server';
 import { competitors, unpaired, pairOf, partnerOf, hostPairProblem, staleAfterAccept } from '../../../lib/pairs';
 import { getEvent, getEntries, db, runsEvent, isAdmin, canApprove, isApproved, saveBracket, log, regOpen, forgetDraw, rememberDraw, uid, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
-import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS, isMulti, MULTI_HINT } from '../../../lib/rules';
+import { normalizeRules, LETTERS, STYLES, BRINGS, formatLabel, RESTRICT_GROUPS, isMulti, MULTI_HINT, GIMMICKS, formGimmicks } from '../../../lib/rules';
 import { checkTeam, generalProblems } from '../../../lib/team';
 import { REGS, REG_GROUPS, regById, applyReg, ardexUrl, regOption, groupLabel } from '../../../lib/regs';
 import { CLAUSES } from '../../../lib/clauses';
+import GimmickPick from '../../../components/GimmickPick.astro';
 import { TYPES, mons, boxIcon, artUrl, formLabel, exactLabel, COLORS, COLOR_HEX, items, abilities, moveList, itemIcon, typeIcon } from '../../../lib/dex';
 import { str, num, int, cap, capLines, bool, lines, msg, localToIso, safeUrl } from '../../../lib/page';
 import { fmtDateTime } from '../../../lib/fmt';
@@ -69,7 +70,7 @@ if (Astro.request.method === 'POST') {
           await db().prepare('UPDATE entries SET team_json = ?, team_errors = ? WHERE id = ?').bind(JSON.stringify(c.sets), JSON.stringify(c.errors), e.id).run();
         }
         await log(ev.id, user!.id, 'regulation', id || 'none');
-        return back(reg ? `Now using ${reg.name}: team settings, ban list and restricted list replaced, and every team re-checked.` : 'Regulation removed: any Pokémon not on the ban list is allowed.');
+        return back(reg ? `Now using ${reg.name}: team settings, gimmicks, ban list and restricted list replaced, and every team re-checked.` : 'Regulation removed: any Pokémon not on the ban list is allowed.');
       }
       case 'rules': {
         const r = normalizeRules(ev.rules);
@@ -94,8 +95,10 @@ if (Astro.request.method === 'POST') {
           restrictedExtra: capLines(lines(cap(str(f, 'trextra'), 20000)), 800).filter((x) => !bans.includes(x)),
           restrictedExclude: capLines(lines(cap(str(f, 'trexcl'), 20000)), 800),
           allow: capLines(lines(cap(str(f, 'tallow'), 20000)), 800).filter((x) => !bans.includes(x)),
-          banOHKO: bool(f, 'tohko'), statOver: f.has('tstat') ? int(f, 'tstat', 0, 0, 254) || null : r.team.statOver,
+          banOHKO: bool(f, 'tohko'), gimmicks: formGimmicks((k) => f.get(k), r.team.gimmicks), statOver: f.has('tstat') ? int(f, 'tstat', 0, 0, 254) || null : r.team.statOver,
           bans, banMoves: capLines(lines(cap(str(f, 'tbanmoves'), 20000)), 800), banAbilities: capLines(lines(cap(str(f, 'tbanabilities'), 20000)), 800), banItems: capLines(lines(cap(str(f, 'tbanitems'), 20000)), 800), reg: r.team.reg };
+        if (r.team.gimmicks.tera === false) r.team.require.tera = false;
+        else if (r.team.require.tera) r.team.gimmicks.tera = true; // asking for a Tera type means Tera is allowed
         await set('rules_json = ?', JSON.stringify(r));
         // re-check every submitted team against the new rules
         for (const e of await getEntries(ev.id)) if (e.team_text != null) {
@@ -343,12 +346,13 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
   <EvHead ev={ev} tab="manage">
   <aside class="mside" slot="side">
     <nav class="mnav" aria-label="Manage sections">
-      {[['status','Status'],['info','Event info'],['regulation','Regulation'],['format','Format'],['teams','Teams'],['bans','Ban list'],['draw','Draw'],['bracket','Bracket'],['players',`Players (${entries.length})`],['hosts','Hosts'],['history','History']].map(([k, l]) => <a href={`#${k === 'regulation' ? 'regulation' : 'm-' + k}`} data-sec={k === 'regulation' ? 'regulation' : 'm-' + k}>{l}</a>)}
+      {[['status','Status'],['info','Event info'],['regulation','Regulation'],['format','Format'],['gimmicks','Gimmicks'],['teams','Teams'],['bans','Ban list'],['draw','Draw'],['bracket','Bracket'],['players',`Players (${entries.length})`],['hosts','Hosts'],['history','History']].map(([k, l]) => <a href={`#${k === 'regulation' ? 'regulation' : 'm-' + k}`} data-sec={k === 'regulation' ? 'regulation' : 'm-' + k}>{l}</a>)}
     </nav>
     <dl class="msum">
       <dt>Format</dt><dd>{formatLabel(r)}</dd>
       <dt>Regulation</dt><dd>{curReg ? curReg.name : 'None'}</dd>
       <dt>Teams</dt><dd>{r.team.size} Pokémon, Lv {r.team.level}</dd>
+      <dt>Gimmicks</dt><dd>{GIMMICKS.filter(([k]) => r.team.gimmicks[k]).map(([, l]) => l).join(', ') || 'None'}</dd>
       <dt>Clauses</dt><dd>{[r.team.speciesClause && 'Species', r.team.itemClause && 'Item'].filter(Boolean).join(', ') || 'None'}</dd>
       <dt>Restricted</dt><dd>{r.team.restrictedMax < 0 ? 'No limit' : `${r.team.restrictedMax} per team`}</dd>
       <dt>Bans</dt><dd>{r.team.bans.length} Pokémon{r.team.banMoves.length ? `, ${r.team.banMoves.length} moves` : ''}{r.team.banItems.length ? `, ${r.team.banItems.length} items` : ''}</dd>
@@ -437,7 +441,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
       {curReg
         ? <p>Using <b>{regOption(curReg)}</b> <span class="soft">({curReg.group})</span>: only Pokémon and items from its game and Pokédex are allowed, on top of the ban list below. <a href={ardexUrl(curReg)} target="_blank" rel="noopener">Its rules on ARdex ↗</a></p>
         : <p class="soft">None: any Pokémon not on the ban list is allowed.</p>}
-      <form method="post" data-confirm="Use this regulation? It replaces the team settings, ban list and restricted list (the draw and bracket stay), and re-checks every submitted team." data-ok="Use regulation">
+      <form method="post" data-confirm="Use this regulation? It replaces the team settings, gimmicks, ban list and restricted list (the draw and bracket stay), and re-checks every submitted team." data-ok="Use regulation">
         <input type="hidden" name="action" value="reg" />
         <Picker name="reg" value={curReg?.id ?? ''} items={[{ key: '', group: 'None', label: 'None (custom ban list only)', note: 'Any Pokémon not on the ban list is allowed. Keeps your current ban list.' }, ...regItems()]} button="Use this regulation" id="regpick" search="Search regulations…" />
       </form>
@@ -462,6 +466,11 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
         <label>Max teams <input class="field" type="number" name="maxTeams" min="2" max="256" placeholder="No limit" value={r.maxTeams ?? ''} style="max-width:9rem" /></label>
         <p class="hint">Sign-ups close to new players once this many {multi ? 'pairs (2 players each)' : 'players'} have joined. For a color draw with one color per {multi ? 'pair' : 'player'}, use 10 and tick "Unique colors".</p>
       </section>
+      <section class="panel form" id="m-gimmicks">
+        <h2>Gimmicks <span class="savestate" aria-live="polite"></span></h2>
+        <GimmickPick g={r.team.gimmicks} />
+        <p class="hint">Shown as Yes or No on the event page. Mega Evolution No refuses Mega Stones; Terastallization No hides Tera types.</p>
+      </section>
       <section class="panel form" id="m-teams">
         <h2>Teams <span class="savestate" aria-live="polite"></span></h2>
         
@@ -477,7 +486,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
             <label class="check"><input type="checkbox" name="req_item" checked={r.team.require.item} /> Item</label>
             <label class="check"><input type="checkbox" name="req_ability" checked={r.team.require.ability} /> Ability</label>
             <label class="check"><input type="checkbox" name="req_moves" checked={r.team.require.moves} /> Moves</label>
-            <label class="check"><input type="checkbox" name="req_tera" checked={r.team.require.tera} /> Tera type</label>
+            <label class="check"><input type="checkbox" name="req_tera" checked={r.team.require.tera} disabled={r.team.gimmicks.tera === false} /> Tera type</label>
           </div>
         
 
@@ -956,6 +965,10 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
     save();
   }
 
+  // Tera No: nothing to fill in
+  document.querySelectorAll<HTMLInputElement>('input[name=g_tera]').forEach((x) => x.addEventListener('change', () => {
+    const box = document.querySelector<HTMLInputElement>('input[name=req_tera]')!; box.disabled = x.value === 'no'; if (box.disabled) box.checked = false;
+  }));
   // Restricted slots: one list (the ticked groups + added Pokémon − removed − banned); × takes one off, the box adds one.
   const rsel = document.getElementById('trestricted') as HTMLSelectElement | null;
   const restrBox = document.querySelector<HTMLElement>('[data-restr]');

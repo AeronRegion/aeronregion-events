@@ -21,6 +21,7 @@ export const megaFor = (m: Mon, item: string | undefined): Mon | null => {
   const form = m.fo || m.bf;
   return (form && fits.find((x) => x.n === `${m.b}-${form}-Mega`)) || fits.find((x) => x.n === `${m.b}-Mega`) || fits[0];
 };
+export const MEGA_STONES = data.megaStones as string[];
 export const isMegaStone = (item: string | undefined) => !!item && megaStoneIds.has(item.toLowerCase().replace(/[^a-z0-9]/g, ''));
 export const moveList = data.moves as [string, string][];
 /** Pokédex colors (the draw pool for color draws) and a swatch for each. */

@@ -6,6 +6,7 @@ import Avatar from './Avatar.astro';
 import When from './When.astro';
 import type { Ev } from '../lib/server';
 import { getDraft, leagueResults, runsEvent } from '../lib/server';
+import Gimmicks from './Gimmicks.astro';
 import { describeLeague, buildSchedule, standings, gameKey, weekAt, type Game } from '../lib/league';
 import { teamColor, teamPicks, pointsUsed } from '../lib/draft';
 import { leagueMon, boxIcon } from '../lib/dex';
@@ -109,7 +110,9 @@ const label = (g: Game) => `${team(g.a)?.name ?? '?'} vs ${team(g.b)?.name ?? '?
 
 <section class="lh-sec">
   <h2>Rules</h2>
-  <dl class="kv2">{describeLeague(c).map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+  <h3>Gimmicks</h3>
+  <Gimmicks g={c.season.gimmicks} />
+  <dl class="kv2" style="margin-top:1rem">{describeLeague(c).filter(([k]) => k !== 'Gimmicks').map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
   {c.notes && <p class="desc" style="margin-top:1rem">{c.notes}</p>}
   {safeUrl(ev.rules_url) && <p style="margin-top:1rem"><a class="btn sm2" href={safeUrl(ev.rules_url)} target="_blank" rel="noopener">{ev.rules_url === `/e/${ev.slug}/rules` ? 'Extra rules ↗' : 'Full rules document ↗'}</a></p>}
 </section>

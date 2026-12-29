@@ -1138,3 +1138,14 @@ html[data-theme='dark'] .colall .colcell.chg { background: rgb(255 255 255 / .06
 .askm { margin: 0; white-space: pre-line; line-height: 1.4; }
 .aski { width: 100%; box-sizing: border-box; }
 .askb { display: flex; justify-content: flex-end; gap: .5rem; }
+
+/* Gimmicks: Yes / No per gimmick, same on events and leagues (Grant, 29 DEC 2026) */
+.gims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.gims > div { border: 2px solid var(--ink); background: var(--row); display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .45rem .7rem; }
+.gims dt { font-weight: 600; }
+.gims dd { margin: 0; font-weight: 700; }
+.gims dd.no { color: var(--ink-soft); }
+.gims dd.yes::before { content: '✓ '; } .gims dd.no::before { content: '✕ '; }
+.gimpick { display: flex; flex-wrap: wrap; gap: 1rem 1.6rem; }
+.gimpick .sublbl { display: block; margin-bottom: .3rem; }
+@media (max-width: 760px) { .gims { grid-template-columns: 1fr; gap: .4rem; } }

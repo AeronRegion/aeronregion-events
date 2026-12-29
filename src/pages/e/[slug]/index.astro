@@ -9,6 +9,7 @@ import { partnerOf, invitesFor, invitesFrom } from '../../../lib/pairs';
 import { fullyRevealed } from '../../../lib/draw';
 import Avatar from '../../../components/Avatar.astro';
 import Who from '../../../components/Who.astro';
+import Gimmicks from '../../../components/Gimmicks.astro';
 import { describe } from '../../../lib/rules';
 import { regById, ardexUrl, GAME_NAME, REGS, banEntries, gamePool } from '../../../lib/regs';
 import LC_BASE from '../../../data/lc-base.json';
@@ -27,7 +28,7 @@ const hostIds = [ev.created_by, ...ev.hosts].filter(Boolean) as string[];
 const hosts = hostIds.length ? (await db().prepare(`SELECT name, ign FROM users WHERE id IN (${hostIds.map(() => '?').join(',')})`).bind(...hostIds).all<User>()).results : [];
 const base = `/e/${ev.slug}`;
 // Event page shows only what the About text and format line don't: restrictions and bans (Grant, 30 NOV 2026)
-const SHOW = ['Format', 'Pairs', 'Regulation', 'Base stat', 'Megas', 'Restricted slots', 'OHKO moves', 'Letter overrides', 'Banned moves', 'Banned abilities', 'Banned items', 'Team sheets'];
+const SHOW = ['Format', 'Pairs', 'Regulation', 'Base stat', 'Restricted slots', 'OHKO moves', 'Letter overrides', 'Banned moves', 'Banned abilities', 'Banned items', 'Team sheets'];
 const banned = (ev?.rules.team.bans ?? []).map((b) => {
   const exact = b.startsWith('='); const m = findMon(exact ? b.slice(1) : b);
   const forms = m ? mons.filter((x) => x.b === m.b).length : 1;
@@ -145,6 +146,7 @@ const stripPlace = (t: string) => t.replace(/^\s*(\d+(st|nd|rd|th)|top\s*\d+)\b\
           <a class:list={['btn', { primary: !teamOk }]} href={`${base}/entry`}>{!regOpen(ev) ? 'See your entry' : hasDraw && !drawDone ? 'Go to the draw' : teamOk ? 'Edit your team' : entry.submitted_at ? 'Fix your team' : 'Submit your team'}</a>
         </>}
       </section>}
+      {Object.values(ev.rules.team.gimmicks).some((v) => v !== null) && <section id="gimmicks"><h2>Gimmicks</h2><Gimmicks g={ev.rules.team.gimmicks} /></section>}
       {ev.description && <section><h2>About</h2><p class="desc">{ev.description}</p></section>}
       {ev.rewards && <section><h2>Rewards</h2><ol class="podium">{ev.rewards.split('\n').filter((l) => l.trim()).map((r, i) => { const m = r.match(/^\s*([^:]{1,24}):\s*(.*)$/); return <li><span class="place">{m ? m[1] : (['1st', '2nd', '3rd', '4th', '5th'][i] ?? '')}</span><span class="player">{stripPlace(m ? m[2] : r)}</span></li>; })}</ol></section>}
       {(evReg || hostBans.length > 0 || refused.length > 0 || allowedTiles.length > 0) && <section class="pokesec" id="pokemon">

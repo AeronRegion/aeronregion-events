@@ -1,9 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
+import GimmickPick from '../components/GimmickPick.astro';
 import Picker from '../components/Picker.astro';
 import { presetItems, regItems, templateItems } from '../lib/pick';
 import { db, canHost, canApprove, uid, log, savedTemplates, getDraft, saveDraft } from '../lib/server';
-import { PRESETS, defaultRules } from '../lib/rules';
+import { PRESETS, defaultRules, formGimmicks, regGimmicks } from '../lib/rules';
 import { TEMPLATES, defaultLeague, templateById, templateFacts, describeLeague } from '../lib/league';
 import { REGS, REG_GROUPS, regById, applyReg, regOption, groupLabel } from '../lib/regs';
 import { str, msg, localToIso, num, safeUrl } from '../lib/page';
@@ -43,13 +44,17 @@ if (f0) {
       await log(id, user!.id, 'create', `${name} (draft league)`);
       return Astro.redirect(msg(new URL(`/e/${free}/league`, Astro.url), 'Draft League created (hidden). Build the Pokémon pool, check the settings, then open it.'));
     }
+    const rules = preset.rules();
+    rules.team.gimmicks = formGimmicks((k) => f0.get(k), rules.team.gimmicks);
     await db().prepare('INSERT INTO events (id, slug, name, rules_json, rules_url, starts_at, reg_closes_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, free, name, JSON.stringify(preset.rules()), safeUrl(str(f0, 'rules_url')), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
+      .bind(id, free, name, JSON.stringify(rules), safeUrl(str(f0, 'rules_url')), localToIso(str(f0, 'starts'), tz), localToIso(str(f0, 'closes'), tz), user!.id).run();
     await log(id, user!.id, 'create', name);
     return Astro.redirect(msg(new URL(`/e/${free}/manage`, Astro.url), canApprove(user) ? 'Event created as a draft. Set the sign-up and start times under Event info, then open registration.' : 'Event created as a draft. Set the sign-up and start times under Event info, then send it for approval.'));
   }
 }
 
+// Each regulation's own Yes / No, used until the host changes one; Aeron Region formats use the defaults
+const gimDefaults = { '': defaultRules().team.gimmicks, ...Object.fromEntries(REGS.map((r) => [`reg:${r.id}`, regGimmicks[r.id]])) };
 ---
 <Base title="New event">
   <h1>New event</h1>
@@ -69,6 +74,9 @@ if (f0) {
       <p style="margin:0 0 .4rem;font-weight:600">Format</p>
       <Picker name="preset" value={f0 ? str(f0, 'preset') || 'vgc' : 'vgc'} items={[...presetItems(), ...regItems('reg:')]} id="fmtpick" search="Search formats and regulations…" />
       <p class="soft" style="margin:.5rem 0 0">A starting point. Every setting can be changed after, and a draw can be added to any regulation.</p>
+      <p style="margin:1rem 0 .4rem;font-weight:600">Gimmicks</p>
+      <div id="gimbox" data-kept={f0 ? '1' : undefined} data-gim={JSON.stringify(gimDefaults)}><GimmickPick g={f0 ? formGimmicks((k) => f0.get(k), defaultRules().team.gimmicks) : defaultRules().team.gimmicks} /></div>
+      <p class="soft" style="margin:.5rem 0 0">Set from the format you pick. Shown as Yes or No on the event page.</p>
     </div>
     <details class="more"><summary>Rules link <small class="soft">optional, can be added later</small></summary>
       <label>PDF, Google Doc or Discord post <input class="field" name="rules_url" type="url" value={f0 ? str(f0, 'rules_url') : ''} placeholder="https://…" /></label>
@@ -85,6 +93,14 @@ if (f0) {
     document.querySelector<HTMLInputElement>('input[name=name]')!.placeholder = lg ? 'Season 3 Draft League' : 'Alphabet Draw Tournament';
   };
   if (kinds.length) { kinds.forEach((k) => k.addEventListener('change', sync)); sync(); }
+  // The format sets the gimmicks; a gimmick the host clicked stays as they set it
+  const gb = document.getElementById('gimbox')!, gim = JSON.parse(gb.dataset.gim!) as Record<string, Record<string, boolean>>;
+  const touched = new Set<string>(gb.dataset.kept ? ['g_mega', 'g_tera', 'g_dynamax'] : []); // shown again after an error: keep what was sent
+  gb.addEventListener('change', (e) => touched.add((e.target as HTMLInputElement).name));
+  document.querySelector<HTMLInputElement>('#fmtpick input[name=preset]')!.addEventListener('change', (e) => {
+    const g = gim[(e.target as HTMLInputElement).value] ?? gim[''];
+    for (const k in g) if (!touched.has(`g_${k}`)) gb.querySelector<HTMLInputElement>(`input[name=g_${k}][value=${g[k] ? 'yes' : 'no'}]`)!.checked = true;
+  });
 </script>
 <style>
   .newev { max-width: 64rem; }

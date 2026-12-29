@@ -10,7 +10,7 @@ import { checkTeam, isBanned, restrictedBy, usable, bannedByEvent, hostBans } fr
 import { fullyRevealed, publicDraw } from '../../../lib/draw';
 import { OHKO_MOVES, colorOf, colorFits, mustBeShiny, maxPlayers, isMulti } from '../../../lib/rules';
 import { resolveTeamText } from '../../../lib/pokepaste';
-import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel } from '../../../lib/dex';
+import { mons, letterOf, boxIcon, artUrl, isRestricted, COLOR_HEX, formLabel, MEGA_STONES } from '../../../lib/dex';
 import { dexPoke } from '../../../lib/fmt';
 import { str, msg } from '../../../lib/page';
 import { regById } from '../../../lib/regs';
@@ -91,7 +91,7 @@ const letterTier: Record<string, number> = (() => {
 // legend rows for the draw panel: gold first
 const RARITY = [['Gold', '#e4ae39'], ['Red', '#eb4b4b'], ['Pink', '#d32ce6'], ['Purple', '#8847ff'], ['Blue', '#4b69ff']] as const;
 const legend = RARITY.map(([name, col], k) => ({ name, col, letters: Object.keys(letterTier).filter((L) => letterTier[L] === 4 - k).sort((a, b) => letterCount[b] - letterCount[a]) })).filter((r) => r.letters.length);
-const showTera = ev.rules.team.require.tera || ev.rules.style === 'vgc';
+const showTera = ev.rules.team.gimmicks.tera ?? (ev.rules.team.require.tera || ev.rules.style === 'vgc');
 const opened = fullyRevealed(st);
 const legal = st?.stage === 'done' && opened ? mons.filter((m) => usable(m, ev.rules.team) && (d.kind === 'letters' ? st.kept.includes(letterOf(m, d.ironSurname, d.letterOverrides)) : d.kind === 'colors' ? colorFits(m, d, st.kept) : st.kept.some((t) => m.t.includes(t))) && !/-(Mega|Gmax|Totem)/.test(m.n)) : [];
 // Names the team builder suggests: the draw's legal list, or everyone not banned
@@ -196,7 +196,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
                 <span class="soft savemsg" id="savemsg" aria-live="polite"></span>
               </div>
               <p class="hint" style="margin:-.3rem 0 .6rem">Saved teams stay on your account (also in the ARdex Teambuilder). Saving doesn't enter the team: use Submit team for that.</p>
-              <div id="builder" data-stat={ev.rules.team.statOver ?? undefined} data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify(ev.rules.team.banItems ?? [])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])} data-shelf={shelf.length ? JSON.stringify(shelf) : undefined} data-kind={d.kind} data-kept={JSON.stringify(st?.kept ?? [])} data-colors={d.kind === 'colors' ? JSON.stringify(COLOR_HEX) : undefined}>
+              <div id="builder" data-stat={ev.rules.team.statOver ?? undefined} data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify([...(ev.rules.team.banItems ?? []), ...(ev.rules.team.gimmicks.mega === false ? MEGA_STONES : [])])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])} data-shelf={shelf.length ? JSON.stringify(shelf) : undefined} data-kind={d.kind} data-kept={JSON.stringify(st?.kept ?? [])} data-colors={d.kind === 'colors' ? JSON.stringify(COLOR_HEX) : undefined}>
                 <p class="empty">Loading the team builder…</p>
               </div>
               <label id="pastebox" hidden>Paste your team from Showdown (Teambuilder → Import/Export), or a PokéPaste link. EVs and natures are ignored.

@@ -27,6 +27,7 @@ const edits: [string, (r: Rules) => void][] = [
   ['ban Secret Sword', (r) => r.team.banMoves.push('Secret Sword')],
   ['base stat over 100', (r) => { r.team.statOver = 100; }],
   ['base stat over 130', (r) => { r.team.statOver = 130; }],
+  ['Mega Evolution off', (r) => { r.team.gimmicks = { ...r.team.gimmicks, mega: false }; }],
   ['ban every stone', (r) => r.team.banItems.push(...mons.filter((m) => /-Mega/.test(m.n)).map((m) => stoneOf(m.n)).filter((x): x is string => !!x))],
 ];
 for (const id of ['nd-ru', 'nd-uu', 'nd-ou', 'reg-i', 'sm-uu', 'sm-doublesuu', 'sm-ou', 'sd-gen7ou', 'sd-gen9nationaldexmonotype']) {
