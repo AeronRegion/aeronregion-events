@@ -2,6 +2,8 @@
 
 /** UU-only event rules (team.ts): Grant, 07 DEC 2026, "only use UU and lower". */
 export const UU_REGS = new Set(['sm-uu', 'sm-doublesuu']);
+/** Regulations with a shared-base-stat rule. Showdown keeps it in code, not in its rule list, so regs.json doesn't have it (Grant, 28 DEC 2026). */
+export const REG_STAT_OVER: Record<string, number> = { 'sd-gen9statmons': 100 };
 
 const COLOR_POOL = ['Red', 'Blue', 'Yellow', 'Green', 'Black', 'Brown', 'Purple', 'Gray', 'White', 'Pink'];
 
@@ -50,6 +52,7 @@ export type TeamRules = {
   allow?: string[];       // host-allowed Pokémon outside the regulation's game/Pokédex (same syntax as bans; Grant, 09 DEC 2026)
   banOHKO: boolean;       // Fissure, Guillotine, Horn Drill, Sheer Cold
   allowMegas?: boolean;   // no longer read: Megas always follow their base (Grant, 06 DEC 2026)
+  statOver?: number | null; // Statmons: every Pokémon on a team shares one base stat over this number (null = off; Grant, 28 DEC 2026)
   reg?: string;           // regulation/tier id from regs.json: only Pokémon and items in its game/Pokédex are allowed
 };
 
@@ -95,7 +98,7 @@ export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 export const defaultRules = (): Rules => ({
   draw: { kind: 'none', count: 2, keep: 2, pool: LETTERS, unique: false, redraw: [], ironSurname: true },
-  team: { size: 6, restrictedMax: -1, bans: [], banMoves: [], banAbilities: [], banItems: [], itemClause: true, speciesClause: true, level: 50, fullSets: true, require: { item: true, ability: true, moves: true, tera: false }, restrictedGroups: ['L', 'M', 'P', 'U'], restrictedExtra: [], banOHKO: false },
+  team: { size: 6, restrictedMax: -1, bans: [], banMoves: [], banAbilities: [], banItems: [], itemClause: true, speciesClause: true, level: 50, fullSets: true, require: { item: true, ability: true, moves: true, tera: false }, restrictedGroups: ['L', 'M', 'P', 'U'], restrictedExtra: [], banOHKO: false, statOver: null },
   bracket: { type: 'single', bestOf: 3, swissRounds: 0, topCut: 8, seeding: 'random', thirdPlace: false, grandFinalReset: true },
   sheets: 'closed',
   format: 'VGC, bring 6 pick 4',
@@ -172,6 +175,7 @@ export const normalizeRules = (r: any): Rules => {
   if (!r?.team?.require) { const fs = r?.team?.fullSets ?? true; out.team.require = { item: fs, ability: fs, moves: fs, tera: false }; }
   if (!r?.team?.restrictedGroups) out.team.restrictedGroups = ['L', 'M', 'P', 'U'];
   if (!r?.team?.restrictedExtra) out.team.restrictedExtra = [];
+  if (r?.team?.statOver === undefined) out.team.statOver = REG_STAT_OVER[out.team.reg ?? ''] ?? null; // Statmons events made before the setting existed
   if (r?.team && r.team.banOHKO === undefined) { // older events listed OHKO moves by name
     const ids = (r.team.banMoves ?? []).map((x: string) => x.toLowerCase());
     out.team.banOHKO = OHKO_MOVES.every((m) => ids.includes(m.toLowerCase()));
@@ -212,6 +216,7 @@ export function describe(r: Rules): [string, string][] {
   const t = r.team;
   if (t.reg) out.push(['Regulation', regNames[t.reg] ?? t.reg]);
   out.push(['Team', `${t.size} Pokémon, Level ${t.level}${t.speciesClause ? ', no duplicate Pokédex numbers' : ''}${t.itemClause ? ', no duplicate items' : ''}`]);
+  if (t.statOver) out.push(['Base stat', `All Pokémon on a team share one base stat over ${t.statOver} (HP, Attack, Defense, Sp. Atk, Sp. Def or Speed). A Mega needs it before and after Mega Evolving.`]);
   if (t.restrictedMax >= 0) out.push(['Restricted slots', `${t.restrictedMax} (${[...RESTRICT_GROUPS.filter(([g]) => t.restrictedGroups.includes(g)).map(([, l]) => l), ...(t.restrictedExtra.length ? ['listed Pokémon'] : [])].join(', ') || 'listed Pokémon'})`]);
   if (t.banOHKO) out.push(['OHKO moves', 'Banned (Fissure, Guillotine, Horn Drill, Sheer Cold)']);
   if (t.bans.length) out.push(['Banned Pokémon', t.bans.map((b) => (b.startsWith('=') ? `${b.slice(1)} (only this form)` : b)).join(', ')]);

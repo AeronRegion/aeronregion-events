@@ -167,3 +167,31 @@ test('ARdex labels: event bans say Banned, regulation refusals do not', async ()
   for (const n of ['Latios-Mega', 'Latias-Mega', 'Floette-Mega', 'Palafin', 'Iron Bundle', 'Glastrier']) assert.ok(bannedByEvent(findMon(n)!, r.team, hb), n);
   for (const n of ['Incineroar', 'Tyranitar', 'Tyranitar-Mega', 'Floette-Eternal']) assert.ok(!bannedByEvent(findMon(n)!, r.team, hb), n);
 });
+
+test('Statmons: every Pokémon must share one base stat over 100 (Grant, 28 DEC 2026)', async () => {
+  const { normalizeRules, generalProblems } = await Promise.all([import('../src/lib/rules.ts'), import('../src/lib/team.ts')]).then(([a, b]) => ({ ...a, ...b }));
+  const r = rules('sd-gen9statmons'); r.team.require = { item: false, ability: false, moves: false, tera: false };
+  assert.equal(r.team.statOver, 100);
+  const old: any = structuredClone(r); delete old.team.statOver;
+  assert.equal(normalizeRules(old).team.statOver, 100, 'events made before the setting get it');
+  old.team.statOver = null; assert.equal(normalizeRules(old).team.statOver, null, 'a host can turn it off');
+  assert.equal(normalizeRules({ team: { reg: 'sm-ou' } }).team.statOver, null);
+  const stat = (names: string[]) => checkTeam(names.join('\n\n'), r, []).errors.filter((e) => /base stat/.test(e));
+  assert.deepEqual(stat(['Slaking', 'Regigigas', 'Haxorus', 'Dragonite', 'Garchomp', 'Tyranitar']), []);
+  const bad = stat(['Slaking', 'Regigigas', 'Haxorus', 'Dragonite', 'Garchomp', 'Blissey']);
+  assert.deepEqual(bad, ['All Pokémon must share one base stat over 100. Closest is Attack, but Blissey has 10.']);
+  assert.deepEqual(generalProblems(bad), ['Base stat rule (not all share a stat)']);
+  assert.deepEqual(stat(['Slaking', 'Pikachu']), ['Pikachu has no base stat over 100.']);
+  // exactly 100 is not over 100
+  assert.ok(!usable(findMon('Mew')!, r.team));
+  assert.ok(usable(findMon('Slaking')!, r.team) && !usable(findMon('Pikachu')!, r.team));
+  // Megas count before and after: Mawile (85 Atk) stays out although Mega Mawile has 105
+  assert.ok(!usable(findMon('Mawile-Mega')!, r.team));
+});
+
+test('Base stat rule: a Mega is judged with the exact form that Mega Evolves', () => {
+  const r = defaultRules(); r.team.statOver = 100; r.team.require = { item: false, ability: false, moves: false, tera: false };
+  const errs = (x: string) => checkTeam(x, r, []).errors.filter((e) => !/exactly/.test(e));
+  assert.deepEqual(errs('Floette-Eternal @ Floettite'), []);
+  assert.ok(errs('Mawile @ Mawilite').length, 'Mawile itself has no stat over 100');
+});

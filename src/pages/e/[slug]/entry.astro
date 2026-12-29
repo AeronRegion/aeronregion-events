@@ -4,7 +4,7 @@ import Base from '../../../layouts/Base.astro';
 import EvHead from '../../../components/EvHead.astro';
 import Sheet from '../../../components/Sheet.astro';
 import When from '../../../components/When.astro';
-import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw, dropPairsOf, getPairs } from '../../../lib/server';
+import { getEvent, getEntry, getEntryById, db, regOpen, uid, log, runsEvent, recalledDraw, dropPairsOf, getPairs, recheckTeams } from '../../../lib/server';
 import { partnerOf } from '../../../lib/pairs';
 import { checkTeam, isBanned, restrictedBy, usable, bannedByEvent, hostBans } from '../../../lib/team';
 import { fullyRevealed, publicDraw } from '../../../lib/draw';
@@ -26,6 +26,7 @@ let entry = await getEntry(ev.id, user.id);
 const asId = Astro.url.searchParams.get('as');
 const standIn = asId && runsEvent(user, ev) ? await getEntryById(ev.id, asId) : null;
 if (standIn) entry = standIn;
+if (entry) await recheckTeams([entry], ev.rules, ev.status === 'live' || ev.status === 'done');
 const open = regOpen(ev);
 const hasDraw = ev.rules.draw.kind !== 'none';
 
@@ -195,7 +196,7 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
                 <span class="soft savemsg" id="savemsg" aria-live="polite"></span>
               </div>
               <p class="hint" style="margin:-.3rem 0 .6rem">Saved teams stay on your account (also in the ARdex Teambuilder). Saving doesn't enter the team: use Submit team for that.</p>
-              <div id="builder" data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify(ev.rules.team.banItems ?? [])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])} data-shelf={shelf.length ? JSON.stringify(shelf) : undefined} data-kind={d.kind} data-kept={JSON.stringify(st?.kept ?? [])} data-colors={d.kind === 'colors' ? JSON.stringify(COLOR_HEX) : undefined}>
+              <div id="builder" data-stat={ev.rules.team.statOver ?? undefined} data-size={ev.rules.team.size} data-allowed={JSON.stringify(allowed)} data-tera={showTera ? '1' : ''} data-req={JSON.stringify(ev.rules.team.require)} data-rmax={ev.rules.team.restrictedMax} data-banmoves={JSON.stringify([...ev.rules.team.banMoves, ...(ev.rules.team.banOHKO ? OHKO_MOVES : [])])} data-banitems={JSON.stringify(ev.rules.team.banItems ?? [])} data-banabilities={JSON.stringify(ev.rules.team.banAbilities)} data-restricted={JSON.stringify(ev.rules.team.restrictedMax >= 0 ? mons.filter((m) => restrictedBy(m, ev.rules.team)).map((m) => m.n) : [])} data-shelf={shelf.length ? JSON.stringify(shelf) : undefined} data-kind={d.kind} data-kept={JSON.stringify(st?.kept ?? [])} data-colors={d.kind === 'colors' ? JSON.stringify(COLOR_HEX) : undefined}>
                 <p class="empty">Loading the team builder…</p>
               </div>
               <label id="pastebox" hidden>Paste your team from Showdown (Teambuilder → Import/Export), or a PokéPaste link. EVs and natures are ignored.
@@ -701,7 +702,10 @@ const TYPE_COLORS: Record<string, string> = { Normal: '#9fa19f', Fire: '#e62829'
       const restrMax = Number(bEl.dataset.rmax ?? -1); const restricted = new Set<string>(JSON.parse(bEl.dataset.restricted || '[]'));
       let rCount = 0;
       const usedItems = new Set<string>();
-      const pool = shuffle(usable.filter((m) => !/-(Mega|Gmax|Primal)/.test(m[0])));
+      let pool = shuffle(usable.filter((m) => !/-(Mega|Gmax|Primal)/.test(m[0])));
+      // Statmons: roll one stat the whole team is built around
+      const over = Number(bEl.dataset.stat ?? 0);
+      if (over) { const byStat = [0, 1, 2, 3, 4, 5].map((s) => pool.filter((m) => TD.mons[monBy.get(idf(m[0]))!][6][s] > over)).filter((p) => p.length >= slots.length); if (byStat.length) pool = pickR(byStat); }
       slots.forEach((sl, i) => {
         if (sl.species) return;
         const m = pool.find((c) => !takenNums.has(c[1]) && (restrMax < 0 || !restricted.has(c[0]) || rCount < restrMax));

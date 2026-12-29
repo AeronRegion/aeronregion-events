@@ -35,7 +35,7 @@ for (const s of Dex.species.all()) {
   if (/Gmax|Totem/.test(s.forme)) continue;
   if (art.size && !art.has(s.name)) continue; // same Pokémon and forms as ARdex // battle-only forms (Crowned, Primal, Mega…) stay so form toggles match ARdex
   const tags = [...new Set([...s.tags.map((t) => TAGS[t]), EXTRA_TAGS[s.baseSpecies]].filter(Boolean))].join('');
-  mons.push({ n: s.name, b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: formArt(s, art.get(s.name) ?? String(s.num)), ab: Object.values(CV_MEGAS[s.id]?.abilities ?? s.abilities), c: FORM_COLORS[s.id]?.c ?? COLORS[s.num] ?? 'Gray', cs: FORM_COLORS[s.id]?.s ?? FORM_COLORS[s.id]?.c ?? COLORS[s.num] ?? 'Gray', ...(s.forme && { fo: s.forme }), ...(s.baseForme && { bf: s.baseForme }), ...(s.nfe && { nfe: 1 }),
+  mons.push({ n: s.name, s: Object.values(s.baseStats), b: s.baseSpecies, num: s.num, t: s.types, ...(tags && { g: tags }), a: formArt(s, art.get(s.name) ?? String(s.num)), ab: Object.values(CV_MEGAS[s.id]?.abilities ?? s.abilities), c: FORM_COLORS[s.id]?.c ?? COLORS[s.num] ?? 'Gray', cs: FORM_COLORS[s.id]?.s ?? FORM_COLORS[s.id]?.c ?? COLORS[s.num] ?? 'Gray', ...(s.forme && { fo: s.forme }), ...(s.baseForme && { bf: s.baseForme }), ...(s.nfe && { nfe: 1 }),
     // what the form can't exist without (Zacian-Crowned: Rusted Sword, Keldeo-Resolute: Secret Sword); Megas use megaStoneOf
     ...((s.requiredItems || s.requiredItem) && !/-Mega/.test(s.name) && { ri: s.requiredItems ?? [s.requiredItem] }), ...(s.requiredMove && { rm: s.requiredMove }) });
 }
@@ -46,5 +46,8 @@ const megaStones = Dex.items.all().filter((i) => i.megaStone).map((i) => i.name)
 // Mega form -> its stone, so a banned stone bans its Mega everywhere (Grant, 23 DEC 2026: Mega Blastoise showed as usable on ARdex in AR Natdex RU)
 const megaStoneOf = {};
 for (const i of Dex.items.all()) if (i.megaStone) for (const m of Object.values(typeof i.megaStone === 'string' ? { x: i.megaStone } : i.megaStone)) megaStoneOf[m] = i.name;
-writeFileSync('src/data/dex.json', JSON.stringify({ mons, items, moves, abilities, megaStones, megaStoneOf }));
+// Mega form -> the exact form that Mega Evolves into it (Floette-Eternal, Zygarde-Complete), for base-stat rules
+const megaHolder = {};
+for (const i of Dex.items.all()) if (i.megaStone && typeof i.megaStone !== 'string') for (const [h, m] of Object.entries(i.megaStone)) megaHolder[m] = h;
+writeFileSync('src/data/dex.json', JSON.stringify({ mons, items, moves, abilities, megaStones, megaStoneOf, megaHolder }));
 console.log(`${mons.length} Pokémon, ${items.length} items, ${moves.length} moves`);

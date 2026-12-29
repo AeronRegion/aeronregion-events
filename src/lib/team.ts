@@ -1,5 +1,5 @@
 // Showdown team text -> sets, and checks against an event's rules and the player's draw.
-import { findMon, findItem, findMove, toId, letterOf, isMegaStone, stoneOf, megaFor, type Mon } from './dex.ts';
+import { findMon, findItem, findMove, toId, letterOf, isMegaStone, stoneOf, megaFor, holderOf, type Mon } from './dex.ts';
 import { OHKO_MOVES, UU_REGS, colorOf, colorFits, colorsFor, mustBeShiny, type Rules } from './rules.ts';
 import { regById, inPool, itemInGame, banEntries, GAME_NAME } from './regs.ts';
 import olderUU from '../data/older-uu.json' with { type: 'json' };
@@ -107,15 +107,22 @@ export const lockedOut = (m: Mon, t: Pick<Rules['team'], 'banAbilities' | 'banIt
   if (m.rm && has(t.banMoves, m.rm)) return `${m.rm} is banned`;
   return null;
 };
+/** Shared-base-stat rule (Statmons; Grant, 28 DEC 2026). A Pokémon's lowest value for each stat: a Mega (or a holder of its stone) counts both before and after Mega Evolving, as on Showdown. */
+export const STAT_NAMES = ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'];
+export const teamStats = (m: Mon, item?: string): number[] => {
+  const base = /-Mega/.test(m.n) ? holderOf(m.n) ?? findMon(m.b) : null, mg = megaFor(m, item), mega = mg && (holderOf(mg.n) ?? m) === m ? mg : null;
+  return m.s.map((v, i) => Math.min(v, base?.s[i] ?? v, mega?.s[i] ?? v));
+};
+export const statOk = (m: Mon, t: Pick<Rules['team'], 'statOver'>) => !t.statOver || teamStats(m).some((v) => v > t.statOver!);
 /** Can be on a team under these rules: not banned, in the regulation's game/Pokédex, not a battle-only form. A Mega is usable whenever its base is (Grant, 06 DEC 2026), in every event. */
 export const usable = (m: Mon, t: Rules['team']) => {
   const reg = regById(t.reg);
-  if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n) || lockedOut(m, t)) return false;
+  if (isBanned(m, t.bans) || /-(Gmax|Totem|Primal)/.test(m.n) || lockedOut(m, t) || !statOk(m, t)) return false;
   // Megas follow their base Pokémon in every event, regulation or not (Grant, 06 DEC 2026: "update the mega to be allowed if the base form is"); form-named ones like Tatsugiri-Curly-Mega use the stored base. Ban the stone to ban a Mega.
   if (inUU(t) && (REMOVED_MEGAS.has(m.n) || UU_OUT.has(m.n))) return false;
   if (inUU(t) && BASE_FORMS.has(m.n)) { const base = findMon(m.b); return !!base && usable(base, t); }
   // ...unless its stone is banned (by the host or the regulation's megaBans): then the Mega isn't usable either, so ARdex and the team check agree (Grant, 23 DEC 2026: Mega Blastoise in AR Natdex RU)
-  if (/-Mega/.test(m.n)) { const base = findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null); return !!base && usable(base, t); }
+  if (/-Mega/.test(m.n)) { const base = (t.statOver && holderOf(m.n)) || (findMon(m.n.split('-Mega')[0]) ?? (m.b ? findMon(m.b) : null)); return !!base && usable(base, { ...t, statOver: null }); } // statOk above already counted the base form's stats
   return inPool(m, reg) || olderAllowed(m, t) || isBanned(m, t.allow ?? []); // host's "Also allowed" list adds Pokémon outside the regulation
 };
 
@@ -160,6 +167,7 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
     if (s.ability && !m.ab.some((a) => toId(a) === toId(s.ability!))) add(i, 'ability', `${m.n} can't have ${s.ability}.`);
     else if (s.ability) set.ability = m.ab.find((a) => toId(a) === toId(s.ability!));
     if (isBanned(m, t.bans)) add(i, 'species', `${m.n} is banned.`);
+    else if (!statOk(m, t) && (!reg || inPool(m, reg) || olderAllowed(m, t) || isBanned(m, t.allow ?? []))) add(i, 'species', `${m.n} has no base stat over ${t.statOver}.`);
     else if (reg && (!inPool(m, reg) || inUU(t)) && !usable(m, t)) add(i, 'species', `${m.n} isn't allowed in ${reg.name}.`);
     else if (lockedOut(m, t)) add(i, 'species', `${m.n} can't be used: ${lockedOut(m, t)}.`); // same rule as ARdex's list // UU: also Palafin and refused Megas, which are in the pool (audit 08 DEC 2026)
     for (const mv of set.moves) if (t.banMoves.some((b) => toId(b) === toId(mv)) || (t.banOHKO && OHKO_MOVES.some((b) => toId(b) === toId(mv)))) add(i, 'move', `${m.n}: ${mv} is banned.`, mv);
@@ -205,6 +213,17 @@ export function checkTeam(text: string, rules: Rules, kept: string[]): { sets: P
       add(slotOf[first], 'item', msg); add(slotOf[k], 'item', msg);
     });
   }
+  if (t.statOver) {
+    // Pokémon with no stat over the line already have their own message; the rest must share one
+    const st = sets.map((s, k) => ({ k, v: teamStats(mons[k], s.item) })).filter((x) => x.v.some((v) => v > t.statOver!));
+    const fit = STAT_NAMES.map((_, i) => st.filter((x) => x.v[i] > t.statOver!).length);
+    const best = fit.indexOf(Math.max(...fit));
+    if (st.length && fit[best] < st.length) {
+      const out = st.filter((x) => x.v[best] <= t.statOver!);
+      const msg = `All Pokémon must share one base stat over ${t.statOver}. Closest is ${STAT_NAMES[best]}, but ${out.map((x) => `${mons[x.k].n} has ${x.v[best]}`).join(', ')}.`;
+      for (const x of out) add(slotOf[x.k], 'species', msg);
+    }
+  }
   if (t.restrictedMax >= 0) {
     const rt = { ...t, restrictedGroups: t.restrictedGroups ?? ['L', 'M', 'P', 'U'], restrictedExtra: t.restrictedExtra ?? [] };
     const r = mons.map((m, k) => [m, k] as const).filter(([m]) => restrictedBy(m, rt));
@@ -235,6 +254,7 @@ export function generalProblems(errors: string[], t?: { banMoves?: string[]; ban
     if (/add its moves/.test(m)) return 'Missing moves';
     if (/add its Tera type/.test(m)) return 'Missing Tera type';
     if (/more than 4 moves/.test(m)) return 'More than 4 moves';
+    if (/base stat over/.test(m)) return 'Base stat rule (not all share a stat)';
     if (/can't have /.test(m)) return "Ability the Pokémon can't have";
     if (/doesn't start with|type\.$|in the Pokédex, not/.test(m)) return "Pokémon outside the player's draw";
     if (/isn't allowed in /.test(m)) return 'Pokémon not allowed in the regulation';

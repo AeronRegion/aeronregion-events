@@ -6,7 +6,7 @@ import { normalizeDraft, emptyDraft, type DraftState, type TierFile } from './dr
 import s1Tiers from '../data/league/s1-tiers.json';
 import type { Bracket } from './bracket.ts';
 import type { DrawState } from './draw.ts';
-import type { PokeSet } from './team.ts';
+import { checkTeam, type PokeSet } from './team.ts';
 import type { Pair } from './pairs.ts';
 
 export type Env = {
@@ -237,4 +237,18 @@ export async function recalledDraw(eventId: string, userId: string, ign: string 
 /** Host reset: forget the remembered draw too. */
 export async function forgetDraw(eventId: string, userId: string, ign: string | null) {
   await db().prepare('DELETE FROM draw_memory WHERE event_id = ? AND key IN (?, ?)').bind(eventId, `u:${userId}`, `n:${(ign ?? '').trim().toLowerCase()}`).run();
+}
+
+/** Re-checks submitted teams against today's rules and saves any that changed, so a team approved before a rule existed
+ *  doesn't stay approved (Grant, 28 DEC 2026: Statmons teams). Finished and running events keep what was approved. */
+export async function recheckTeams(list: Entry[], rules: Rules, frozen = false): Promise<Entry[]> {
+  if (!frozen) for (const e of list) if (e.submitted_at && e.team_text != null) {
+    if (rules.draw.kind !== 'none' && e.draw?.stage !== 'done') continue; // draw reset or unfinished: nothing to check it against
+
+    const c = checkTeam(e.team_text, rules, e.draw?.kept ?? []);
+    if (JSON.stringify(c.errors) === JSON.stringify(e.errors ?? [])) continue;
+    e.sets = c.sets; e.errors = c.errors;
+    await db().prepare('UPDATE entries SET team_json = ?, team_errors = ? WHERE id = ? AND team_text = ?').bind(JSON.stringify(c.sets), JSON.stringify(c.errors), e.id, e.team_text).run(); // not if the player resubmitted meanwhile
+  }
+  return list;
 }

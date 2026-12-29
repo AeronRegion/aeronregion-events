@@ -2,7 +2,7 @@
 // src/data/regs.json is written by ARdex's scripts/regs.mjs from Showdown's own rules; ARdex shows the same data at /formats/.
 import data from '../data/regs.json' with { type: 'json' };
 import { mons, toId, type Mon } from './dex.ts';
-import { defaultRules, formatLabel, regNames, type Rules } from './rules.ts';
+import { defaultRules, formatLabel, regNames, REG_STAT_OVER, type Rules } from './rules.ts';
 
 export type Reg = {
   id: string; group: string; section: string; order: number; checked: boolean; name: string; when: string | null; showdown: string; game: string;
@@ -73,7 +73,7 @@ export function applyReg(r0: Rules, reg: Reg): Rules {
   r.team = {
     ...d, require: r0.team.require ?? d.require, reg: reg.id,
     size: reg.teamSize, level: reg.level, speciesClause: r0.team.speciesClause ?? true, itemClause: r0.team.itemClause ?? true,
-    restrictedMax: reg.restrictedMax, restrictedGroups: [], restrictedExtra: reg.restricted.map((n) => `=${n}`), restrictedExclude: [],
+    restrictedMax: reg.restrictedMax, restrictedGroups: [], restrictedExtra: reg.restricted.map((n) => `=${n}`), restrictedExclude: [], statOver: REG_STAT_OVER[reg.id] ?? null,
     bans: banEntries(reg), banMoves: [...reg.banMoves], banAbilities: [...reg.banAbilities], banItems: [...reg.banItems, ...reg.megaBans], banOHKO: false,
   };
   r.team.fullSets = r.team.require.item && r.team.require.ability && r.team.require.moves;

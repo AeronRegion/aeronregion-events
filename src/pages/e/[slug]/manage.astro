@@ -6,7 +6,7 @@ import Avatar from '../../../components/Avatar.astro';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getPairs, dropPairsOf } from '../../../lib/server';
+import { getPairs, dropPairsOf, recheckTeams } from '../../../lib/server';
 import { competitors, unpaired, pairOf, partnerOf, hostPairProblem, staleAfterAccept } from '../../../lib/pairs';
 import { getEvent, getEntries, db, runsEvent, isAdmin, canApprove, isApproved, saveBracket, log, regOpen, forgetDraw, rememberDraw, uid, type User } from '../../../lib/server';
 import { createBracket, nextSwiss, shuffle, currentRound, roundDone, reshuffle, hasResults, addLate } from '../../../lib/bracket';
@@ -94,7 +94,7 @@ if (Astro.request.method === 'POST') {
           restrictedExtra: capLines(lines(cap(str(f, 'trextra'), 20000)), 800).filter((x) => !bans.includes(x)),
           restrictedExclude: capLines(lines(cap(str(f, 'trexcl'), 20000)), 800),
           allow: capLines(lines(cap(str(f, 'tallow'), 20000)), 800).filter((x) => !bans.includes(x)),
-          banOHKO: bool(f, 'tohko'),
+          banOHKO: bool(f, 'tohko'), statOver: f.has('tstat') ? int(f, 'tstat', 0, 0, 254) || null : r.team.statOver,
           bans, banMoves: capLines(lines(cap(str(f, 'tbanmoves'), 20000)), 800), banAbilities: capLines(lines(cap(str(f, 'tbanabilities'), 20000)), 800), banItems: capLines(lines(cap(str(f, 'tbanitems'), 20000)), 800), reg: r.team.reg };
         await set('rules_json = ?', JSON.stringify(r));
         // re-check every submitted team against the new rules
@@ -140,7 +140,7 @@ if (Astro.request.method === 'POST') {
       case 'start': {
         if (ev.bracket && ev.status === 'live') return back('The bracket is already running.', 'bad');
         if (!isApproved(ev, user)) return back('An admin or moderator has to approve this event first.', 'bad');
-        const all = await getEntries(ev.id);
+        const all = await recheckTeams(await getEntries(ev.id), ev.rules, ev.status === 'live' || ev.status === 'done');
         const onlyLegal = bool(f, 'onlyLegal');
         const legalOk = (e: (typeof all)[number] | undefined) => !!e && (!onlyLegal || (!!e.sets?.length && !e.errors?.length));
         // Multi Battles: the bracket is seeded with accepted pairs (id = the inviter's entry); both players need a legal team
@@ -305,7 +305,7 @@ if (Astro.request.method === 'POST') {
   return Astro.redirect(Astro.url.pathname);
 }
 
-const entries = await getEntries(ev.id);
+const entries = await recheckTeams(await getEntries(ev.id), ev.rules, ev.status === 'live' || ev.status === 'done');
 const legal = entries.filter((e) => e.sets?.length && !e.errors?.length).length;
 const r = ev.rules;
 // Multi Battles: pairs, players without one, and how many pairs would enter
@@ -468,6 +468,7 @@ const sentBack = ev.approval == null && lastAsk?.detail?.startsWith('sent back: 
           <div class="three">
             <label>Team size <input class="field" type="number" min="1" max="12" name="tsize" id="tsize" value={r.team.size} readonly={multi} title={multi ? 'Multi Battles: each player submits 4' : undefined} /></label>
             <label>Level <input class="field" type="number" min="1" max="100" name="tlevel" value={r.team.level} /></label>
+            <label title="Statmons rule: every Pokémon on a team has the same base stat over this number. Empty = off">Shared base stat over <input class="field" type="number" min="0" max="254" name="tstat" value={r.team.statOver ?? ''} placeholder="Off" /></label>
           </div>
           <label class="check"><input type="checkbox" name="tspecies" checked={r.team.speciesClause} /> No two Pokémon with the same Pokédex number</label>
           <label class="check"><input type="checkbox" name="titem" checked={r.team.itemClause} /> No duplicate items</label>

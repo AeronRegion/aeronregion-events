@@ -6,7 +6,7 @@ import { COLOR_HEX } from '../../../lib/dex';
 import Base from '../../../layouts/Base.astro';
 import Who from '../../../components/Who.astro';
 import EvHead from '../../../components/EvHead.astro';
-import { getEvent, getEntries, getEntry, runsEvent, sheetAccess, getPairs, db, uid, log } from '../../../lib/server';
+import { getEvent, getEntries, getEntry, runsEvent, sheetAccess, getPairs, db, uid, log, recheckTeams } from '../../../lib/server';
 import { isMulti } from '../../../lib/rules';
 import { pairOf, partnerOf, invitesFor, invitesFrom, inviteProblem, inviteKind, acceptProblem, staleAfterAccept, canDrop, competitors } from '../../../lib/pairs';
 import { str, msg } from '../../../lib/page';
@@ -70,6 +70,7 @@ if (Astro.request.method === 'POST') {
   return Astro.redirect(Astro.url.pathname);
 }
 const entries = await getEntries(ev.id);
+if (user && runsEvent(user, ev)) await recheckTeams(entries, ev.rules, ev.status === 'live' || ev.status === 'done');
 const pairs = multi ? await getPairs(ev.id) : [];
 const mine = user ? entries.find((e) => e.user_id === user.id) ?? null : null;
 const ignOf = Object.fromEntries(entries.map((e) => [e.id, e.ign]));

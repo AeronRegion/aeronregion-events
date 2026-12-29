@@ -3,7 +3,7 @@
 // Pokémon and many rule sets (every regulation, every preset, host edits like banned stones or a banned "X-Mega"),
 // that checkTeam accepts exactly those Pokémon: Megas are entered the way players do (base @ stone).
 // Run: node --experimental-strip-types scripts/ardex-match.ts   (exit 1 on any mismatch)
-import { mons, findMon, stoneOf, megaFor } from '../src/lib/dex.ts';
+import { mons, findMon, stoneOf, megaFor, holderOf } from '../src/lib/dex.ts';
 import { usable, checkTeam } from '../src/lib/team.ts';
 import { defaultRules, PRESETS, type Rules } from '../src/lib/rules.ts';
 import { REGS, applyReg, regById, itemInGame } from '../src/lib/regs.ts';
@@ -25,6 +25,8 @@ const edits: [string, (r: Rules) => void][] = [
   ['ban Levitate + Intimidate', (r) => r.team.banAbilities.push('Levitate', 'Intimidate')],
   ['ban Rusted Sword + Rusted Shield', (r) => r.team.banItems.push('Rusted Sword', 'Rusted Shield')],
   ['ban Secret Sword', (r) => r.team.banMoves.push('Secret Sword')],
+  ['base stat over 100', (r) => { r.team.statOver = 100; }],
+  ['base stat over 130', (r) => { r.team.statOver = 130; }],
   ['ban every stone', (r) => r.team.banItems.push(...mons.filter((m) => /-Mega/.test(m.n)).map((m) => stoneOf(m.n)).filter((x): x is string => !!x))],
 ];
 for (const id of ['nd-ru', 'nd-uu', 'nd-ou', 'reg-i', 'sm-uu', 'sm-doublesuu', 'sm-ou', 'sd-gen7ou', 'sd-gen9nationaldexmonotype']) {
@@ -43,7 +45,7 @@ for (const [name, rules] of sets) {
     let text = m.n;
     // forms that need an item are entered holding one the game has (old gens: Giratina-Origin's Griseous Core isn't in them; Showdown checks the form there)
     if (m.ri?.length) { const reg = regById(rules.team.reg); const it = m.ri.find((x) => !reg || itemInGame(x, reg)); if (it) text = `${m.n} @ ${it}`; }
-    if (/-Mega/.test(m.n)) { const st = stoneOf(m.n); if (!st) continue; const f = m.n.slice(m.b.length + 1).replace(/-?Mega(-[XYZ])?$/, ''); const base = (f && findMon(`${m.b}-${f}`)) || findMon(m.b); if (!base) continue;
+    if (/-Mega/.test(m.n)) { const st = stoneOf(m.n); if (!st) continue; const f = m.n.slice(m.b.length + 1).replace(/-?Mega(-[XYZ])?$/, ''); const base = (rules.team.statOver && holderOf(m.n)) || (f && findMon(`${m.b}-${f}`)) || findMon(m.b); if (!base) continue; // stat rule: the exact form that Mega Evolves
       // forms with no holder of their own on the site (Tatsugiri-Droopy, Magearna-Original) can only be entered by the Mega's name
       text = megaFor(base, st)?.n === m.n ? `${base.n} @ ${st}` : m.n; }
     const ardex = usable(m, rules.team);

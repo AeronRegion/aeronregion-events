@@ -1,7 +1,7 @@
 // Pokémon, item and move names (built by scripts/dex.mjs from @pkmn/dex).
 import data from '../data/dex.json' with { type: 'json' };
 
-export type Mon = { n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[]; c: string; cs?: string; fo?: string; bf?: string; nfe?: 1; ri?: string[]; rm?: string };
+export type Mon = { s: number[]; /* base stats HP Atk Def SpA SpD Spe */ n: string; b: string; num: number; t: string[]; g?: string; a: string; ab: string[]; c: string; cs?: string; fo?: string; bf?: string; nfe?: 1; ri?: string[]; rm?: string };
 export const mons = data.mons as Mon[];
 export const items: string[] = data.items;
 export const abilities: string[] = data.abilities;
@@ -9,6 +9,8 @@ const megaStoneIds = new Set((data.megaStones as string[]).map((n) => n.toLowerC
 /** Mega Stones can't be used with Terastallization. */
 /** The Mega Stone a Mega form needs (none for Rayquaza-Mega). */
 export const stoneOf = (megaName: string): string | null => (data as any).megaStoneOf?.[megaName] ?? null;
+/** The exact form that Mega Evolves into this Mega (Floette-Mega: Floette-Eternal), else null. */
+export const holderOf = (megaName: string): Mon | null => { const h = (data as any).megaHolder?.[megaName]; return h ? byId.get(toId(h)) ?? null : null; };
 /** The Mega this Pokémon becomes holding this stone (Blastoise + Blastoisinite -> Blastoise-Mega), else null. */
 export const megaFor = (m: Mon, item: string | undefined): Mon | null => {
   if (!item) return null; const id = item.toLowerCase().replace(/[^a-z0-9]/g, '');
