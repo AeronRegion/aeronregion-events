@@ -122,11 +122,11 @@ export async function tmImport(host: string, slug: string): Promise<TmEvent> {
     rulesUrl: `https://${host}/t/${slug}`, rules: r, regName: reg?.name ?? null, reg: reg?.id ?? null, notes };
 }
 
-/** Running tourneymon tournaments as Teambuilder formats (rules only; nothing is stored). Never throws. */
+/** Running tourneymon tournaments as Teambuilder formats (rules only; nothing is stored). Throws when their site can't be read, so callers keep the last good list. */
 export async function tmFormats(host = TM_DEFAULT): Promise<{ slug: string; name: string; rules: Rules; reg: string | null; url: string }[]> {
-  try {
-    const list = await tmActive(host);
-    const out = await Promise.all(list.slice(0, 10).map((t) => tmImport(host, t.slug).then((e) => ({ slug: `tm-${t.slug}`, name: `${e.name} (tourneymon)`, rules: e.rules, reg: e.reg, url: t.url })).catch(() => null)));
-    return out.filter((x): x is NonNullable<typeof x> => !!x);
-  } catch { return []; }
+  const list = (await tmActive(host)).slice(0, 10);
+  const out = await Promise.all(list.map((t) => tmImport(host, t.slug).then((e) => ({ slug: `tm-${t.slug}`, name: `${e.name} (tourneymon)`, rules: e.rules, reg: e.reg, url: t.url })).catch(() => null)));
+  const ok = out.filter((x): x is NonNullable<typeof x> => !!x);
+  if (list.length && !ok.length) throw new Error('tourneymon: no tournament could be read');
+  return ok;
 }
